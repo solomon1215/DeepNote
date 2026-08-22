@@ -30,6 +30,7 @@ import EditorToolbar from '../components/editor/EditorToolbar';
 import ShareModal from '../components/share/ShareModal';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
+import { useNoteCollaboration } from '../hooks/useNoteCollaboration';
 import './NoteEditorPage.css';
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
@@ -54,6 +55,28 @@ const NoteEditorPage: React.FC = () => {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const importFileRef = useRef<HTMLInputElement>(null);
+
+  const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
+  const currentUserId = currentUser.id || 0;
+  const currentUsername = currentUser.username || 'User';
+
+  const handleRemoteContentChange = useCallback((content: string) => {
+    if (editorRef.current) {
+      editorRef.current.commands.setContent(content, false);
+    }
+  }, []);
+
+  const handleRemoteTitleChange = useCallback((remoteTitle: string) => {
+    setTitle(remoteTitle);
+  }, []);
+
+  const { broadcastContentChange, broadcastTitleChange } = useNoteCollaboration({
+    noteId: noteId || 0,
+    userId: currentUserId,
+    username: currentUsername,
+    onRemoteContentChange: handleRemoteContentChange,
+    onRemoteTitleChange: handleRemoteTitleChange,
+  });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<any>(null);
   const titleRef = useRef(title);
@@ -125,6 +148,9 @@ const NoteEditorPage: React.FC = () => {
     onUpdate: () => {
       setSaveStatus('unsaved');
       debouncedSave();
+      if (editorRef.current) {
+        broadcastContentChange(editorRef.current.getHTML(), titleRef.current);
+      }
     },
   });
 
@@ -207,7 +233,7 @@ const NoteEditorPage: React.FC = () => {
         <input
           className="editor-title-input"
           value={title}
-          onChange={(e) => { setTitle(e.target.value); setSaveStatus('unsaved'); }}
+          onChange={(e) => { setTitle(e.target.value); setSaveStatus('unsaved'); broadcastTitleChange(e.target.value); }}
           placeholder={t('editor.titlePlaceholder') || 'Untitled'}
         />
         <div className="editor-tags">
