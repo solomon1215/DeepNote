@@ -71,10 +71,7 @@
 }
 
 .notes-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  flex-shrink: 0;
 }
 
 .notes-section-header {
@@ -83,6 +80,11 @@
   justify-content: space-between;
   margin-bottom: 16px;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  background: #f8f9fa;
+  z-index: 10;
+  padding: 0 0 16px 0;
 }
 
 .notes-section-header h2 {
@@ -126,9 +128,6 @@
 .notes-table {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  overflow-y: auto;
-  min-height: 0;
 }
 
 .note-row {
