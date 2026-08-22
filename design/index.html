@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteBook - Smart Note Taking</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- ==================== LOGIN PAGE ==================== -->
+    <div id="login-page" class="page active">
+        <div class="login-container">
+            <div class="login-card">
+                <div class="login-brand">
+                    <div class="brand-icon">
+                        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                            <rect width="48" height="48" rx="12" fill="#1E3A5F"/>
+                            <path d="M14 12h20v24H14V12z" fill="#FFFFFF"/>
+                            <path d="M18 18h12M18 24h12M18 30h8" stroke="#1E3A5F" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <h1 class="brand-title" data-i18n="login.title">Full Notebook</h1>
+                    <p class="brand-subtitle" data-i18n="login.subtitle">智能协作，高效记录</p>
+                </div>
+                <form class="login-form" id="login-form">
+                    <div class="form-group">
+                        <label for="email" data-i18n="login.email">邮箱</label>
+                        <div class="input-wrapper">
+                            <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                            </svg>
+                            <input type="email" id="email" data-i18n-placeholder="login.emailPlaceholder" placeholder="请输入邮箱" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="password" data-i18n="login.password">密码</label>
+                        <div class="input-wrapper">
+                            <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="11" width="18" height="11" rx="2"/>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            </svg>
+                            <input type="password" id="password" data-i18n-placeholder="login.passwordPlaceholder" placeholder="请输入密码" required>
+                            <button type="button" class="password-toggle" id="password-toggle">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-options">
+                        <label class="checkbox-wrapper">
+                            <input type="checkbox" id="remember-me">
+                            <span class="checkbox-custom"></span>
+                            <span data-i18n="login.rememberMe">记住我</span>
+                        </label>
+                        <a href="#" class="forgot-password" data-i18n="login.forgotPassword">忘记密码？</a>
+                    </div>
+                    <button type="submit" class="login-button" data-i18n="login.signIn">登录</button>
+                    <div class="login-divider"><span data-i18n="login.orContinueWith">或使用以下方式登录</span></div>
+                    <div class="social-login">
+                        <button type="button" class="social-button google">
+                            <svg width="20" height="20" viewBox="0 0 24 24">
+                                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                            </svg>
+                            Google
+                        </button>
+                        <button type="button" class="social-button apple">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+                            </svg>
+                            Apple
+                        </button>
+                    </div>
+                    <p class="signup-link"><span data-i18n="login.signUpPrompt">还没有账号？</span> <a href="#" data-i18n="login.signUp">立即注册</a></p>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APP MAIN PAGE ==================== -->
+    <div id="app-page" class="page">
+        <div class="app-layout">
+            <nav class="sidebar-nav-panel expanded" id="sidebar-nav">
+                <div class="nav-brand">
+                    <svg width="32" height="32" viewBox="0 0 48 48" fill="none">
+                        <rect width="48" height="48" rx="12" fill="#1E3A5F"/>
+                        <path d="M14 12h20v24H14V12z" fill="#FFFFFF"/>
+                        <path d="M18 18h12M18 24h12M18 30h8" stroke="#1E3A5F" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <button class="nav-toggle-btn" id="sidebar-toggle" title="展开侧栏">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <div class="sidebar-search">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" data-i18n-placeholder="home.searchPlaceholder" placeholder="搜索笔记..." id="sidebar-search-input">
+                </div>
+                <div class="nav-items">
+                    <button class="nav-item active" data-page="home" data-i18n-title="nav.home" title="全部笔记">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                        <span class="nav-label" data-i18n="nav.home">全部笔记</span>
+                    </button>
+                    <button class="nav-item" data-page="favorites" data-i18n-title="nav.favorites" title="收藏">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                        <span class="nav-label" data-i18n="nav.favorites">收藏</span>
+                    </button>
+                    <button class="nav-item" data-page="collab" data-i18n-title="nav.collaborate" title="协作">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <span class="nav-label" data-i18n="nav.collaborate">协作</span>
+                    </button>
+                    <button class="nav-item" data-page="archive" data-i18n-title="nav.archive" title="归档">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+                        <span class="nav-label" data-i18n="nav.archive">归档</span>
+                    </button>
+                </div>
+                <div class="nav-bottom">
+                    <button class="nav-item" data-page="settings" data-i18n-title="nav.settings" title="设置">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span class="nav-label" data-i18n="nav.settings">设置</span>
+                    </button>
+                    <div class="nav-divider"></div>
+                    <button class="lang-toggle" id="lang-toggle" title="切换语言">EN</button>
+                    <div class="user-avatar-nav" title="User Profile">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=John" alt="User">
+                    </div>
+                </div>
+            </nav>
+
+            <main class="main-content">
+                <!-- Welcome -->
+                <div class="welcome-section">
+                    <h1 class="welcome-title" data-i18n="home.greeting">你好, John</h1>
+                    <p class="welcome-sub" data-i18n="home.subtitle">今天想记录点什么?</p>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="quick-actions">
+                    <button class="quick-action-card" id="new-note-card">
+                        <div class="qa-icon" style="background:rgba(30,58,95,0.1);color:#1E3A5F">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                        </div>
+                        <div class="qa-text">
+                            <h3 data-i18n="home.newNote">新建笔记</h3>
+                            <p data-i18n="home.newNoteDesc">空白笔记、Markdown</p>
+                        </div>
+                    </button>
+                    <button class="quick-action-card">
+                        <div class="qa-icon" style="background:rgba(255,107,53,0.1);color:#FF6B35">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+                        </div>
+                        <div class="qa-text">
+                            <h3 data-i18n="home.templates">模板中心</h3>
+                            <p data-i18n="home.templatesDesc">从模板快速创建</p>
+                        </div>
+                    </button>
+                    <button class="quick-action-card">
+                        <div class="qa-icon" style="background:rgba(76,175,80,0.1);color:#4CAF50">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+                        </div>
+                        <div class="qa-text">
+                            <h3 data-i18n="home.aiWrite">AI 写作</h3>
+                            <p data-i18n="home.aiWriteDesc">智能助手辅助创作</p>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Notes List Section -->
+                <div class="notes-section">
+                    <div class="notes-section-header">
+                        <h2 data-i18n="home.recentNotes">最近笔记</h2>
+                        <div class="notes-filter-tabs">
+                            <button class="filter-tab active" data-i18n="home.filterEdited">编辑过</button>
+                            <button class="filter-tab" data-i18n="home.filterViewed">浏览过</button>
+                            <button class="filter-tab" data-i18n="home.filterAll">全部</button>
+                        </div>
+                    </div>
+                    <div class="notes-table" id="notes-list">
+                        <div class="note-row" data-note-id="1">
+                            <div class="note-row-icon" style="color:#1E3A5F">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </div>
+                            <span class="note-row-title" data-i18n="note.1.title">产品需求文档 v2.0</span>
+                            <div class="note-row-tags">
+                                <span class="note-tag" data-i18n="tag.work" style="background:#1E3A5F;color:#fff">工作</span>
+                                <span class="note-tag" style="background:#FF6B35;color:#fff">Planning</span>
+                            </div>
+                            <span class="note-row-time" data-i18n="time.minutesAgo" data-n="2">2 分钟前</span>
+                        </div>
+                        <div class="note-row" data-note-id="2">
+                            <div class="note-row-icon" style="color:#4CAF50">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </div>
+                            <span class="note-row-title" data-i18n="note.2.title">前端技术选型笔记</span>
+                            <div class="note-row-tags">
+                                <span class="note-tag" data-i18n="tag.learning" style="background:#4CAF50;color:#fff">学习</span>
+                            </div>
+                            <span class="note-row-time" data-i18n="time.hoursAgo" data-n="1">1 小时前</span>
+                        </div>
+                        <div class="note-row" data-note-id="3">
+                            <div class="note-row-icon" style="color:#2196F3">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </div>
+                            <span class="note-row-title" data-i18n="note.3.title">会议纪要 - 2024.03.15</span>
+                            <div class="note-row-tags">
+                                <span class="note-tag" data-i18n="tag.project" style="background:#2196F3;color:#fff">项目</span>
+                                <span class="note-tag" style="background:#FF9800;color:#fff">Docs</span>
+                            </div>
+                            <span class="note-row-time" data-i18n="time.hoursAgo" data-n="3">3 小时前</span>
+                        </div>
+                        <div class="note-row" data-note-id="4">
+                            <div class="note-row-icon" style="color:#9C27B0">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </div>
+                            <span class="note-row-title" data-i18n="note.4.title">读书笔记 - 《原子习惯》</span>
+                            <div class="note-row-tags">
+                                <span class="note-tag" style="background:#4CAF50;color:#fff">Agile</span>
+                            </div>
+                            <span class="note-row-time" data-i18n="time.yesterday">昨天</span>
+                        </div>
+                        <div class="note-row" data-note-id="5">
+                            <div class="note-row-icon" style="color:#FF6B35">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </div>
+                            <span class="note-row-title" data-i18n="note.5.title">API 设计规范</span>
+                            <div class="note-row-tags">
+                                <span class="note-tag" data-i18n="tag.todo" style="background:#FF6B35;color:#fff">待办</span>
+                            </div>
+                            <span class="note-row-time" data-i18n="time.daysAgo" data-n="2">2 天前</span>
+                        </div>
+                        <div class="note-row" data-note-id="6">
+                            <div class="note-row-icon" style="color:#E53E3E">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </div>
+                            <span class="note-row-title" data-i18n="note.6.title">周报模板</span>
+                            <div class="note-row-tags">
+                                <span class="note-tag" style="background:#E53E3E;color:#fff">Bug</span>
+                                <span class="note-tag" style="background:#FF9800;color:#fff">Urgent</span>
+                            </div>
+                            <span class="note-row-time" data-i18n="time.daysAgo" data-n="3">3 天前</span>
+                        </div>
+                        <div class="note-row" data-note-id="7">
+                            <div class="note-row-icon" style="color:#00BCD4">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </div>
+                            <span class="note-row-title" data-i18n="note.7.title">数据库设计文档</span>
+                            <div class="note-row-tags">
+                                <span class="note-tag" data-i18n="tag.learning" style="background:#1E3A5F;color:#fff">学习</span>
+                            </div>
+                            <span class="note-row-time" data-i18n="time.weekAgo">1 周前</span>
+                        </div>
+                        <div class="note-row" data-note-id="8">
+                            <div class="note-row-icon" style="color:#795548">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </div>
+                            <span class="note-row-title" data-i18n="note.8.title">Bug 报告：登录流程</span>
+                            <div class="note-row-tags">
+                                <span class="note-tag" data-i18n="tag.work" style="background:#FF6B35;color:#fff">工作</span>
+                                <span class="note-tag" data-i18n="tag.project" style="background:#4CAF50;color:#fff">项目</span>
+                            </div>
+                            <span class="note-row-time" data-i18n="time.weekAgo">1 周前</span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- ==================== EDITOR PAGE ==================== -->
+    <div id="editor-page" class="page">
+        <div class="editor-layout">
+            <aside class="editor-sidebar">
+                <div class="editor-sidebar-header">
+                    <button class="back-btn" id="editor-back-btn" data-i18n-title="editor.back" title="返回主页">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                    </button>
+                    <div class="editor-sidebar-search">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="text" data-i18n-placeholder="editor.searchPlaceholder" placeholder="搜索笔记..." id="editor-search-input">
+                    </div>
+                    <button class="add-note-btn" data-i18n-title="notes.newNote" title="新建笔记">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                </div>
+                <div class="editor-notes-list" id="editor-notes-list">
+                    <div class="note-row active" data-note-id="1">
+                        <div class="note-row-icon" style="color:#1E3A5F">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="note-row-info">
+                            <span class="note-row-title" data-i18n="note.1.title">产品需求文档 v2.0</span>
+                            <span class="note-row-time" data-i18n="time.minutesAgo" data-n="2">2 分钟前</span>
+                        </div>
+                    </div>
+                    <div class="note-row" data-note-id="2">
+                        <div class="note-row-icon" style="color:#4CAF50">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="note-row-info">
+                            <span class="note-row-title" data-i18n="note.2.title">前端技术选型笔记</span>
+                            <span class="note-row-time" data-i18n="time.hoursAgo" data-n="1">1 小时前</span>
+                        </div>
+                    </div>
+                    <div class="note-row" data-note-id="3">
+                        <div class="note-row-icon" style="color:#2196F3">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="note-row-info">
+                            <span class="note-row-title" data-i18n="note.3.title">会议纪要 - 2024.03.15</span>
+                            <span class="note-row-time" data-i18n="time.hoursAgo" data-n="3">3 小时前</span>
+                        </div>
+                    </div>
+                    <div class="note-row" data-note-id="4">
+                        <div class="note-row-icon" style="color:#9C27B0">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="note-row-info">
+                            <span class="note-row-title" data-i18n="note.4.title">读书笔记 - 《原子习惯》</span>
+                            <span class="note-row-time" data-i18n="time.yesterday">昨天</span>
+                        </div>
+                    </div>
+                    <div class="note-row" data-note-id="5">
+                        <div class="note-row-icon" style="color:#FF6B35">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="note-row-info">
+                            <span class="note-row-title" data-i18n="note.5.title">API 设计规范</span>
+                            <span class="note-row-time" data-i18n="time.daysAgo" data-n="2">2 天前</span>
+                        </div>
+                    </div>
+                    <div class="note-row" data-note-id="6">
+                        <div class="note-row-icon" style="color:#E53E3E">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="note-row-info">
+                            <span class="note-row-title" data-i18n="note.6.title">周报模板</span>
+                            <span class="note-row-time" data-i18n="time.daysAgo" data-n="3">3 天前</span>
+                        </div>
+                    </div>
+                    <div class="note-row" data-note-id="7">
+                        <div class="note-row-icon" style="color:#00BCD4">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="note-row-info">
+                            <span class="note-row-title" data-i18n="note.7.title">数据库设计文档</span>
+                            <span class="note-row-time" data-i18n="time.weekAgo">1 周前</span>
+                        </div>
+                    </div>
+                    <div class="note-row" data-note-id="8">
+                        <div class="note-row-icon" style="color:#795548">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="note-row-info">
+                            <span class="note-row-title" data-i18n="note.8.title">Bug 报告：登录流程</span>
+                            <span class="note-row-time" data-i18n="time.weekAgo">1 周前</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <main class="editor-main">
+                <div class="editor-topbar">
+                    <input type="text" class="editor-title-input" id="editor-title-input" value="产品需求文档 v2.0" placeholder="Untitled">
+                    <div class="editor-topbar-right">
+                        <div class="collab-status">
+                            <span class="collab-dot"></span>
+                            <span class="collab-text" data-i18n="collab.peopleCollabing" data-n="4">4 人协作中</span>
+                            <div class="collab-avatars">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=John" alt="John" class="collab-avatar-stacked">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah" alt="Sarah" class="collab-avatar-stacked">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Mike" alt="Mike" class="collab-avatar-stacked">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Alex" alt="Alex" class="collab-avatar-stacked">
+                            </div>
+                        </div>
+                        <button class="share-btn" id="share-btn" data-i18n="editor.share">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                            分享
+                        </button>
+                        <button class="save-btn" id="save-btn" data-i18n="editor.save">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                            保存
+                        </button>
+                    </div>
+                </div>
+                <div class="editor-toolbar" id="editor-toolbar">
+                    <div class="toolbar-group">
+                        <button class="toolbar-btn" title="Bold"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg></button>
+                        <button class="toolbar-btn" title="Italic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg></button>
+                        <button class="toolbar-btn" title="Underline"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3"/><line x1="4" y1="21" x2="20" y2="21"/></svg></button>
+                        <button class="toolbar-btn" title="Strikethrough"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" y1="12" x2="20" y2="12"/></svg></button>
+                    </div>
+                    <div class="toolbar-divider"></div>
+                    <div class="toolbar-group">
+                        <button class="toolbar-btn" title="Heading 1"><span class="toolbar-text">H1</span></button>
+                        <button class="toolbar-btn" title="Heading 2"><span class="toolbar-text">H2</span></button>
+                        <button class="toolbar-btn" title="Heading 3"><span class="toolbar-text">H3</span></button>
+                    </div>
+                    <div class="toolbar-divider"></div>
+                    <div class="toolbar-group">
+                        <button class="toolbar-btn" title="Bulleted List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
+                        <button class="toolbar-btn" title="Numbered List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><text x="2" y="8" font-size="8" fill="currentColor" stroke="none" font-family="Inter">1</text><text x="2" y="14" font-size="8" fill="currentColor" stroke="none" font-family="Inter">2</text><text x="2" y="20" font-size="8" fill="currentColor" stroke="none" font-family="Inter">3</text></svg></button>
+                        <button class="toolbar-btn" title="Task List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m5 8 1.5 1.5L9 6"/><line x1="12" y1="8" x2="21" y2="8"/><rect x="3" y="14" width="6" height="6" rx="1"/><line x1="12" y1="17" x2="21" y2="17"/></svg></button>
+                        <button class="toolbar-btn" title="Quote"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg></button>
+                    </div>
+                    <div class="toolbar-divider"></div>
+                    <div class="toolbar-group">
+                        <button class="toolbar-btn" title="Insert Link"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+                        <button class="toolbar-btn" title="Insert Image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button>
+                        <button class="toolbar-btn" title="Code Block"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></button>
+                        <button class="toolbar-btn" title="Table"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg></button>
+                    </div>
+                    <div class="toolbar-divider"></div>
+                    <div class="toolbar-group">
+                        <button class="toolbar-btn" title="Undo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
+                        <button class="toolbar-btn" title="Redo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+                    </div>
+                </div>
+                <div class="editor-content-wrapper">
+                    <div class="editor-content" id="editor-content" contenteditable="true">
+                        <h1>Project Roadmap Q4</h1>
+                        <p>This document outlines our strategic plan for Q4, including key milestones, deliverables, and resource allocation for the upcoming quarter.</p>
+                        <h2>Objectives</h2>
+                        <ul>
+                            <li>Launch the redesigned dashboard by mid-October</li>
+                            <li>Complete API v2 migration</li>
+                            <li>Onboard 3 new team members</li>
+                            <li>Achieve 99.9% uptime SLA</li>
+                        </ul>
+                        <h2>Timeline</h2>
+                        <p>The roadmap is divided into three phases:</p>
+                        <ol>
+                            <li><strong>Phase 1 (Oct 1-15):</strong> Foundation work and infrastructure upgrades</li>
+                            <li><strong>Phase 2 (Oct 16 - Nov 15):</strong> Feature development and testing</li>
+                            <li><strong>Phase 3 (Nov 16 - Dec 31):</strong> Launch, monitoring, and iteration</li>
+                        </ol>
+                        <h2>Resources</h2>
+                        <p>Estimated budget allocation for Q4 includes development resources, cloud infrastructure, and marketing initiatives. Detailed breakdown will be shared in the next stakeholders meeting.</p>
+                        <blockquote><p>Remember to update this document weekly with progress reports and any deviations from the plan.</p></blockquote>
+                        <h2>Risks and Mitigations</h2>
+                        <p>Key risks identified include potential delays in third-party integrations and the need for additional QA resources. Mitigation strategies are outlined in the risk register.</p>
+                    </div>
+                </div>
+                <div class="editor-footer">
+                    <div class="footer-left">
+                        <span class="word-count" id="word-count"><span data-i18n="editor.words">字数</span>: 187</span>
+                        <span class="footer-separator">|</span>
+                        <span class="char-count" id="char-count"><span data-i18n="editor.chars">字符</span>: 1,024</span>
+                    </div>
+                    <div class="footer-right">
+                        <span class="save-status" id="save-status">
+                            <span class="save-dot saved"></span>
+                            <span data-i18n="editor.saved">已保存</span>
+                        </span>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+            document.getElementById(pageId).classList.add('active');
+        }
+
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            showPage('app-page');
+        });
+
+        document.querySelectorAll('.nav-item').forEach(function(item) {
+            item.addEventListener('click', function() {
+                this.closest('.nav-items, .nav-bottom').querySelectorAll('.nav-item').forEach(function(i) { i.classList.remove('active'); });
+                this.classList.add('active');
+            });
+        });
+
+        document.querySelectorAll('.note-row').forEach(function(item) {
+            item.addEventListener('click', function() {
+                var title = this.querySelector('.note-row-title').textContent;
+                var titleInput = document.getElementById('editor-title');
+                if (titleInput) titleInput.value = title;
+                showPage('editor-page');
+            });
+        });
+
+        document.getElementById('editor-back-btn').addEventListener('click', function() {
+            showPage('app-page');
+        });
+
+        document.querySelectorAll('.view-toggle').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.view-toggle').forEach(function(b) { b.classList.remove('active'); });
+                this.classList.add('active');
+            });
+        });
+
+        document.getElementById('password-toggle').addEventListener('click', function() {
+            var pwInput = document.getElementById('password');
+            pwInput.type = pwInput.type === 'password' ? 'text' : 'password';
+        });
+
+        document.getElementById('editor-content').addEventListener('input', function() {
+            var text = this.innerText || '';
+            var words = text.trim() ? text.trim().split(/\s+/).length : 0;
+            var chars = text.length;
+            var wordsLabel = document.querySelector('#word-count [data-i18n]');
+            var charsLabel = document.querySelector('#char-count [data-i18n]');
+            var wText = wordsLabel ? wordsLabel.textContent : 'Words';
+            var cText = charsLabel ? charsLabel.textContent : 'Characters';
+            document.getElementById('word-count').innerHTML = '<span data-i18n="editor.words">' + wText + '</span>: ' + words;
+            document.getElementById('char-count').innerHTML = '<span data-i18n="editor.chars">' + cText + '</span>: ' + chars.toLocaleString();
+        });
+
+        document.getElementById('save-btn').addEventListener('click', function() {
+            var status = document.getElementById('save-status');
+            status.innerHTML = '<span class="save-dot saving"></span><span data-i18n="editor.saving">保存中...</span>';
+            setTimeout(function() {
+                status.innerHTML = '<span class="save-dot saved"></span><span data-i18n="editor.saved">已保存</span>';
+            }, 1000);
+        });
+
+        var searchInput = document.getElementById('sidebar-search-input');
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                var query = this.value.toLowerCase();
+                document.querySelectorAll('.note-row').forEach(function(item) {
+                    var title = (item.querySelector('.note-row-title') || {}).textContent || '';
+                    item.style.display = title.toLowerCase().indexOf(query) !== -1 ? '' : 'none';
+                });
+            });
+        }
+    </script>
+</body>
+</html>

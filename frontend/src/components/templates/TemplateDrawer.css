@@ -1,0 +1,586 @@
+/* ============================================
+   Template Modal - 模板中心弹窗
+   ============================================ */
+
+/* Modal overrides */
+.template-modal .ant-modal-content {
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.template-modal .ant-modal-body {
+  padding: 0;
+}
+
+.template-modal .ant-modal-close {
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+}
+
+/* Main layout: left preview + right options */
+.template-modal-body {
+  display: flex;
+  height: 600px;
+  overflow: hidden;
+}
+
+/* ---------- Left: Preview ---------- */
+.template-preview-side {
+  flex: 1;
+  overflow-y: auto;
+  padding: 32px 36px;
+  background: #fff;
+  border-right: 1px solid #e9ecef;
+}
+
+.template-preview-content {
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #2d3748;
+}
+
+.template-preview-content h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: #2d3748;
+  margin-bottom: 20px;
+}
+
+.template-preview-content h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #2d3748;
+  margin-top: 28px;
+  margin-bottom: 12px;
+}
+
+.template-preview-content p {
+  margin-bottom: 12px;
+  color: #718096;
+}
+
+.template-preview-content ul {
+  padding-left: 20px;
+  margin-bottom: 16px;
+}
+
+.template-preview-content li {
+  margin-bottom: 6px;
+  color: #718096;
+}
+
+/* ---------- Right: Options ---------- */
+.template-options-side {
+  width: 256px;
+  min-width: 256px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  overflow: hidden;
+}
+
+.template-options-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 20px 16px;
+  flex-shrink: 0;
+}
+
+.template-options-icon {
+  font-size: 20px;
+}
+
+.template-options-header h2 {
+  font-size: 17px;
+  font-weight: 700;
+  color: #2d3748;
+  margin: 0;
+}
+
+/* Use button */
+.template-use-btn {
+  margin: 0 20px 16px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+  background: #4CAF50;
+  border: none;
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.template-use-btn:hover:not(.disabled) {
+  background: #43a047;
+  box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+}
+
+.template-use-btn.disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+/* Tabs */
+.template-tabs {
+  display: flex;
+  padding: 0 20px;
+  border-bottom: 1px solid #e9ecef;
+  flex-shrink: 0;
+}
+
+.template-tab {
+  padding: 10px 0;
+  margin-right: 24px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #a0aec0;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.15s ease;
+}
+
+.template-tab:hover {
+  color: #2d3748;
+}
+
+.template-tab.active {
+  color: #2d3748;
+  font-weight: 600;
+}
+
+.template-tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #1e3a5f;
+  border-radius: 1px 1px 0 0;
+}
+
+/* Categories */
+.template-categories {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 0;
+}
+
+.template-loading {
+  display: flex;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.category-group {
+  margin-bottom: 2px;
+}
+
+.category-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #718096;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.category-header:hover {
+  color: #2d3748;
+  background: #f8f9fa;
+}
+
+.category-arrow {
+  font-size: 9px;
+  color: #a0aec0;
+  transition: transform 0.15s ease;
+  width: 14px;
+  text-align: center;
+}
+
+.category-group.expanded .category-arrow {
+  transform: rotate(90deg);
+}
+
+.category-header-icon {
+  font-size: 15px;
+}
+
+.category-header-label {
+  flex: 1;
+}
+
+.category-items {
+  display: none;
+  padding: 2px 0;
+}
+
+.category-group.expanded .category-items {
+  display: block;
+}
+
+.template-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 20px 8px 44px;
+  font-size: 13px;
+  color: #718096;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.template-item:hover {
+  color: #2d3748;
+  background: #f8f9fa;
+}
+
+.template-item.active {
+  color: #1e3a5f;
+  background: rgba(30, 58, 95, 0.06);
+  font-weight: 500;
+}
+
+.template-item-icon {
+  font-size: 16px;
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.template-item-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.template-item-delete {
+  color: #a0aec0;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  font-size: 13px;
+}
+
+.template-item:hover .template-item-delete {
+  opacity: 1;
+}
+
+.template-item-delete:hover {
+  color: #e53e3e;
+}
+
+.template-item-arrow {
+  font-size: 11px;
+  color: #a0aec0;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.template-item:hover .template-item-arrow {
+  opacity: 1;
+}
+
+/* ---------- My Templates Tab ---------- */
+
+/* Empty state in categories area */
+.tpl-my-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.tpl-my-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  text-align: center;
+  flex: 1;
+}
+
+.tpl-my-empty-icon {
+  font-size: 56px;
+  margin-bottom: 16px;
+  opacity: 0.4;
+}
+
+.tpl-my-empty-text {
+  font-size: 14px;
+  color: #a0aec0;
+}
+
+/* My template card list */
+.my-tpl-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.my-tpl-card:hover {
+  background: #f8f9fa;
+}
+
+.my-tpl-card.active {
+  background: rgba(30, 58, 95, 0.06);
+}
+
+.my-tpl-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.my-tpl-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: #2d3748;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.my-tpl-dropdown-wrapper {
+  position: relative;
+}
+
+.my-tpl-more {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #a0aec0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.15s ease;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+.my-tpl-card:hover .my-tpl-more {
+  opacity: 1;
+}
+
+.my-tpl-more:hover {
+  background: #e9ecef;
+  color: #2d3748;
+}
+
+.my-tpl-dropdown-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 20;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  padding: 4px 0;
+  min-width: 120px;
+  border: 1px solid #e9ecef;
+}
+
+.my-tpl-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: #718096;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.my-tpl-dropdown-item:hover {
+  background: #f8f9fa;
+  color: #2d3748;
+}
+
+.my-tpl-dropdown-item.danger {
+  color: #E53E3E;
+}
+
+.my-tpl-dropdown-item.danger:hover {
+  background: rgba(229, 62, 62, 0.06);
+}
+
+/* New template button */
+.new-tpl-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 12px 20px;
+  padding: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #718096;
+  border: 1px dashed #dee2e6;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  background: none;
+}
+
+.new-tpl-btn:hover {
+  color: #1e3a5f;
+  border-color: #2D5A8F;
+  background: rgba(30, 58, 95, 0.03);
+}
+
+/* Guide illustration (empty state left side) */
+.tpl-my-guide {
+  padding: 20px;
+}
+
+.tpl-my-guide-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #2d3748;
+  margin-bottom: 16px;
+}
+
+.tpl-my-guide-method {
+  font-size: 14px;
+  color: #718096;
+  margin-bottom: 10px;
+  line-height: 1.6;
+}
+
+.tpl-my-guide-link {
+  color: #2D5A8F;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tpl-my-guide-link:hover {
+  text-decoration: underline;
+}
+
+.tpl-my-guide-illustration {
+  margin-top: 20px;
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 24px;
+  position: relative;
+  overflow: hidden;
+  min-height: 200px;
+}
+
+.guide-doc {
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
+  padding: 16px 20px;
+  max-width: 340px;
+}
+
+.guide-doc-line {
+  height: 10px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+
+.guide-doc-line.w80 {
+  width: 80%;
+  background: #e9ecef;
+}
+
+.guide-doc-line.w60 {
+  width: 60%;
+  background: #e9ecef;
+}
+
+.guide-doc-line.w40 {
+  width: 40%;
+  background: #1e3a5f;
+  opacity: 0.5;
+  border-radius: 9999px;
+  height: 14px;
+}
+
+.guide-doc-line.w50 {
+  width: 50%;
+  background: #e9ecef;
+}
+
+.guide-menu {
+  position: absolute;
+  top: 50px;
+  right: 30px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  padding: 8px 0;
+  min-width: 140px;
+  border: 1px solid #e9ecef;
+}
+
+.guide-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: #718096;
+}
+
+.guide-menu-item.highlight {
+  color: #1e3a5f;
+  font-weight: 500;
+  background: rgba(30, 58, 95, 0.04);
+}
+
+.guide-menu-icon {
+  font-size: 14px;
+}
+
+.guide-cursor {
+  position: absolute;
+  bottom: 30px;
+  right: 40px;
+  font-size: 28px;
+  transform: rotate(-15deg);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .template-modal-body {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .template-preview-side {
+    max-height: 300px;
+    border-right: none;
+    border-bottom: 1px solid #e9ecef;
+  }
+
+  .template-options-side {
+    width: 100%;
+    min-width: 100%;
+    max-height: 400px;
+  }
+}

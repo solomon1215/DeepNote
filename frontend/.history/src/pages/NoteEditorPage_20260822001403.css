@@ -1,0 +1,388 @@
+.note-editor-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #fff;
+}
+
+.editor-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  border-bottom: 1px solid #e9ecef;
+  background: #fff;
+}
+
+.editor-title-input {
+  flex: 1;
+  font-size: 22px;
+  font-weight: 700;
+  color: #2d3748;
+  border: none;
+  outline: none;
+  background: transparent;
+  margin-right: 16px;
+}
+
+.editor-title-input::placeholder {
+  color: #a0aec0;
+}
+
+.editor-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.collab-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #718096;
+}
+
+.collab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #4caf50;
+}
+
+.collab-avatars {
+  display: flex;
+  margin-left: 4px;
+}
+
+.collab-avatars img {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  margin-left: -6px;
+}
+
+.collab-avatars img:first-child {
+  margin-left: 0;
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 24px;
+  border-bottom: 1px solid #e9ecef;
+  background: #fafbfc;
+}
+
+.toolbar-group {
+  display: flex;
+  gap: 2px;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 20px;
+  background: #e9ecef;
+  margin: 0 6px;
+}
+
+.toolbar-btn {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: #718096;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  font-size: 14px;
+}
+
+.toolbar-btn:hover {
+  color: #2d3748;
+  background: #e9ecef;
+}
+
+.toolbar-text-btn {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.editor-content-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: 40px 24px;
+}
+
+.editor-content {
+  width: 100%;
+  outline: none;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #2d3748;
+}
+
+.editor-content h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: #1a202c;
+  margin-bottom: 16px;
+  line-height: 1.3;
+}
+
+.editor-content h2 {
+  font-size: 22px;
+  font-weight: 600;
+  color: #2d3748;
+  margin-top: 28px;
+  margin-bottom: 12px;
+}
+
+.editor-content p {
+  margin-bottom: 12px;
+}
+
+.editor-content ul,
+.editor-content ol {
+  margin-bottom: 16px;
+  padding-left: 24px;
+}
+
+.editor-content li {
+  margin-bottom: 6px;
+}
+
+.editor-content blockquote {
+  border-left: 3px solid #1e3a5f;
+  padding-left: 16px;
+  color: #718096;
+  font-style: italic;
+  margin: 16px 0;
+}
+
+.editor-content strong {
+  font-weight: 600;
+  color: #1a202c;
+}
+
+.editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 24px;
+  border-top: 1px solid #e9ecef;
+  background: #fafbfc;
+  font-size: 13px;
+  color: #a0aec0;
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-sep {
+  color: #dee2e6;
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.save-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.save-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+}
+
+.save-dot.saved {
+  background: #4caf50;
+}
+
+.save-dot.saving {
+  background: #ff9800;
+}
+
+.save-dot.unsaved {
+  background: #f44336;
+}
+
+/* TipTap Editor Styles */
+.editor-content .tiptap {
+  width: 100%;
+  outline: none;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #2d3748;
+}
+
+.editor-content .tiptap:focus {
+  outline: none;
+}
+
+.editor-content .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #adb5bd;
+  pointer-events: none;
+  height: 0;
+}
+
+.editor-content .tiptap h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: #1a202c;
+  margin: 24px 0 16px;
+  line-height: 1.3;
+}
+
+.editor-content .tiptap h2 {
+  font-size: 22px;
+  font-weight: 600;
+  color: #2d3748;
+  margin: 20px 0 12px;
+}
+
+.editor-content .tiptap h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #2d3748;
+  margin: 16px 0 8px;
+}
+
+.editor-content .tiptap p {
+  margin-bottom: 12px;
+}
+
+.editor-content .tiptap ul,
+.editor-content .tiptap ol {
+  margin-bottom: 16px;
+  padding-left: 24px;
+}
+
+.editor-content .tiptap li {
+  margin-bottom: 4px;
+}
+
+.editor-content .tiptap li p {
+  margin-bottom: 0;
+}
+
+.editor-content .tiptap ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.editor-content .tiptap ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.editor-content .tiptap ul[data-type="taskList"] li label {
+  margin-top: 4px;
+}
+
+.editor-content .tiptap ul[data-type="taskList"] li label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.editor-content .tiptap ul[data-type="taskList"] li > div {
+  flex: 1;
+}
+
+.editor-content .tiptap blockquote {
+  border-left: 3px solid #1e3a5f;
+  padding-left: 16px;
+  color: #718096;
+  font-style: italic;
+  margin: 16px 0;
+}
+
+.editor-content .tiptap pre {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+  overflow-x: auto;
+}
+
+.editor-content .tiptap pre code {
+  background: none;
+  padding: 0;
+  font-size: 14px;
+  font-family: 'Fira Code', 'Consolas', monospace;
+}
+
+.editor-content .tiptap code {
+  background: #f1f3f5;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 0.9em;
+  font-family: 'Fira Code', 'Consolas', monospace;
+}
+
+.editor-content .tiptap a {
+  color: #1e3a5f;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.editor-content .tiptap a:hover {
+  color: #ff6b35;
+}
+
+.editor-content .tiptap mark {
+  background-color: #fff3cd;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+.editor-content .tiptap strong {
+  font-weight: 600;
+  color: #1a202c;
+}
+
+.editor-content .tiptap hr {
+  border: none;
+  border-top: 2px solid #e9ecef;
+  margin: 24px 0;
+}
+
+.editor-content .tiptap table {
+  border-collapse: collapse;
+  margin: 16px 0;
+  width: 100%;
+}
+
+.editor-content .tiptap table th,
+.editor-content .tiptap table td {
+  border: 1px solid #e9ecef;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.editor-content .tiptap table th {
+  background: #f8f9fa;
+  font-weight: 600;
+}

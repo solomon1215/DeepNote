@@ -1,0 +1,23 @@
+package com.fullnotebook.model;
+
+import lombok.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Note {
+    private Long id;
+    private String title;
+    private String content;
+    private Long authorId;
+    private String authorName;
+    private Boolean isFavorite;
+    private Boolean isArchived;
+    private List<Tag> tags;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+}

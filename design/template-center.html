@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoteBook - Template Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="page-tabs">
+<button class="page-tab-btn active" onclick="showSection('modal-section')">模板中心弹窗</button>
+<button class="page-tab-btn" onclick="showSection('editor-section')">模板编辑器</button>
+</div>
+<div id="modal-section" class="section active">
+<div class="page active"><div class="app-layout">
+<nav class="sidebar-nav-panel expanded">
+<div class="nav-brand"><svg width="32" height="32" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#1E3A5F"/><path d="M14 12h20v24H14V12z" fill="#FFF"/><path d="M18 18h12M18 24h12M18 30h8" stroke="#1E3A5F" stroke-width="2" stroke-linecap="round"/></svg></div>
+<div class="nav-items">
+<button class="nav-item active"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="nav-label">全部笔记</span></button>
+<button class="nav-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><span class="nav-label">收藏</span></button>
+<button class="nav-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span class="nav-label">协作</span></button>
+<button class="nav-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/></svg><span class="nav-label">归档</span></button>
+</div>
+<div class="nav-bottom"><button class="nav-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.08V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="nav-label">设置</span></button>
+<div class="nav-divider"></div><button class="lang-toggle">EN</button>
+<div class="user-avatar-nav"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=John" alt="User"></div>
+</div></nav>
+<main class="main-content">
+<div class="welcome-section"><h1 class="welcome-title">你好, John</h1><p class="welcome-sub">今天想记录点什么?</p></div>
+<div class="quick-actions">
+<button class="quick-action-card"><div class="qa-icon" style="background:rgba(30,58,95,0.1);color:#1E3A5F"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></div><div class="qa-text"><h3>新建笔记</h3><p>空白笔记、Markdown</p></div></button>
+<button class="quick-action-card" onclick="openModal()"><div class="qa-icon" style="background:rgba(255,107,53,0.1);color:#FF6B35"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></div><div class="qa-text"><h3>模板中心</h3><p>从模板快速创建</p></div></button>
+<button class="quick-action-card"><div class="qa-icon" style="background:rgba(76,175,80,0.1);color:#4CAF50"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7z"/><circle cx="12" cy="9" r="2.5"/></svg></div><div class="qa-text"><h3>AI 写作</h3><p>智能助手辅助创作</p></div></button>
+</div></main></div></div>
+<div class="modal-overlay active" id="modal-overlay">
+<div class="template-modal">
+<button class="modal-close" onclick="closeModal()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+<div class="modal-preview" id="preview-recommend">
+<h1>会议记录</h1>
+<div class="info-box"><div class="info-row"><span class="info-label">参会人：</span><span>@提及</span></div><div class="info-row"><span class="info-label">会议时间：</span><span>2022-01-20</span></div><div class="info-row"><span class="info-label">会议地点：</span><span>6 号会议室</span></div></div>
+<h2>会前材料</h2><p>不开没有准备的会。基于材料提前异步沟通，可以给会议带来惊人的提效。</p>
+<h2>会议议题</h2><ul><li>议题1...</li><li>议题2...</li><li>议题3...</li></ul>
+<h2>待办事项</h2><ul><li>待办1 - 负责人 - 截止日期</li><li>待办2 - 负责人 - 截止日期</li></ul>
+<h2>会议总结</h2><p>总结内容...</p>
+</div>
+<div class="modal-preview" id="preview-my-empty" style="display:none">
+<div class="my-guide">
+<h2 class="my-guide-title">创建自定义模板，规范创作格式</h2>
+<p class="my-guide-method">方式一：点击 <span class="my-guide-link" onclick="showEditor()">新建模板</span></p>
+<p class="my-guide-method">方式二：打开已有文档，从 <strong>…</strong> 中选择“另存为模板”</p>
+<div class="my-guide-illustration">
+<div class="guide-doc"><div class="guide-doc-line w80"></div><div class="guide-doc-line w60"></div><div class="guide-doc-line w40"></div><div class="guide-doc-line w50"></div></div>
+<div class="guide-menu"><div class="guide-menu-item"><span class="guide-menu-icon">…</span></div><div class="guide-menu-item highlight"><span class="guide-menu-icon">📋</span> 另存为模板</div></div>
+<div class="guide-cursor">🖱</div>
+</div></div></div>
+<div class="modal-preview" id="preview-my-has" style="display:none">
+<h1 id="my-preview-title">我的模板</h1>
+<p id="my-preview-content">121142424</p>
+</div>
+<div class="modal-options">
+<div class="options-header"><span class="options-header-icon">🎨</span><h2>模板中心</h2></div>
+<button class="options-use-btn">使用此模板</button>
+<div class="options-tabs">
+<div class="options-tab active" onclick="switchTab('recommend',this)">推荐</div>
+<div class="options-tab" onclick="switchTab('my',this)">我的</div>
+</div>
+<div class="options-body" id="tab-recommend">
+<div class="category-group expanded"><div class="category-header" onclick="toggleCat(this)"><span class="category-arrow">▶</span><span class="category-header-icon">🤝</span><span class="category-header-label">团队协作</span></div><div class="category-items">
+<div class="tpl-item active" onclick="selectTpl(this,'会议记录')"><span class="tpl-item-icon">📋</span><span class="tpl-item-name">会议记录</span><span class="tpl-item-arrow">›</span></div>
+<div class="tpl-item" onclick="selectTpl(this,'周报')"><span class="tpl-item-icon">📅</span><span class="tpl-item-name">周报</span><span class="tpl-item-arrow">›</span></div>
+<div class="tpl-item" onclick="selectTpl(this,'项目计划')"><span class="tpl-item-icon">📊</span><span class="tpl-item-name">项目计划</span><span class="tpl-item-arrow">›</span></div>
+<div class="tpl-item" onclick="selectTpl(this,'工作日报')"><span class="tpl-item-icon">📝</span><span class="tpl-item-name">工作日报</span><span class="tpl-item-arrow">›</span></div>
+</div></div>
+<div class="category-group"><div class="category-header" onclick="toggleCat(this)"><span class="category-arrow">▶</span><span class="category-header-icon">👤</span><span class="category-header-label">个人管理</span></div><div class="category-items">
+<div class="tpl-item" onclick="selectTpl(this,'待办清单')"><span class="tpl-item-icon">✅</span><span class="tpl-item-name">待办清单</span><span class="tpl-item-arrow">›</span></div>
+<div class="tpl-item" onclick="selectTpl(this,'日记')"><span class="tpl-item-icon">📔</span><span class="tpl-item-name">日记</span><span class="tpl-item-arrow">›</span></div>
+<div class="tpl-item" onclick="selectTpl(this,'读书笔记')"><span class="tpl-item-icon">📚</span><span class="tpl-item-name">读书笔记</span><span class="tpl-item-arrow">›</span></div>
+</div></div>
+<div class="category-group expanded"><div class="category-header" onclick="toggleCat(this)"><span class="category-arrow">▶</span><span class="category-header-icon">📦</span><span class="category-header-label">基础模板</span></div><div class="category-items">
+<div class="tpl-item" onclick="selectTpl(this,'思维导图')"><span class="tpl-item-icon">✨</span><span class="tpl-item-name">思维导图</span><span class="tpl-item-arrow">›</span></div>
+<div class="tpl-item" onclick="selectTpl(this,'看板')"><span class="tpl-item-icon">📌</span><span class="tpl-item-name">看板</span><span class="tpl-item-arrow">›</span></div>
+</div></div>
+</div>
+<div class="options-body" id="tab-my-empty" style="display:none"><div class="my-empty active"><div class="my-empty-icon">📄</div><div class="my-empty-text">暂无模板</div></div></div>
+<div class="options-body" id="tab-my-has" style="display:none">
+<div class="my-tpl-card active" onclick="selectMyTpl(this,'我的模板','121142424')"><span class="my-tpl-icon">📄</span><span class="my-tpl-name">我的模板</span><div class="dropdown-wrapper"><button class="my-tpl-more" onclick="event.stopPropagation();toggleDropdown(this)">…</button><div class="dropdown-menu"><div class="dropdown-item" onclick="event.stopPropagation();showEditor()"><span>✏️</span> 编辑</div><div class="dropdown-item danger" onclick="event.stopPropagation();alert('删除')"><span>🗑️</span> 删除</div></div></div></div>
+<div class="my-tpl-card" onclick="selectMyTpl(this,'会议记录模板','会议内容...')"><span class="my-tpl-icon">📋</span><span class="my-tpl-name">会议记录模板</span><div class="dropdown-wrapper"><button class="my-tpl-more" onclick="event.stopPropagation();toggleDropdown(this)">…</button><div class="dropdown-menu"><div class="dropdown-item" onclick="event.stopPropagation();showEditor()"><span>✏️</span> 编辑</div><div class="dropdown-item danger" onclick="event.stopPropagation();alert('删除')"><span>🗑️</span> 删除</div></div></div></div>
+<button class="new-tpl-btn" onclick="showEditor()">+ 新建模板</button>
+</div>
+</div></div></div></div>
+<div id="editor-section" class="section" style="display:none">
+<div class="editor-page active">
+<div class="tpl-editor-topbar"><button class="tpl-editor-back" onclick="showSection('modal-section')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button><div class="tpl-breadcrumb"><span>John</span><span>/</span><span class="tpl-breadcrumb-name">未命名模板</span><span class="tpl-badge">模板</span></div><button class="tpl-editor-publish">发布</button><button class="tpl-editor-back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button></div>
+<div class="tpl-editor-toolbar"><div class="tpl-toolbar-group"><button class="tpl-toolbar-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div><div class="tpl-toolbar-divider"></div><div class="tpl-toolbar-group"><button class="tpl-toolbar-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button><button class="tpl-toolbar-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button></div><div class="tpl-toolbar-divider"></div><span class="tpl-toolbar-label">正文</span><div class="tpl-toolbar-divider"></div><span class="tpl-toolbar-label">15px</span><div class="tpl-toolbar-divider"></div><div class="tpl-toolbar-group"><button class="tpl-toolbar-btn" title="B"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg></button><button class="tpl-toolbar-btn" title="I"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg></button><button class="tpl-toolbar-btn" title="S"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" y1="12" x2="20" y2="12"/></svg></button><button class="tpl-toolbar-btn" title="U"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3"/><line x1="4" y1="21" x2="20" y2="21"/></svg></button></div><div class="tpl-toolbar-divider"></div><div class="tpl-toolbar-group"><button class="tpl-toolbar-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m5 8 1.5 1.5L9 6"/><line x1="12" y1="8" x2="21" y2="8"/></svg></button><button class="tpl-toolbar-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button></div></div>
+<div class="tpl-editor-content"><div class="tpl-editor-content-inner"><div class="tpl-editor-title" contenteditable="true">未命名模板</div><div class="tpl-editor-placeholder">输入正文或输入 / 唤起更多</div></div></div>
+</div></div>
+<style>
+.page-tabs{position:fixed;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2000}
+.page-tab-btn{padding:8px 20px;font-size:13px;font-weight:500;color:#718096;background:#fff;border:1px solid #e9ecef;border-radius:9999px;cursor:pointer;transition:all 150ms ease}
+.page-tab-btn.active{color:white;background:#1E3A5F;border-color:#1E3A5F}
+.section{width:100%;height:100vh}
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.45);z-index:1000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.2s ease}
+.modal-overlay.active{opacity:1;pointer-events:auto}
+.template-modal{width:960px;height:600px;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,0.2);display:flex;overflow:hidden;transform:scale(0.95);transition:transform 0.2s ease;position:relative}
+.modal-overlay.active .template-modal{transform:scale(1)}
+.modal-close{position:absolute;top:12px;right:12px;z-index:10;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#a0aec0;background:none;border:none;cursor:pointer;transition:all 150ms ease}
+.modal-close:hover{color:#2d3748;background:#f8f9fa}
+.modal-preview{flex:1;overflow-y:auto;padding:36px 40px;border-right:1px solid #e9ecef}
+.modal-preview h1{font-size:28px;font-weight:700;color:#2d3748;margin-bottom:20px}
+.modal-preview h2{font-size:20px;font-weight:700;color:#2d3748;margin-top:28px;margin-bottom:12px}
+.modal-preview p{font-size:14px;color:#718096;line-height:1.8;margin-bottom:12px}
+.modal-preview ul{padding-left:20px;margin-bottom:16px}
+.modal-preview li{font-size:14px;color:#718096;margin-bottom:6px;line-height:1.7}
+.modal-preview .info-box{background:#f8f9fa;border-radius:8px;padding:16px 20px;margin-bottom:24px}
+.modal-preview .info-row{display:flex;gap:8px;font-size:14px;color:#718096;margin-bottom:6px}
+.modal-preview .info-row:last-child{margin-bottom:0}
+.modal-preview .info-label{color:#a0aec0;min-width:72px}
+.modal-options{width:320px;min-width:320px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.options-header{display:flex;align-items:center;gap:10px;padding:20px 20px 16px;flex-shrink:0}
+.options-header-icon{font-size:20px}
+.options-header h2{font-size:17px;font-weight:700;color:#2d3748;margin:0}
+.options-use-btn{margin:0 20px 16px;padding:10px;font-size:14px;font-weight:600;color:white;background:#4CAF50;border:none;border-radius:8px;cursor:pointer;transition:all 150ms ease;flex-shrink:0;text-align:center}
+.options-use-btn:hover{background:#43a047;box-shadow:0 4px 12px rgba(76,175,80,0.3)}
+.options-tabs{display:flex;padding:0 20px;border-bottom:1px solid #e9ecef;flex-shrink:0}
+.options-tab{padding:10px 0;margin-right:24px;font-size:13px;font-weight:500;color:#a0aec0;cursor:pointer;position:relative;transition:color 150ms ease}
+.options-tab:hover{color:#2d3748}
+.options-tab.active{color:#2d3748;font-weight:600}
+.options-tab.active::after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:#1E3A5F;border-radius:1px 1px 0 0}
+.options-body{flex:1;overflow-y:auto;padding:12px 0}
+.category-group{margin-bottom:2px}
+.category-header{display:flex;align-items:center;gap:8px;padding:9px 20px;font-size:13px;font-weight:500;color:#718096;cursor:pointer;transition:all 150ms ease;user-select:none}
+.category-header:hover{color:#2d3748;background:#f8f9fa}
+.category-arrow{font-size:9px;color:#a0aec0;transition:transform 150ms ease;width:14px;text-align:center}
+.category-group.expanded .category-arrow{transform:rotate(90deg)}
+.category-header-icon{font-size:15px}
+.category-header-label{flex:1}
+.category-items{display:none;padding:2px 0}
+.category-group.expanded .category-items{display:block}
+.tpl-item{display:flex;align-items:center;gap:10px;padding:8px 20px 8px 44px;font-size:13px;color:#718096;cursor:pointer;transition:all 150ms ease}
+.tpl-item:hover{color:#2d3748;background:#f8f9fa}
+.tpl-item.active{color:#1E3A5F;background:rgba(30,58,95,0.06);font-weight:500}
+.tpl-item-icon{font-size:16px;width:22px;text-align:center;flex-shrink:0}
+.tpl-item-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpl-item-arrow{font-size:11px;color:#a0aec0;opacity:0;transition:opacity 150ms ease}
+.tpl-item:hover .tpl-item-arrow{opacity:1}
+.my-guide{padding:20px}
+.my-guide-title{font-size:17px;font-weight:700;color:#2d3748;margin-bottom:16px}
+.my-guide-method{font-size:14px;color:#718096;margin-bottom:10px;line-height:1.6}
+.my-guide-link{color:#2D5A8F;font-weight:600;cursor:pointer}
+.my-guide-link:hover{text-decoration:underline}
+.my-guide-illustration{margin-top:20px;background:#f8f9fa;border-radius:12px;padding:24px;position:relative;overflow:hidden;min-height:200px}
+.guide-doc{background:#fff;border-radius:8px;border:1px solid #e9ecef;padding:16px 20px;max-width:340px}
+.guide-doc-line{height:10px;border-radius:4px;margin-bottom:10px}
+.guide-doc-line.w80{width:80%;background:#e9ecef}
+.guide-doc-line.w60{width:60%;background:#e9ecef}
+.guide-doc-line.w40{width:40%;background:#1E3A5F;opacity:0.5;border-radius:9999px;height:14px}
+.guide-doc-line.w50{width:50%;background:#e9ecef}
+.guide-menu{position:absolute;top:50px;right:30px;background:#fff;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.12);padding:8px 0;min-width:140px;border:1px solid #e9ecef}
+.guide-menu-item{display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:13px;color:#718096}
+.guide-menu-item.highlight{color:#1E3A5F;font-weight:500;background:rgba(30,58,95,0.04)}
+.guide-menu-icon{font-size:14px}
+.guide-cursor{position:absolute;bottom:30px;right:40px;font-size:28px;transform:rotate(-15deg)}
+.my-empty{display:none;flex-direction:column;align-items:center;padding:32px 20px;text-align:center}
+.my-empty.active{display:flex}
+.my-empty-icon{font-size:56px;margin-bottom:16px;opacity:0.4}
+.my-empty-text{font-size:14px;color:#a0aec0}
+.my-tpl-card{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;transition:all 150ms ease;border-bottom:1px solid #e9ecef}
+.my-tpl-card:hover{background:#f8f9fa}
+.my-tpl-card.active{background:rgba(30,58,95,0.06)}
+.my-tpl-icon{font-size:20px;flex-shrink:0}
+.my-tpl-name{flex:1;font-size:14px;font-weight:500;color:#2d3748}
+.my-tpl-more{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#a0aec0;background:none;border:none;cursor:pointer;opacity:0;transition:all 150ms ease;font-size:16px;letter-spacing:2px}
+.my-tpl-card:hover .my-tpl-more{opacity:1}
+.my-tpl-more:hover{background:#e9ecef;color:#2d3748}
+.dropdown-wrapper{position:relative}
+.dropdown-menu{display:none;position:absolute;top:100%;right:0;z-index:20;background:#fff;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.12);padding:4px 0;min-width:120px;border:1px solid #e9ecef}
+.dropdown-menu.show{display:block}
+.dropdown-item{display:flex;align-items:center;gap:8px;padding:8px 14px;font-size:13px;color:#718096;cursor:pointer;transition:all 150ms ease}
+.dropdown-item:hover{background:#f8f9fa;color:#2d3748}
+.dropdown-item.danger{color:#E53E3E}
+.dropdown-item.danger:hover{background:rgba(229,62,62,0.06)}
+.new-tpl-btn{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px 20px;padding:10px;font-size:13px;font-weight:500;color:#718096;border:1px dashed #dee2e6;border-radius:8px;cursor:pointer;transition:all 150ms ease;background:none}
+.new-tpl-btn:hover{color:#1E3A5F;border-color:#2D5A8F;background:rgba(30,58,95,0.03)}
+.editor-page{display:flex;flex-direction:column;height:100vh;width:100%}
+.tpl-editor-topbar{display:flex;align-items:center;gap:12px;padding:12px 24px;background:#fff;border-bottom:1px solid #e9ecef;flex-shrink:0}
+.tpl-editor-back{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#718096;transition:all 150ms ease;flex-shrink:0}
+.tpl-editor-back:hover{color:#2d3748;background:#f8f9fa}
+.tpl-breadcrumb{display:flex;align-items:center;gap:8px;font-size:14px;color:#718096;flex:1}
+.tpl-breadcrumb-name{font-weight:500;color:#2d3748}
+.tpl-badge{display:inline-flex;align-items:center;padding:2px 8px;font-size:11px;font-weight:600;color:#1E3A5F;background:rgba(30,58,95,0.08);border:1px solid rgba(30,58,95,0.15);border-radius:4px}
+.tpl-editor-publish{padding:8px 20px;font-size:13px;font-weight:600;color:white;background:#4CAF50;border:none;border-radius:8px;cursor:pointer;transition:all 150ms ease;flex-shrink:0}
+.tpl-editor-publish:hover{background:#43a047}
+.tpl-editor-toolbar{display:flex;align-items:center;gap:4px;padding:8px 24px;background:#fff;border-bottom:1px solid #e9ecef;flex-wrap:wrap;flex-shrink:0}
+.tpl-toolbar-group{display:flex;align-items:center;gap:2px}
+.tpl-toolbar-btn{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:#718096;background:none;border:none;cursor:pointer;transition:all 150ms ease}
+.tpl-toolbar-btn:hover{color:#2d3748;background:#f8f9fa}
+.tpl-toolbar-btn svg{width:16px;height:16px}
+.tpl-toolbar-divider{width:1px;height:24px;background:#dee2e6;margin:0 4px}
+.tpl-toolbar-label{font-size:13px;color:#718096;padding:0 8px}
+.tpl-editor-content{flex:1;overflow-y:auto;padding:40px}
+.tpl-editor-content-inner{max-width:800px;margin:0 auto}
+.tpl-editor-title{font-size:32px;font-weight:700;color:#2d3748;margin-bottom:16px;outline:none;border:none;width:100%}
+.tpl-editor-title::placeholder{color:#a0aec0}
+.tpl-editor-placeholder{font-size:16px;color:#a0aec0;line-height:1.8}
+</style>
+<script>
+function showSection(id){document.querySelectorAll(".section").forEach(function(s){s.style.display="none"});document.getElementById(id).style.display="block";document.querySelectorAll(".page-tab-btn").forEach(function(b){b.classList.remove("active")});event.target.classList.add("active")}
+function openModal(){document.getElementById("modal-overlay").classList.add("active")}
+function closeModal(){document.getElementById("modal-overlay").classList.remove("active")}
+function showEditor(){showSection("editor-section");document.querySelectorAll(".page-tab-btn").forEach(function(b){b.classList.remove("active");if(b.textContent==="模板编辑器")b.classList.add("active")})}
+function toggleCat(h){h.parentElement.classList.toggle("expanded")}
+function switchTab(tab,el){document.querySelectorAll(".options-tab").forEach(function(t){t.classList.remove("active")});el.classList.add("active");document.getElementById("tab-recommend").style.display=tab==="recommend"?"block":"none";document.getElementById("tab-my-empty").style.display=tab==="my"?"block":"none";document.getElementById("tab-my-has").style.display="none";document.getElementById("preview-recommend").style.display=tab==="recommend"?"block":"none";document.getElementById("preview-my-empty").style.display=tab==="my"?"block":"none";document.getElementById("preview-my-has").style.display="none"}
+function selectTpl(el,name){document.querySelectorAll(".tpl-item").forEach(function(i){i.classList.remove("active")});el.classList.add("active");document.querySelector("#preview-recommend h1").textContent=name}
+function selectMyTpl(el,name,content){document.querySelectorAll(".my-tpl-card").forEach(function(c){c.classList.remove("active")});el.classList.add("active");document.getElementById("tab-my-empty").style.display="none";document.getElementById("tab-my-has").style.display="block";document.getElementById("preview-my-empty").style.display="none";document.getElementById("preview-my-has").style.display="block";document.getElementById("my-preview-title").textContent=name;document.getElementById("my-preview-content").textContent=content}
+function toggleDropdown(btn){var menu=btn.nextElementSibling;var isOpen=menu.classList.contains("show");document.querySelectorAll(".dropdown-menu").forEach(function(m){m.classList.remove("show")});if(!isOpen)menu.classList.add("show")}
+document.addEventListener("click",function(e){if(!e.target.closest(".dropdown-wrapper")){document.querySelectorAll(".dropdown-menu").forEach(function(m){m.classList.remove("show")})}})
+</script>
+</body></html>

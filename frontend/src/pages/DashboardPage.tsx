@@ -1,0 +1,236 @@
+import React, { useMemo } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Button, Tag, Spin, Empty, Dropdown, Modal, message } from 'antd';
+import {
+  FileAddOutlined,
+  AppstoreOutlined,
+  RobotOutlined,
+  FileTextOutlined,
+  PlusOutlined,
+  MoreOutlined,
+  StarOutlined,
+  StarFilled,
+  DeleteOutlined,
+  ExclamationCircleOutlined,
+  InboxOutlined,
+} from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
+import { useGetNotesQuery, useGetFavoriteNotesQuery, useGetCollaboratedNotesQuery, useGetArchivedNotesQuery, useCreateNoteMutation, useDeleteNoteMutation, useToggleFavoriteMutation, useToggleArchiveMutation } from '../store/api/notesApi';
+import TemplateDrawer from '../components/templates/TemplateDrawer';
+import './DashboardPage.css';
+
+const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
+
+const DashboardPage: React.FC = () => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [filter, setFilter] = React.useState('edited');
+  const [templateDrawerOpen, setTemplateDrawerOpen] = React.useState(false);
+
+  const isFavoritesPage = location.pathname === '/favorites';
+  const isCollaboratePage = location.pathname === '/collaborate';
+  const isArchivePage = location.pathname === '/archive';
+
+  const skipAll = isFavoritesPage || isCollaboratePage || isArchivePage;
+  const { data: allNotes = [], isLoading: loadingAll } = useGetNotesQuery(undefined, { skip: skipAll });
+  const { data: favoriteNotes = [], isLoading: loadingFav } = useGetFavoriteNotesQuery(undefined, { skip: !isFavoritesPage });
+  const { data: collabNotes = [], isLoading: loadingCollab } = useGetCollaboratedNotesQuery(undefined, { skip: !isCollaboratePage });
+  const { data: archiveNotes = [], isLoading: loadingArchive } = useGetArchivedNotesQuery(undefined, { skip: !isArchivePage });
+
+  const notes = isFavoritesPage ? favoriteNotes : isCollaboratePage ? collabNotes : isArchivePage ? archiveNotes : allNotes;
+  const isLoading = isFavoritesPage ? loadingFav : isCollaboratePage ? loadingCollab : isArchivePage ? loadingArchive : loadingAll;
+
+  const [createNote] = useCreateNoteMutation();
+  const [deleteNote] = useDeleteNoteMutation();
+  const [toggleFavorite] = useToggleFavoriteMutation();
+  const [toggleArchive] = useToggleArchiveMutation();
+
+  const quickActions = [
+    {
+      icon: <FileAddOutlined />,
+      title: t('home.newNote'),
+      desc: t('home.newNoteDesc'),
+      bg: 'rgba(30,58,95,0.1)',
+      color: '#1E3A5F',
+      onClick: async () => {
+        try {
+          const note = await createNote({ title: '无标题笔记', content: '' }).unwrap();
+          navigate(`/editor/${note.id}`);
+        } catch {
+          // error handled by RTK
+        }
+      },
+    },
+    { icon: <AppstoreOutlined />, title: t('home.templates'), desc: t('home.templatesDesc'), bg: 'rgba(255,107,53,0.1)', color: '#FF6B35', onClick: () => setTemplateDrawerOpen(true) },
+    { icon: <RobotOutlined />, title: t('home.aiWrite'), desc: t('home.aiWriteDesc'), bg: 'rgba(76,175,80,0.1)', color: '#4CAF50' },
+  ];
+
+  const filters = [
+    { key: 'edited', label: '最近编辑' },
+    { key: 'favorites', label: '收藏' },
+    { key: 'all', label: '全部' },
+  ];
+
+  const filteredNotes = useMemo(() => {
+    if (filter === 'favorites') {
+      return notes.filter((n) => n.isFavorite);
+    }
+    return notes;
+  }, [notes, filter]);
+
+  const formatTime = (dateStr: string) => {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return t('time.justNow') || '刚刚';
+    if (diffMin < 60) return `${diffMin} ${t('time.minutesAgo').replace('{{n}}', '').trim()}`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour} ${t('time.hoursAgo').replace('{{n}}', '').trim()}`;
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay === 1) return t('time.yesterday');
+    return `${diffDay} ${t('time.daysAgo').replace('{{n}}', '').trim()}`;
+  };
+
+  return (
+    <div className="dashboard">
+      <div className="welcome-section">
+        <h1 className="welcome-title">{t('home.greeting')}</h1>
+        <p className="welcome-sub">{t('home.subtitle')}</p>
+      </div>
+
+      <div className="quick-actions">
+        {quickActions.map((action, i) => (
+          <div key={i} className="quick-action-card" onClick={action.onClick}>
+            <div className="qa-icon" style={{ background: action.bg, color: action.color }}>
+              {action.icon}
+            </div>
+            <div className="qa-text">
+              <h3>{action.title}</h3>
+              <p>{action.desc}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="notes-section">
+        <div className="notes-section-header">
+          <h2>{isFavoritesPage ? '我的收藏' : isCollaboratePage ? '协作笔记' : isArchivePage ? '归档笔记' : '最近编辑'}</h2>
+          {!isFavoritesPage && !isCollaboratePage && !isArchivePage && (
+            <div className="notes-filter-tabs">
+              {filters.map((f) => (
+                <button
+                  key={f.key}
+                  className={`filter-tab ${filter === f.key ? 'active' : ''}`}
+                  onClick={() => setFilter(f.key)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="notes-table">
+          {isLoading ? (
+            <div style={{ padding: '40px', textAlign: 'center' }}><Spin /></div>
+          ) : filteredNotes.length === 0 ? (
+            <Empty description="暂无笔记" style={{ padding: '40px' }} />
+          ) : (
+            filteredNotes.map((note, idx) => (
+              <div key={note.id} className="note-row" onClick={() => navigate(`/editor/${note.id}`)}>
+                <div className="note-row-icon" style={{ color: TAG_COLORS[idx % TAG_COLORS.length] }}>
+                  <FileTextOutlined />
+                </div>
+                <span className="note-row-title">{note.title || '无标题'}</span>
+                <div className="note-row-tags">
+                  {(note.tags || []).map((tag, i) => (
+                    <Tag key={i} color={tag.color} style={{ margin: 0 }}>
+                      {tag.name}
+                    </Tag>
+                  ))}
+                </div>
+                <span className="note-row-time">{formatTime(note.updatedAt)}</span>
+                <Dropdown
+                  menu={{
+                    items: [
+                      {
+                        key: 'favorite',
+                        icon: note.isFavorite ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />,
+                        label: note.isFavorite ? '取消收藏' : '收藏',
+                        onClick: async (e) => {
+                          e.domEvent.stopPropagation();
+                          try {
+                            await toggleFavorite(note.id).unwrap();
+                          } catch {
+                            message.error('操作失败');
+                          }
+                        },
+                      },
+                      {
+                        key: 'archive',
+                        icon: <InboxOutlined />,
+                        label: note.isArchived ? '取消归档' : '归档',
+                        onClick: async (e) => {
+                          e.domEvent.stopPropagation();
+                          try {
+                            await toggleArchive(note.id).unwrap();
+                          } catch {
+                            message.error('操作失败');
+                          }
+                        },
+                      },
+                      { type: 'divider' },
+                      {
+                        key: 'delete',
+                        icon: <DeleteOutlined style={{ color: '#E53E3E' }} />,
+                        label: '删除',
+                        danger: true,
+                        onClick: (e) => {
+                          e.domEvent.stopPropagation();
+                          Modal.confirm({
+                            title: '确定要删除这个笔记吗？',
+                            icon: <ExclamationCircleOutlined />,
+                            okText: '确定',
+                            cancelText: '取消',
+                            okButtonProps: { danger: true },
+                            onOk: async () => {
+                              try {
+                                await deleteNote(note.id).unwrap();
+                                message.success('删除成功');
+                              } catch {
+                                message.error('删除失败');
+                              }
+                            },
+                          });
+                        },
+                      },
+                    ],
+                  }}
+                  trigger={['click']}
+                  placement="bottomRight"
+                >
+                  <Button
+                    type="text"
+                    icon={<MoreOutlined />}
+                    className="note-row-more"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </Dropdown>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <TemplateDrawer
+        open={templateDrawerOpen}
+        onClose={() => setTemplateDrawerOpen(false)}
+      />
+    </div>
+  );
+};
+
+export default DashboardPage;

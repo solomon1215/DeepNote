@@ -1,0 +1,55 @@
+package com.fullnotebook.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Data
+@Schema(description = "笔记信息")
+public class NoteDTO {
+
+    @Schema(description = "笔记ID")
+    private Long id;
+
+    @Schema(description = "标题", example = "我的笔记")
+    private String title;
+
+    @Schema(description = "内容")
+    private String content;
+
+    @Schema(description = "作者ID")
+    private Long authorId;
+
+    @Schema(description = "作者用户名")
+    private String authorName;
+
+    @Schema(description = "标签列表")
+    private List<TagDTO> tags;
+
+    @Schema(description = "是否收藏")
+    private Boolean isFavorite;
+
+    @Schema(description = "是否归档")
+    private Boolean isArchived;
+
+    @Schema(description = "创建时间")
+    private LocalDateTime createdAt;
+
+    @Schema(description = "更新时间")
+    private LocalDateTime updatedAt;
+
+    @Data
+    @Schema(description = "标签信息")
+    public static class TagDTO {
+        @Schema(description = "标签ID")
+        private Long id;
+
+        @Schema(description = "标签名称", example = "重要")
+        private String name;
+
+        @Schema(description = "标签颜色", example = "#FF0000")
+        private String color;
+    }
+}
