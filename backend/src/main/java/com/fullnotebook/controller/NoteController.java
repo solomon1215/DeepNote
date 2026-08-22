@@ -2,6 +2,7 @@ package com.fullnotebook.controller;
 
 import com.fullnotebook.common.Result;
 import com.fullnotebook.dto.NoteDTO;
+import com.fullnotebook.model.User;
 import com.fullnotebook.service.NoteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -82,6 +83,27 @@ public class NoteController {
         return Result.ok();
     }
 
+    @GetMapping("/trash")
+    @Operation(summary = "获取回收站笔记")
+    public Result<List<NoteDTO>> getTrashNotes(@RequestAttribute Long userId) {
+        return Result.ok(noteService.getTrashNotes(userId));
+    }
+
+    @PutMapping("/{id}/restore")
+    @Operation(summary = "恢复笔记")
+    public Result<NoteDTO> restoreNote(
+            @PathVariable Long id,
+            @RequestAttribute Long userId) {
+        return Result.ok(noteService.restoreNote(id, userId));
+    }
+
+    @DeleteMapping("/{id}/permanent")
+    @Operation(summary = "永久删除笔记")
+    public Result<Void> permanentDeleteNote(@PathVariable Long id) {
+        noteService.permanentDeleteNote(id);
+        return Result.ok();
+    }
+
     @PutMapping("/{id}/favorite")
     @Operation(summary = "收藏/取消收藏笔记")
     public Result<NoteDTO> toggleFavorite(@PathVariable Long id) {
@@ -98,8 +120,27 @@ public class NoteController {
     @Operation(summary = "添加协作者")
     public Result<NoteDTO> addCollaborator(
             @PathVariable Long id,
+            @RequestAttribute Long userId,
             @RequestBody CollaboratorRequest request) {
-        return Result.ok(noteService.addCollaborator(id, request.getEmail()));
+        return Result.ok(noteService.addCollaborator(id, request.getEmail(), userId));
+    }
+
+    @GetMapping("/{id}/collaborators")
+    @Operation(summary = "获取协作者列表")
+    public Result<List<User>> getCollaborators(
+            @PathVariable Long id,
+            @RequestAttribute Long userId) {
+        return Result.ok(noteService.getCollaborators(id, userId));
+    }
+
+    @DeleteMapping("/{id}/collaborators/{collaboratorId}")
+    @Operation(summary = "移除协作者")
+    public Result<Void> removeCollaborator(
+            @PathVariable Long id,
+            @PathVariable Long collaboratorId,
+            @RequestAttribute Long userId) {
+        noteService.removeCollaborator(id, collaboratorId, userId);
+        return Result.ok();
     }
 
     @lombok.Data

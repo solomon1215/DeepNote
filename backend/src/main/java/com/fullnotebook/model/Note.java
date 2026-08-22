@@ -17,6 +17,8 @@ public class Note {
     private String authorName;
     private Boolean isFavorite;
     private Boolean isArchived;
+    private Boolean isDeleted;
+    private LocalDateTime deletedAt;
     private List<Tag> tags;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -6,6 +6,7 @@ import {
   StarOutlined,
   TeamOutlined,
   InboxOutlined,
+  DeleteOutlined,
   SettingOutlined,
   SearchOutlined,
   PlusOutlined,
@@ -112,6 +113,7 @@ const CollapsibleSidebar: React.FC = () => {
     { key: '/favorites', icon: <StarOutlined />, label: t('nav.favorites') },
     { key: '/collaborate', icon: <TeamOutlined />, label: t('nav.collaborate') },
     { key: '/archive', icon: <InboxOutlined />, label: t('nav.archive') },
+    { key: '/trash', icon: <DeleteOutlined />, label: t('trash.title') },
   ];
 
   const bottomItems = [

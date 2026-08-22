@@ -116,7 +116,27 @@ public class NoteService {
 
     @Transactional
     public void deleteNote(Long noteId) {
-        noteMapper.deleteById(noteId);
+        noteMapper.softDeleteById(noteId);
+    }
+
+    public List<NoteDTO> getTrashNotes(Long userId) {
+        List<Note> notes = noteMapper.findDeletedByUserId(userId);
+        return notes.stream().map(this::toDTO).collect(Collectors.toList());
+    }
+
+    public NoteDTO restoreNote(Long noteId, Long userId) {
+        Note note = noteMapper.findById(noteId);
+        if (note == null) {
+            throw new RuntimeException("Note not found");
+        }
+        noteMapper.restoreNote(noteId);
+        return getNote(noteId, userId);
+    }
+
+    @Transactional
+    public void permanentDeleteNote(Long noteId) {
+        noteMapper.deleteNoteTags(noteId);
+        noteMapper.permanentDeleteById(noteId);
     }
 
     public NoteDTO toggleFavorite(Long noteId) {
@@ -143,13 +163,49 @@ public class NoteService {
     }
 
     @Transactional
-    public NoteDTO addCollaborator(Long noteId, String email) {
+    public NoteDTO addCollaborator(Long noteId, String email, Long requesterId) {
+        Note note = noteMapper.findById(noteId);
+        if (note == null) {
+            throw new RuntimeException("Note not found");
+        }
+        if (!note.getAuthorId().equals(requesterId)) {
+            throw new RuntimeException("Only the note owner can add collaborators");
+        }
         User user = userMapper.findByEmail(email);
         if (user == null) {
             throw new RuntimeException("User not found");
         }
+        if (note.getAuthorId().equals(user.getId())) {
+            throw new RuntimeException("Cannot add the owner as a collaborator");
+        }
+        if (noteMapper.isCollaborator(noteId, user.getId()) > 0) {
+            throw new RuntimeException("User is already a collaborator");
+        }
         noteMapper.insertCollaborator(noteId, user.getId());
-        return getNote(noteId, user.getId());
+        return getNote(noteId, requesterId);
+    }
+
+    public List<com.fullnotebook.model.User> getCollaborators(Long noteId, Long userId) {
+        Note note = noteMapper.findById(noteId);
+        if (note == null) {
+            throw new RuntimeException("Note not found");
+        }
+        if (!note.getAuthorId().equals(userId) && noteMapper.isCollaborator(noteId, userId) == 0) {
+            throw new RuntimeException("Access denied");
+        }
+        return noteMapper.findCollaboratorsByNoteId(noteId);
+    }
+
+    @Transactional
+    public void removeCollaborator(Long noteId, Long collaboratorId, Long userId) {
+        Note note = noteMapper.findById(noteId);
+        if (note == null) {
+            throw new RuntimeException("Note not found");
+        }
+        if (!note.getAuthorId().equals(userId)) {
+            throw new RuntimeException("Only the note owner can remove collaborators");
+        }
+        noteMapper.removeCollaborator(noteId, collaboratorId);
     }
 
     private NoteDTO toDTO(Note note) {

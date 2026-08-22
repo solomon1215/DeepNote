@@ -19,6 +19,13 @@ export interface Note {
   tags: { id: number; name: string; color: string }[];
 }
 
+export interface Collaborator {
+  id: number;
+  username: string;
+  email: string;
+  avatar: string | null;
+}
+
 const baseQuery = fetchBaseQuery({
   baseUrl: '/api',
   prepareHeaders: (headers) => {
@@ -91,6 +98,37 @@ export const notesApi = createApi({
       query: (keyword) => `/notes/search?keyword=${encodeURIComponent(keyword)}`,
       providesTags: ['Notes'],
     }),
+    getCollaborators: builder.query<Collaborator[], number>({
+      query: (noteId) => `/notes/${noteId}/collaborators`,
+      providesTags: ['Notes'],
+    }),
+    addCollaborator: builder.mutation<Note, { noteId: number; email: string }>({
+      query: ({ noteId, email }) => ({
+        url: `/notes/${noteId}/collaborators`,
+        method: 'POST',
+        body: { email },
+      }),
+      invalidatesTags: ['Notes'],
+    }),
+    removeCollaborator: builder.mutation<void, { noteId: number; collaboratorId: number }>({
+      query: ({ noteId, collaboratorId }) => ({
+        url: `/notes/${noteId}/collaborators/${collaboratorId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Notes'],
+    }),
+    getTrashNotes: builder.query<Note[], void>({
+      query: () => '/notes/trash',
+      providesTags: ['Notes'],
+    }),
+    restoreNote: builder.mutation<Note, number>({
+      query: (id) => ({ url: `/notes/${id}/restore`, method: 'PUT' }),
+      invalidatesTags: ['Notes'],
+    }),
+    permanentDeleteNote: builder.mutation<void, number>({
+      query: (id) => ({ url: `/notes/${id}/permanent`, method: 'DELETE' }),
+      invalidatesTags: ['Notes'],
+    }),
   }),
 });
 
@@ -106,4 +144,10 @@ export const {
   useGetArchivedNotesQuery,
   useToggleArchiveMutation,
   useSearchNotesQuery,
+  useGetCollaboratorsQuery,
+  useAddCollaboratorMutation,
+  useRemoveCollaboratorMutation,
+  useGetTrashNotesQuery,
+  useRestoreNoteMutation,
+  usePermanentDeleteNoteMutation,
 } = notesApi;

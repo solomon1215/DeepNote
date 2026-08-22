@@ -13,9 +13,10 @@ import {
   DeleteOutlined,
   ExclamationCircleOutlined,
   InboxOutlined,
+  UndoOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useGetNotesQuery, useGetFavoriteNotesQuery, useGetCollaboratedNotesQuery, useGetArchivedNotesQuery, useCreateNoteMutation, useDeleteNoteMutation, useToggleFavoriteMutation, useToggleArchiveMutation } from '../store/api/notesApi';
+import { useGetNotesQuery, useGetFavoriteNotesQuery, useGetCollaboratedNotesQuery, useGetArchivedNotesQuery, useGetTrashNotesQuery, useCreateNoteMutation, useDeleteNoteMutation, useToggleFavoriteMutation, useToggleArchiveMutation, useRestoreNoteMutation, usePermanentDeleteNoteMutation } from '../store/api/notesApi';
 import TemplateDrawer from '../components/templates/TemplateDrawer';
 import './DashboardPage.css';
 
@@ -31,20 +32,24 @@ const DashboardPage: React.FC = () => {
   const isFavoritesPage = location.pathname === '/favorites';
   const isCollaboratePage = location.pathname === '/collaborate';
   const isArchivePage = location.pathname === '/archive';
+  const isTrashPage = location.pathname === '/trash';
 
-  const skipAll = isFavoritesPage || isCollaboratePage || isArchivePage;
+  const skipAll = isFavoritesPage || isCollaboratePage || isArchivePage || isTrashPage;
   const { data: allNotes = [], isLoading: loadingAll } = useGetNotesQuery(undefined, { skip: skipAll });
   const { data: favoriteNotes = [], isLoading: loadingFav } = useGetFavoriteNotesQuery(undefined, { skip: !isFavoritesPage });
   const { data: collabNotes = [], isLoading: loadingCollab } = useGetCollaboratedNotesQuery(undefined, { skip: !isCollaboratePage });
   const { data: archiveNotes = [], isLoading: loadingArchive } = useGetArchivedNotesQuery(undefined, { skip: !isArchivePage });
+  const { data: trashNotes = [], isLoading: loadingTrash } = useGetTrashNotesQuery(undefined, { skip: !isTrashPage });
 
-  const notes = isFavoritesPage ? favoriteNotes : isCollaboratePage ? collabNotes : isArchivePage ? archiveNotes : allNotes;
-  const isLoading = isFavoritesPage ? loadingFav : isCollaboratePage ? loadingCollab : isArchivePage ? loadingArchive : loadingAll;
+  const notes = isFavoritesPage ? favoriteNotes : isCollaboratePage ? collabNotes : isArchivePage ? archiveNotes : isTrashPage ? trashNotes : allNotes;
+  const isLoading = isFavoritesPage ? loadingFav : isCollaboratePage ? loadingCollab : isArchivePage ? loadingArchive : isTrashPage ? loadingTrash : loadingAll;
 
   const [createNote] = useCreateNoteMutation();
   const [deleteNote] = useDeleteNoteMutation();
   const [toggleFavorite] = useToggleFavoriteMutation();
   const [toggleArchive] = useToggleArchiveMutation();
+  const [restoreNote] = useRestoreNoteMutation();
+  const [permanentDeleteNote] = usePermanentDeleteNoteMutation();
 
   const quickActions = [
     {
@@ -94,31 +99,43 @@ const DashboardPage: React.FC = () => {
     return `${diffDay} ${t('time.daysAgo').replace('{{n}}', '').trim()}`;
   };
 
+  const getPageTitle = () => {
+    if (isFavoritesPage) return t('nav.favorites');
+    if (isCollaboratePage) return t('nav.collaborate');
+    if (isArchivePage) return t('nav.archive');
+    if (isTrashPage) return t('trash.title');
+    return t('home.filterEdited');
+  };
+
   return (
     <div className="dashboard">
-      <div className="welcome-section">
-        <h1 className="welcome-title">{t('home.greeting')}</h1>
-        <p className="welcome-sub">{t('home.subtitle')}</p>
-      </div>
+      {!isTrashPage && (
+        <div className="welcome-section">
+          <h1 className="welcome-title">{t('home.greeting')}</h1>
+          <p className="welcome-sub">{t('home.subtitle')}</p>
+        </div>
+      )}
 
-      <div className="quick-actions">
-        {quickActions.map((action, i) => (
-          <div key={i} className="quick-action-card" onClick={action.onClick}>
-            <div className="qa-icon" style={{ background: action.bg, color: action.color }}>
-              {action.icon}
+      {!isTrashPage && (
+        <div className="quick-actions">
+          {quickActions.map((action, i) => (
+            <div key={i} className="quick-action-card" onClick={action.onClick}>
+              <div className="qa-icon" style={{ background: action.bg, color: action.color }}>
+                {action.icon}
+              </div>
+              <div className="qa-text">
+                <h3>{action.title}</h3>
+                <p>{action.desc}</p>
+              </div>
             </div>
-            <div className="qa-text">
-              <h3>{action.title}</h3>
-              <p>{action.desc}</p>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       <div className="notes-section">
         <div className="notes-section-header">
-          <h2>{isFavoritesPage ? '我的收藏' : isCollaboratePage ? '协作笔记' : isArchivePage ? '归档笔记' : t('home.filterEdited')}</h2>
-          {!isFavoritesPage && !isCollaboratePage && !isArchivePage && (
+          <h2>{getPageTitle()}</h2>
+          {!isFavoritesPage && !isCollaboratePage && !isArchivePage && !isTrashPage && (
             <div className="notes-filter-tabs">
               {filters.map((f) => (
                 <button
@@ -137,88 +154,141 @@ const DashboardPage: React.FC = () => {
           {isLoading ? (
             <div style={{ padding: '40px', textAlign: 'center' }}><Spin /></div>
           ) : filteredNotes.length === 0 ? (
-            <Empty description={t('home.noNotes')} style={{ padding: '40px' }} />
+            <Empty description={isTrashPage ? t('trash.empty') : t('home.noNotes')} style={{ padding: '40px' }} />
           ) : (
             filteredNotes.map((note, idx) => (
-              <div key={note.id} className="note-row" onClick={() => navigate(`/editor/${note.id}`)}>
+              <div
+                key={note.id}
+                className="note-row"
+                onClick={() => isTrashPage ? undefined : navigate(`/editor/${note.id}`)}
+              >
                 <div className="note-row-icon" style={{ color: TAG_COLORS[idx % TAG_COLORS.length] }}>
                   <FileTextOutlined />
                 </div>
                 <span className="note-row-title">{note.title || t('home.noTitle')}</span>
-                <div className="note-row-tags">
-                  {(note.tags || []).map((tag, i) => (
-                    <Tag key={i} color={tag.color} style={{ margin: 0 }}>
-                      {tag.name}
-                    </Tag>
-                  ))}
-                </div>
-                <span className="note-row-time">{formatTime(note.updatedAt)}</span>
-                <Dropdown
-                  menu={{
-                    items: [
-                      {
-                        key: 'favorite',
-                        icon: note.isFavorite ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />,
-                        label: note.isFavorite ? t('home.filterViewed') : t('nav.favorites'),
-                        onClick: async (e) => {
-                          e.domEvent.stopPropagation();
-                          try {
-                            await toggleFavorite(note.id).unwrap();
-                          } catch {
-                            message.error(t('home.operationFailed'));
-                          }
+                {!isTrashPage && (
+                  <div className="note-row-tags">
+                    {(note.tags || []).map((tag, i) => (
+                      <Tag key={i} color={tag.color} style={{ margin: 0 }}>
+                        {tag.name}
+                      </Tag>
+                    ))}
+                  </div>
+                )}
+                <span className="note-row-time">{formatTime(isTrashPage ? (note as any).deletedAt || note.updatedAt : note.updatedAt)}</span>
+                {isTrashPage ? (
+                  <div className="note-row-actions" style={{ display: 'flex', gap: 4 }}>
+                    <Button
+                      type="text"
+                      icon={<UndoOutlined />}
+                      size="small"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        try {
+                          await restoreNote(note.id).unwrap();
+                          message.success(t('trash.restoreSuccess'));
+                        } catch {
+                          message.error(t('home.operationFailed'));
+                        }
+                      }}
+                    >
+                      {t('trash.restore')}
+                    </Button>
+                    <Button
+                      type="text"
+                      icon={<DeleteOutlined />}
+                      size="small"
+                      danger
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        Modal.confirm({
+                          title: t('trash.confirmDelete'),
+                          icon: <ExclamationCircleOutlined />,
+                          okText: '确定',
+                          cancelText: '取消',
+                          okButtonProps: { danger: true },
+                          onOk: async () => {
+                            try {
+                              await permanentDeleteNote(note.id).unwrap();
+                              message.success(t('trash.deleteSuccess'));
+                            } catch {
+                              message.error(t('home.operationFailed'));
+                            }
+                          },
+                        });
+                      }}
+                    >
+                      {t('trash.permanentDelete')}
+                    </Button>
+                  </div>
+                ) : (
+                  <Dropdown
+                    menu={{
+                      items: [
+                        {
+                          key: 'favorite',
+                          icon: note.isFavorite ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />,
+                          label: note.isFavorite ? t('home.filterViewed') : t('nav.favorites'),
+                          onClick: async (e) => {
+                            e.domEvent.stopPropagation();
+                            try {
+                              await toggleFavorite(note.id).unwrap();
+                            } catch {
+                              message.error(t('home.operationFailed'));
+                            }
+                          },
                         },
-                      },
-                      {
-                        key: 'archive',
-                        icon: <InboxOutlined />,
-                        label: note.isArchived ? '取消归档' : t('nav.archive'),
-                        onClick: async (e) => {
-                          e.domEvent.stopPropagation();
-                          try {
-                            await toggleArchive(note.id).unwrap();
-                          } catch {
-                            message.error(t('home.operationFailed'));
-                          }
+                        {
+                          key: 'archive',
+                          icon: <InboxOutlined />,
+                          label: note.isArchived ? '取消归档' : t('nav.archive'),
+                          onClick: async (e) => {
+                            e.domEvent.stopPropagation();
+                            try {
+                              await toggleArchive(note.id).unwrap();
+                            } catch {
+                              message.error(t('home.operationFailed'));
+                            }
+                          },
                         },
-                      },
-                      { type: 'divider' },
-                      {
-                        key: 'delete',
-                        icon: <DeleteOutlined style={{ color: '#E53E3E' }} />,
-                        label: t('home.deleteSuccess'),
-                        danger: true,
-                        onClick: (e) => {
-                          e.domEvent.stopPropagation();
-                          Modal.confirm({
-                            title: t('home.confirmDelete'),
-                            icon: <ExclamationCircleOutlined />,
-                            okText: '确定',
-                            cancelText: '取消',
-                            okButtonProps: { danger: true },
-                            onOk: async () => {
-                              try {
-                                await deleteNote(note.id).unwrap();
-                                message.success(t('home.deleteSuccess'));
-                              } catch {
-                                message.error(t('home.deleteFailed'));
-                              }
-                            },
-                          });
+                        { type: 'divider' },
+                        {
+                          key: 'delete',
+                          icon: <DeleteOutlined style={{ color: '#E53E3E' }} />,
+                          label: t('home.deleteSuccess'),
+                          danger: true,
+                          onClick: (e) => {
+                            e.domEvent.stopPropagation();
+                            Modal.confirm({
+                              title: t('home.confirmDelete'),
+                              icon: <ExclamationCircleOutlined />,
+                              okText: '确定',
+                              cancelText: '取消',
+                              okButtonProps: { danger: true },
+                              onOk: async () => {
+                                try {
+                                  await deleteNote(note.id).unwrap();
+                                  message.success(t('home.deleteSuccess'));
+                                } catch {
+                                  message.error(t('home.deleteFailed'));
+                                }
+                              },
+                            });
+                          },
                         },
-                      },
-                    ],
-                  }}
-                  trigger={['click']}
-                  placement="bottomRight"
-                >
-                  <Button
-                    type="text"
-                    icon={<MoreOutlined />}
-                    className="note-row-more"
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                </Dropdown>
+                      ],
+                    }}
+                    trigger={['click']}
+                    placement="bottomRight"
+                  >
+                    <Button
+                      type="text"
+                      icon={<MoreOutlined />}
+                      className="note-row-more"
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </Dropdown>
+                )}
               </div>
             ))
           )}

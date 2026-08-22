@@ -64,7 +64,7 @@ const LoginPage: React.FC = () => {
         </Space>
 
         <p className="login-signup">
-          {t('login.signUpPrompt')} <a>{t('login.signUp')}</a>
+          {t('login.signUpPrompt')} <a onClick={() => navigate('/register')}>{t('login.signUp')}</a>
         </p>
       </div>
     </div>

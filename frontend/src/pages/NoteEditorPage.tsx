@@ -7,6 +7,11 @@ import {
   ArrowLeftOutlined,
   PlusOutlined,
   CloseOutlined,
+  ExportOutlined,
+  ImportOutlined,
+  FileMarkdownOutlined,
+  Html5Outlined,
+  FileTextOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -22,6 +27,9 @@ import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '.
 import { useGetTagsQuery, useCreateTagMutation } from '../store/api/tagsApi';
 import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
+import ShareModal from '../components/share/ShareModal';
+import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
+import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
 import './NoteEditorPage.css';
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
@@ -44,6 +52,8 @@ const NoteEditorPage: React.FC = () => {
   const [tagInput, setTagInput] = useState('');
   const [showTagInput, setShowTagInput] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const importFileRef = useRef<HTMLInputElement>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<any>(null);
   const titleRef = useRef(title);
@@ -262,7 +272,59 @@ const NoteEditorPage: React.FC = () => {
           )}
         </div>
         <div className="editor-topbar-right">
-          <Button icon={<ShareAltOutlined />}>{t('editor.share')}</Button>
+          <Dropdown
+            menu={{
+              items: [
+                {
+                  key: 'export-md',
+                  icon: <FileMarkdownOutlined />,
+                  label: t('export.markdown'),
+                  onClick: () => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML()),
+                },
+                {
+                  key: 'export-html',
+                  icon: <Html5Outlined />,
+                  label: t('export.html'),
+                  onClick: () => editor && exportAsHtml(title || t('home.noTitle'), editor.getHTML()),
+                },
+                {
+                  key: 'export-txt',
+                  icon: <FileTextOutlined />,
+                  label: t('export.plainText'),
+                  onClick: () => editor && exportAsPlainText(title || t('home.noTitle'), editor.getHTML()),
+                },
+                { type: 'divider' },
+                {
+                  key: 'import-md',
+                  icon: <ImportOutlined />,
+                  label: t('import.markdown'),
+                  onClick: () => {
+                    const input = importFileRef.current;
+                    if (input) {
+                      input.accept = '.md,.markdown';
+                      input.click();
+                    }
+                  },
+                },
+                {
+                  key: 'import-html',
+                  icon: <ImportOutlined />,
+                  label: t('import.html'),
+                  onClick: () => {
+                    const input = importFileRef.current;
+                    if (input) {
+                      input.accept = '.html,.htm';
+                      input.click();
+                    }
+                  },
+                },
+              ],
+            }}
+            trigger={['click']}
+          >
+            <Button icon={<ExportOutlined />}>{t('export.title')}</Button>
+          </Dropdown>
+          <Button icon={<ShareAltOutlined />} onClick={() => setShareModalOpen(true)}>{t('editor.share')}</Button>
           <Button
             type="primary"
             icon={<SaveOutlined />}
@@ -293,6 +355,41 @@ const NoteEditorPage: React.FC = () => {
           </span>
         </div>
       </div>
+
+      <input
+        ref={importFileRef}
+        type="file"
+        style={{ display: 'none' }}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (!file || !editor) return;
+          try {
+            let result;
+            if (file.name.endsWith('.md') || file.name.endsWith('.markdown')) {
+              result = await importFromMarkdown(file);
+            } else if (file.name.endsWith('.html') || file.name.endsWith('.htm')) {
+              result = await importFromHtml(file);
+            } else {
+              message.error(t('import.invalidFile'));
+              return;
+            }
+            setTitle(result.title);
+            editor.commands.setContent(result.content);
+            setSaveStatus('unsaved');
+            message.success(t('import.success'));
+          } catch {
+            message.error(t('import.error'));
+          }
+          e.target.value = '';
+        }}
+      />
+
+      <ShareModal
+        open={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        noteId={noteId || 0}
+        noteAuthorId={note?.authorId || 0}
+      />
     </div>
   );
 };

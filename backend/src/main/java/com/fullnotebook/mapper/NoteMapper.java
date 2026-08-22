@@ -13,7 +13,7 @@ public interface NoteMapper {
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 0
+          AND n.is_archived = 0 AND n.is_deleted = 0
         ORDER BY n.updated_at DESC
     """)
     List<Note> findByUserId(Long userId);
@@ -23,7 +23,7 @@ public interface NoteMapper {
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_favorite = 1 AND n.is_archived = 0
+          AND n.is_favorite = 1 AND n.is_archived = 0 AND n.is_deleted = 0
         ORDER BY n.updated_at DESC
     """)
     List<Note> findFavoritesByUserId(Long userId);
@@ -34,7 +34,7 @@ public interface NoteMapper {
         LEFT JOIN users u ON n.author_id = u.id
         WHERE n.author_id != #{userId}
           AND n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId})
-          AND n.is_archived = 0
+          AND n.is_archived = 0 AND n.is_deleted = 0
         ORDER BY n.updated_at DESC
     """)
     List<Note> findCollaboratedByUserId(Long userId);
@@ -44,10 +44,20 @@ public interface NoteMapper {
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 1
+          AND n.is_archived = 1 AND n.is_deleted = 0
         ORDER BY n.updated_at DESC
     """)
     List<Note> findArchivedByUserId(Long userId);
+
+    @Select("""
+        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        FROM notes n
+        LEFT JOIN users u ON n.author_id = u.id
+        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
+          AND n.is_deleted = 1
+        ORDER BY n.deleted_at DESC
+    """)
+    List<Note> findDeletedByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
@@ -70,11 +80,31 @@ public interface NoteMapper {
     @Update("UPDATE notes SET is_archived = NOT is_archived, updated_at = NOW() WHERE id = #{id}")
     int toggleArchive(Long id);
 
+    @Update("UPDATE notes SET is_deleted = 1, deleted_at = NOW(), updated_at = NOW() WHERE id = #{id}")
+    int softDeleteById(Long id);
+
+    @Update("UPDATE notes SET is_deleted = 0, deleted_at = NULL, updated_at = NOW() WHERE id = #{id}")
+    int restoreNote(Long id);
+
     @Delete("DELETE FROM notes WHERE id = #{id}")
-    int deleteById(Long id);
+    int permanentDeleteById(Long id);
 
     @Insert("INSERT INTO note_collaborators (note_id, user_id) VALUES (#{noteId}, #{userId})")
     int insertCollaborator(@Param("noteId") Long noteId, @Param("userId") Long userId);
+
+    @Delete("DELETE FROM note_collaborators WHERE note_id = #{noteId} AND user_id = #{userId}")
+    int removeCollaborator(@Param("noteId") Long noteId, @Param("userId") Long userId);
+
+    @Select("SELECT COUNT(*) FROM note_collaborators WHERE note_id = #{noteId} AND user_id = #{userId}")
+    int isCollaborator(@Param("noteId") Long noteId, @Param("userId") Long userId);
+
+    @Select("""
+        SELECT u.id, u.username, u.email, u.avatar
+        FROM users u
+        JOIN note_collaborators nc ON u.id = nc.user_id
+        WHERE nc.note_id = #{noteId}
+    """)
+    List<com.fullnotebook.model.User> findCollaboratorsByNoteId(Long noteId);
 
     @Insert("INSERT INTO note_tags (note_id, tag_id) VALUES (#{noteId}, #{tagId})")
     int insertNoteTag(@Param("noteId") Long noteId, @Param("tagId") Long tagId);
@@ -87,7 +117,7 @@ public interface NoteMapper {
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 0
+          AND n.is_archived = 0 AND n.is_deleted = 0
           AND (n.title LIKE CONCAT('%', #{keyword}, '%') OR n.content LIKE CONCAT('%', #{keyword}, '%'))
         ORDER BY n.updated_at DESC
     """)

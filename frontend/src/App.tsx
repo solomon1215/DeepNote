@@ -7,6 +7,7 @@ import { useAppSelector } from './store';
 import AppLayout from './components/layout/AppLayout';
 import EditorLayout from './components/layout/EditorLayout';
 import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
 import NoteEditorPage from './pages/NoteEditorPage';
 import TemplateEditorPage from './pages/TemplateEditorPage';
@@ -34,6 +35,7 @@ const App: React.FC = () => {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route
             path="/"
             element={
@@ -46,6 +48,7 @@ const App: React.FC = () => {
             <Route path="favorites" element={<DashboardPage />} />
             <Route path="collaborate" element={<DashboardPage />} />
             <Route path="archive" element={<DashboardPage />} />
+            <Route path="trash" element={<DashboardPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
           <Route
