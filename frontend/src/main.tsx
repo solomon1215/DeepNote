@@ -5,6 +5,7 @@ import { store } from './store';
 import App from './App';
 import './i18n';
 import './styles/global.css';
+import './styles/dark-theme.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

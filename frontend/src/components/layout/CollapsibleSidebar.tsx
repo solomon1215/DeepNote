@@ -16,6 +16,7 @@ import {
   UserOutlined,
   MailOutlined,
   BulbOutlined,
+  BulbFilled,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -68,6 +69,10 @@ const CollapsibleSidebar: React.FC = () => {
     setSearchKeyword('');
     navigate(`/editor/${noteId}`);
   };
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
 
   const toggleLanguage = () => {
     const newLang = i18n.language === 'zh' ? 'en' : 'zh';
@@ -193,7 +198,7 @@ const CollapsibleSidebar: React.FC = () => {
             {i18n.language === 'zh' ? 'EN' : '中'}
           </button>
           <button className={`theme-toggle-btn ${theme}`} title="切换主题" onClick={toggleTheme}>
-            <BulbOutlined />
+            {theme === 'light' ? <BulbOutlined /> : <BulbFilled />}
           </button>
           <Popover content={avatarContent} trigger="hover" placement="topRight" overlayClassName="user-profile-overlay">
             <div className="sidebar-avatar">
