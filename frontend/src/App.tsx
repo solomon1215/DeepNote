@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import NoteEditorPage from './pages/NoteEditorPage';
 import TemplateEditorPage from './pages/TemplateEditorPage';
+import SettingsPage from './pages/SettingsPage';
 
 const AntdTheme = {
   token: {
@@ -45,6 +46,7 @@ const App: React.FC = () => {
             <Route path="favorites" element={<DashboardPage />} />
             <Route path="collaborate" element={<DashboardPage />} />
             <Route path="archive" element={<DashboardPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
           <Route
             path="/editor/:id"

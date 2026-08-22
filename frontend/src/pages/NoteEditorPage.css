@@ -413,3 +413,54 @@
   border: 1px solid rgba(30, 58, 95, 0.15);
   border-radius: 4px;
 }
+
+/* Tag styles */
+.editor-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 24px;
+  border-bottom: 1px solid #e9ecef;
+  background: #fafbfc;
+}
+
+.tag-input-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.tag-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 100;
+  min-width: 150px;
+  background: #fff;
+  border: 1px solid #e9ecef;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  padding: 4px;
+  margin-top: 4px;
+}
+
+.tag-suggestion-item {
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+.tag-suggestion-item:hover {
+  background: #f8f9fa;
+}
+
+.add-tag-btn {
+  border-style: dashed;
+  color: #a0aec0;
+}
+
+.add-tag-btn:hover {
+  color: #1e3a5f;
+  border-color: #1e3a5f;
+}

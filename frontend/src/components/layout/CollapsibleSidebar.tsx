@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Input } from 'antd';
+import { Input, Spin } from 'antd';
 import {
   HomeOutlined,
   StarOutlined,
@@ -11,18 +11,65 @@ import {
   PlusOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  FileTextOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '../../store';
-import { toggleSidebar } from '../../store/slices/appSlice';
+import { toggleSidebar, setLanguage } from '../../store/slices/appSlice';
+import { useSearchNotesQuery } from '../../store/api/notesApi';
 import './CollapsibleSidebar.css';
 
 const CollapsibleSidebar: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useAppDispatch();
   const expanded = useAppSelector((s) => s.app.sidebarExpanded);
+  const user = JSON.parse(localStorage.getItem('notebook-user') || '{}');
+
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  const { data: searchResults = [], isFetching: searching } = useSearchNotesQuery(debouncedKeyword, {
+    skip: debouncedKeyword.length < 1,
+  });
+
+  useEffect(() => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setDebouncedKeyword(searchKeyword);
+      setShowSearchResults(searchKeyword.length > 0);
+    }, 300);
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, [searchKeyword]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setShowSearchResults(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleSearchSelect = (noteId: number) => {
+    setShowSearchResults(false);
+    setSearchKeyword('');
+    navigate(`/editor/${noteId}`);
+  };
+
+  const toggleLanguage = () => {
+    const newLang = i18n.language === 'zh' ? 'en' : 'zh';
+    i18n.changeLanguage(newLang);
+    localStorage.setItem('notebook-lang', newLang);
+    dispatch(setLanguage(newLang));
+  };
 
   const navItems = [
     { key: '/', icon: <HomeOutlined />, label: '首页' },
@@ -52,9 +99,34 @@ const CollapsibleSidebar: React.FC = () => {
       </button>
 
       {expanded && (
-        <div className="sidebar-search">
+        <div className="sidebar-search" ref={searchContainerRef}>
           <SearchOutlined />
-          <input placeholder="搜索笔记" />
+          <input
+            placeholder="搜索笔记"
+            value={searchKeyword}
+            onChange={(e) => setSearchKeyword(e.target.value)}
+            onFocus={() => searchKeyword && setShowSearchResults(true)}
+          />
+          {showSearchResults && (
+            <div className="search-results-dropdown">
+              {searching ? (
+                <div className="search-results-loading"><Spin size="small" /></div>
+              ) : searchResults.length === 0 ? (
+                <div className="search-results-empty">无搜索结果</div>
+              ) : (
+                searchResults.slice(0, 8).map(note => (
+                  <div
+                    key={note.id}
+                    className="search-result-item"
+                    onClick={() => handleSearchSelect(note.id)}
+                  >
+                    <FileTextOutlined style={{ color: '#718096', marginRight: 8 }} />
+                    <span className="search-result-title">{note.title || '无标题'}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -85,11 +157,17 @@ const CollapsibleSidebar: React.FC = () => {
           </button>
         ))}
         <div className="sidebar-divider" />
-        <button className="lang-toggle-btn" title="切换语言">
-          {localStorage.getItem('notebook-lang') === 'zh' ? 'EN' : '中'}
+        <button className="lang-toggle-btn" title="切换语言" onClick={toggleLanguage}>
+          {i18n.language === 'zh' ? 'EN' : '中'}
         </button>
         <div className="sidebar-avatar">
-          <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=John" alt="User" />
+          {user.avatar ? (
+            <img src={user.avatar} alt={user.username || 'User'} />
+          ) : (
+            <div className="sidebar-avatar-placeholder">
+              {(user.username || 'U').charAt(0).toUpperCase()}
+            </div>
+          )}
         </div>
       </div>
     </nav>

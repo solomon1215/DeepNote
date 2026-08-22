@@ -21,4 +21,10 @@ public interface UserMapper {
     @Insert("INSERT INTO users (username, email, password, avatar, created_at, updated_at) VALUES (#{username}, #{email}, #{password}, #{avatar}, NOW(), NOW())")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(User user);
+
+    @Update("UPDATE users SET username = #{username}, email = #{email}, avatar = #{avatar}, updated_at = NOW() WHERE id = #{id}")
+    int update(User user);
+
+    @Update("UPDATE users SET password = #{password}, updated_at = NOW() WHERE id = #{id}")
+    int updatePassword(@Param("id") Long id, @Param("password") String password);
 }

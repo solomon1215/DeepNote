@@ -1,10 +1,12 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Spin, message } from 'antd';
+import { Button, Spin, message, Tag, Dropdown, Input } from 'antd';
 import {
   ShareAltOutlined,
   SaveOutlined,
   ArrowLeftOutlined,
+  PlusOutlined,
+  CloseOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -17,9 +19,12 @@ import Typography from '@tiptap/extension-typography';
 import CharacterCount from '@tiptap/extension-character-count';
 import { useTranslation } from 'react-i18next';
 import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
+import { useGetTagsQuery, useCreateTagMutation } from '../store/api/tagsApi';
 import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
 import './NoteEditorPage.css';
+
+const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
 
 const NoteEditorPage: React.FC = () => {
   const { t } = useTranslation();
@@ -31,8 +36,13 @@ const NoteEditorPage: React.FC = () => {
   const { data: note, isLoading: loadingNote, refetch: refetchNote } = useGetNoteQuery(noteId!, { skip: isNew || !noteId, refetchOnMountOrArgChange: true });
   const [createNote] = useCreateNoteMutation();
   const [updateNote, { isLoading: saving }] = useUpdateNoteMutation();
+  const { data: userTags = [] } = useGetTagsQuery();
+  const [createTag] = useCreateTagMutation();
 
   const [title, setTitle] = useState('');
+  const [noteTags, setNoteTags] = useState<{ id: number; name: string; color: string }[]>([]);
+  const [tagInput, setTagInput] = useState('');
+  const [showTagInput, setShowTagInput] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<any>(null);
@@ -51,19 +61,20 @@ const NoteEditorPage: React.FC = () => {
     if (saving || !editorRef.current) return;
     setSaveStatus('saving');
     const html = editorRef.current.getHTML();
+    const tagsData = noteTags.map(t => ({ id: t.id, name: t.name, color: t.color }));
     try {
       if (currentIsNew || !currentNoteId) {
-        const created = await createNote({ title: currentTitle, content: html }).unwrap();
+        const created = await createNote({ title: currentTitle, content: html, tags: tagsData }).unwrap();
         window.history.replaceState(null, '', `/editor/${created.id}`);
       } else {
-        await updateNote({ id: currentNoteId, data: { title: currentTitle, content: html } }).unwrap();
+        await updateNote({ id: currentNoteId, data: { title: currentTitle, content: html, tags: tagsData } }).unwrap();
       }
       setSaveStatus('saved');
     } catch {
       setSaveStatus('unsaved');
       message.error(t('editor.saveError') || '保存失败');
     }
-  }, [saving, isNew, noteId, createNote, updateNote, t]);
+  }, [saving, isNew, noteId, createNote, updateNote, t, noteTags]);
 
   const debouncedSave = useCallback(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -114,6 +125,7 @@ const NoteEditorPage: React.FC = () => {
   useEffect(() => {
     if (note && editor) {
       setTitle(note.title || '');
+      setNoteTags(note.tags || []);
       const currentContent = editor.getHTML();
       if (currentContent !== note.content) {
         editor.commands.setContent(note.content || '');
@@ -126,6 +138,39 @@ const NoteEditorPage: React.FC = () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
+
+  const addTag = async (tagName: string) => {
+    const existing = userTags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
+    if (existing) {
+      if (!noteTags.find(t => t.id === existing.id)) {
+        setNoteTags(prev => [...prev, existing]);
+        setSaveStatus('unsaved');
+      }
+    } else {
+      const color = TAG_COLORS[userTags.length % TAG_COLORS.length];
+      try {
+        const newTag = await createTag({ name: tagName, color }).unwrap();
+        setNoteTags(prev => [...prev, newTag]);
+        setSaveStatus('unsaved');
+      } catch {
+        message.error('创建标签失败');
+      }
+    }
+    setTagInput('');
+    setShowTagInput(false);
+  };
+
+  const removeTag = (tagId: number) => {
+    setNoteTags(prev => prev.filter(t => t.id !== tagId));
+    setSaveStatus('unsaved');
+  };
+
+  const filteredSuggestions = tagInput
+    ? userTags.filter(t =>
+        t.name.toLowerCase().includes(tagInput.toLowerCase()) &&
+        !noteTags.find(nt => nt.id === t.id)
+      )
+    : userTags.filter(t => !noteTags.find(nt => nt.id === t.id));
 
   const wordCount = editor ? editor.storage.characterCount?.words?.() ?? 0 : 0;
   const charCount = editor ? editor.storage.characterCount?.characters?.() ?? 0 : 0;
@@ -153,6 +198,67 @@ const NoteEditorPage: React.FC = () => {
           onChange={(e) => { setTitle(e.target.value); setSaveStatus('unsaved'); }}
           placeholder={t('editor.titlePlaceholder') || 'Untitled'}
         />
+        <div className="editor-tags">
+          {noteTags.map(tag => (
+            <Tag
+              key={tag.id}
+              color={tag.color}
+              closable
+              onClose={() => removeTag(tag.id)}
+              style={{ margin: '2px 4px' }}
+            >
+              {tag.name}
+            </Tag>
+          ))}
+          {showTagInput ? (
+            <div className="tag-input-wrapper">
+              <Input
+                size="small"
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onPressEnter={(e) => {
+                  e.preventDefault();
+                  if (tagInput.trim()) addTag(tagInput.trim());
+                }}
+                onBlur={() => {
+                  if (tagInput.trim()) addTag(tagInput.trim());
+                  else setShowTagInput(false);
+                }}
+                autoFocus
+                style={{ width: 100 }}
+              />
+              {filteredSuggestions.length > 0 && (
+                <div className="tag-suggestions">
+                  {filteredSuggestions.slice(0, 5).map(t => (
+                    <div
+                      key={t.id}
+                      className="tag-suggestion-item"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        if (!noteTags.find(nt => nt.id === t.id)) {
+                          setNoteTags(prev => [...prev, t]);
+                          setSaveStatus('unsaved');
+                        }
+                        setTagInput('');
+                        setShowTagInput(false);
+                      }}
+                    >
+                      <Tag color={t.color} style={{ margin: 0 }}>{t.name}</Tag>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <Tag
+              className="add-tag-btn"
+              onClick={() => setShowTagInput(true)}
+              style={{ cursor: 'pointer', borderStyle: 'dashed' }}
+            >
+              <PlusOutlined /> 添加标签
+            </Tag>
+          )}
+        </div>
         <div className="editor-topbar-right">
           <Button icon={<ShareAltOutlined />}>{t('editor.share')}</Button>
           <Button

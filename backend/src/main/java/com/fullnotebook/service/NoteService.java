@@ -138,12 +138,8 @@ public class NoteService {
     }
 
     public List<NoteDTO> searchNotes(Long userId, String keyword) {
-        List<Note> notes = noteMapper.findByUserId(userId);
-        String lowerKeyword = keyword.toLowerCase();
-        return notes.stream()
-                .filter(n -> n.getTitle() != null && n.getTitle().toLowerCase().contains(lowerKeyword))
-                .map(this::toDTO)
-                .collect(Collectors.toList());
+        List<Note> notes = noteMapper.searchByKeyword(userId, keyword);
+        return notes.stream().map(this::toDTO).collect(Collectors.toList());
     }
 
     @Transactional

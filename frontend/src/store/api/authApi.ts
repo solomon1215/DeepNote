@@ -6,9 +6,16 @@ interface Result<T> {
   data: T;
 }
 
+export interface UserProfile {
+  id: number;
+  username: string;
+  email: string;
+  avatar: string | null;
+}
+
 interface AuthResponse {
   token: string;
-  user: { id: number; username: string; email: string; avatar: string | null };
+  user: UserProfile;
 }
 
 const baseQuery = fetchBaseQuery({
@@ -27,7 +34,7 @@ const baseQueryWithResult = async (args: any, api: any, extraOptions: any) => {
   if (result.error) {
     return result;
   }
-  const res = result.data as Result<AuthResponse>;
+  const res = result.data as Result<any>;
   if (res.code !== 200) {
     return { error: { status: 'custom', data: res.msg } };
   }
@@ -37,6 +44,7 @@ const baseQueryWithResult = async (args: any, api: any, extraOptions: any) => {
 export const authApi = createApi({
   reducerPath: 'authApi',
   baseQuery: baseQueryWithResult,
+  tagTypes: ['User'],
   endpoints: (builder) => ({
     login: builder.mutation<AuthResponse, { email: string; password: string }>({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
@@ -44,7 +52,24 @@ export const authApi = createApi({
     register: builder.mutation<AuthResponse, { username: string; email: string; password: string }>({
       query: (body) => ({ url: '/auth/register', method: 'POST', body }),
     }),
+    getProfile: builder.query<UserProfile, void>({
+      query: () => '/user/profile',
+      providesTags: ['User'],
+    }),
+    updateProfile: builder.mutation<UserProfile, Partial<UserProfile>>({
+      query: (body) => ({ url: '/user/profile', method: 'PUT', body }),
+      invalidatesTags: ['User'],
+    }),
+    changePassword: builder.mutation<void, { oldPassword: string; newPassword: string }>({
+      query: (body) => ({ url: '/user/password', method: 'PUT', body }),
+    }),
   }),
 });
 
-export const { useLoginMutation, useRegisterMutation } = authApi;
+export const {
+  useLoginMutation,
+  useRegisterMutation,
+  useGetProfileQuery,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
+} = authApi;

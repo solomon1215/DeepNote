@@ -81,4 +81,15 @@ public interface NoteMapper {
 
     @Delete("DELETE FROM note_tags WHERE note_id = #{noteId}")
     int deleteNoteTags(Long noteId);
+
+    @Select("""
+        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        FROM notes n
+        LEFT JOIN users u ON n.author_id = u.id
+        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
+          AND n.is_archived = 0
+          AND (n.title LIKE CONCAT('%', #{keyword}, '%') OR n.content LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY n.updated_at DESC
+    """)
+    List<Note> searchByKeyword(@Param("userId") Long userId, @Param("keyword") String keyword);
 }

@@ -87,6 +87,10 @@ export const notesApi = createApi({
       query: (id) => ({ url: `/notes/${id}/archive`, method: 'PUT' }),
       invalidatesTags: ['Notes'],
     }),
+    searchNotes: builder.query<Note[], string>({
+      query: (keyword) => `/notes/search?keyword=${encodeURIComponent(keyword)}`,
+      providesTags: ['Notes'],
+    }),
   }),
 });
 
@@ -101,4 +105,5 @@ export const {
   useGetCollaboratedNotesQuery,
   useGetArchivedNotesQuery,
   useToggleArchiveMutation,
+  useSearchNotesQuery,
 } = notesApi;
