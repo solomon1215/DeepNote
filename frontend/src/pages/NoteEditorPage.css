@@ -421,8 +421,6 @@
   flex-wrap: wrap;
   gap: 4px;
   padding: 8px 24px;
-  border-bottom: 1px solid #e9ecef;
-  background: #fafbfc;
 }
 
 .tag-input-wrapper {

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Spin, Empty } from 'antd';
-import { ArrowLeftOutlined, PlusOutlined, FileTextOutlined, SearchOutlined } from '@ant-design/icons';
+import { PlusOutlined, FileTextOutlined, SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useGetNotesQuery, useCreateNoteMutation } from '../../store/api/notesApi';
 import { useEditorSave } from '../layout/EditorSaveContext';
@@ -54,9 +54,6 @@ const EditorSidebar: React.FC = () => {
   return (
     <aside className="editor-sidebar">
       <div className="editor-sidebar-header">
-        <button className="editor-back-btn" onClick={async () => { await requestSave(); navigate('/'); }} title={t('editor.back')}>
-          <ArrowLeftOutlined />
-        </button>
         <div className="editor-sidebar-search">
           <SearchOutlined />
           <input
