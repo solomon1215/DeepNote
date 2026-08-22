@@ -117,12 +117,12 @@ class NoteServiceTest {
     }
 
     @Test
-    void deleteNote_shouldDeleteNote() {
-        when(noteMapper.deleteById(1L)).thenReturn(1);
+    void deleteNote_shouldSoftDeleteNote() {
+        when(noteMapper.softDeleteById(1L)).thenReturn(1);
 
         noteService.deleteNote(1L);
 
-        verify(noteMapper).deleteById(1L);
+        verify(noteMapper).softDeleteById(1L);
     }
 
     @Test
