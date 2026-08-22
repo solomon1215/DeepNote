@@ -48,6 +48,8 @@ const NoteEditorPage: React.FC = () => {
   const editorRef = useRef<any>(null);
   const titleRef = useRef(title);
   titleRef.current = title;
+  const noteTagsRef = useRef(noteTags);
+  noteTagsRef.current = noteTags;
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
   const isNewRef = useRef(isNew);
@@ -61,7 +63,7 @@ const NoteEditorPage: React.FC = () => {
     if (saving || !editorRef.current) return;
     setSaveStatus('saving');
     const html = editorRef.current.getHTML();
-    const tagsData = noteTags.map(t => ({ id: t.id, name: t.name, color: t.color }));
+    const tagsData = noteTagsRef.current.map(t => ({ id: t.id, name: t.name, color: t.color }));
     try {
       if (currentIsNew || !currentNoteId) {
         const created = await createNote({ title: currentTitle, content: html, tags: tagsData }).unwrap();
