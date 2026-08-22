@@ -38,10 +38,11 @@ const CollapsibleSidebar: React.FC = () => {
   return (
     <nav className={`sidebar-nav ${expanded ? 'expanded' : ''}`}>
       <div className="sidebar-brand">
-        <svg width="32" height="32" viewBox="0 0 48 48" fill="none">
-          <rect width="48" height="48" rx="12" fill="#1E3A5F" />
-          <path d="M14 12h20v24H14V12z" fill="#FFF" />
-          <path d="M18 18h12M18 24h12M18 30h8" stroke="#1E3A5F" strokeWidth="2" strokeLinecap="round" />
+        <svg width="32" height="32" viewBox="0 0 80 80" fill="none">
+          <rect width="80" height="80" rx="16" fill="#1E3A5F"/>
+          <path d="M52 16 L28 52 L32 56 L56 20 Z" fill="#FFF"/>
+          <path d="M28 52 L24 64 L32 56 Z" fill="#FF6B35"/>
+          <line x1="36" y1="44" x2="48" y2="24" stroke="#1E3A5F" stroke-width="2"/>
         </svg>
       </div>
 
