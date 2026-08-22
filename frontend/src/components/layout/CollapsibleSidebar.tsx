@@ -44,6 +44,7 @@ const CollapsibleSidebar: React.FC = () => {
           <path d="M28 52 L24 64 L32 56 Z" fill="#FF6B35"/>
           <line x1="36" y1="44" x2="48" y2="24" stroke="#1E3A5F" stroke-width="2"/>
         </svg>
+        <span className="sidebar-brand-name">DeepNote</span>
       </div>
 
       <button className="sidebar-toggle" onClick={() => dispatch(toggleSidebar())}>
