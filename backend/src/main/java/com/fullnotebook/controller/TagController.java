@@ -1,7 +1,6 @@
 package com.fullnotebook.controller;
 
 import com.fullnotebook.common.Result;
-import com.fullnotebook.model.Tag;
 import com.fullnotebook.service.TagService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,24 +19,24 @@ public class TagController {
 
     @GetMapping
     @Operation(summary = "获取用户标签列表")
-    public Result<List<Tag>> getUserTags(@RequestAttribute Long userId) {
+    public Result<List<com.fullnotebook.model.Tag>> getUserTags(@RequestAttribute Long userId) {
         return Result.ok(tagService.getUserTags(userId));
     }
 
     @PostMapping
     @Operation(summary = "创建标签")
-    public Result<Tag> createTag(
+    public Result<com.fullnotebook.model.Tag> createTag(
             @RequestAttribute Long userId,
-            @RequestBody Tag tag) {
+            @RequestBody com.fullnotebook.model.Tag tag) {
         return Result.ok(tagService.createTag(userId, tag));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "更新标签")
-    public Result<Tag> updateTag(
+    public Result<com.fullnotebook.model.Tag> updateTag(
             @PathVariable Long id,
             @RequestAttribute Long userId,
-            @RequestBody Tag tag) {
+            @RequestBody com.fullnotebook.model.Tag tag) {
         return Result.ok(tagService.updateTag(userId, id, tag));
     }
 
