@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Input, Spin } from 'antd';
+import { Input, Spin, Popover, Button, message } from 'antd';
 import {
   HomeOutlined,
   StarOutlined,
@@ -12,6 +12,9 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   FileTextOutlined,
+  LogoutOutlined,
+  UserOutlined,
+  MailOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -70,6 +73,27 @@ const CollapsibleSidebar: React.FC = () => {
     localStorage.setItem('notebook-lang', newLang);
     dispatch(setLanguage(newLang));
   };
+
+  const handleLogout = () => {
+    localStorage.removeItem('notebook-token');
+    localStorage.removeItem('notebook-user');
+    navigate('/login');
+  };
+
+  const avatarContent = (
+    <div className="user-profile-popup">
+      <div className="popup-user-name">
+        <UserOutlined /> {user.username || 'User'}
+      </div>
+      <div className="popup-user-email">
+        <MailOutlined /> {user.email || ''}
+      </div>
+      <div className="popup-divider" />
+      <button className="popup-logout-btn" onClick={handleLogout}>
+        <LogoutOutlined /> 退出登录
+      </button>
+    </div>
+  );
 
   const navItems = [
     { key: '/', icon: <HomeOutlined />, label: '首页' },
@@ -160,15 +184,17 @@ const CollapsibleSidebar: React.FC = () => {
         <button className="lang-toggle-btn" title="切换语言" onClick={toggleLanguage}>
           {i18n.language === 'zh' ? 'EN' : '中'}
         </button>
-        <div className="sidebar-avatar">
-          {user.avatar ? (
-            <img src={user.avatar} alt={user.username || 'User'} />
-          ) : (
-            <div className="sidebar-avatar-placeholder">
-              {(user.username || 'U').charAt(0).toUpperCase()}
-            </div>
-          )}
-        </div>
+        <Popover content={avatarContent} trigger="hover" placement="topRight" overlayClassName="user-profile-overlay">
+          <div className="sidebar-avatar">
+            {user.avatar ? (
+              <img src={user.avatar} alt={user.username || 'User'} />
+            ) : (
+              <div className="sidebar-avatar-placeholder">
+                {(user.username || 'U').charAt(0).toUpperCase()}
+              </div>
+            )}
+          </div>
+        </Popover>
       </div>
     </nav>
   );
