@@ -55,7 +55,7 @@ const DashboardPage: React.FC = () => {
       color: '#1E3A5F',
       onClick: async () => {
         try {
-          const note = await createNote({ title: '无标题笔记', content: '' }).unwrap();
+          const note = await createNote({ title: t('home.noTitleNote'), content: '' }).unwrap();
           navigate(`/editor/${note.id}`);
         } catch {
           // error handled by RTK
@@ -67,9 +67,9 @@ const DashboardPage: React.FC = () => {
   ];
 
   const filters = [
-    { key: 'edited', label: '最近编辑' },
-    { key: 'favorites', label: '收藏' },
-    { key: 'all', label: '全部' },
+    { key: 'edited', label: t('home.filterEdited') },
+    { key: 'favorites', label: t('home.filterViewed') },
+    { key: 'all', label: t('home.filterAll') },
   ];
 
   const filteredNotes = useMemo(() => {
@@ -117,7 +117,7 @@ const DashboardPage: React.FC = () => {
 
       <div className="notes-section">
         <div className="notes-section-header">
-          <h2>{isFavoritesPage ? '我的收藏' : isCollaboratePage ? '协作笔记' : isArchivePage ? '归档笔记' : '最近编辑'}</h2>
+          <h2>{isFavoritesPage ? '我的收藏' : isCollaboratePage ? '协作笔记' : isArchivePage ? '归档笔记' : t('home.filterEdited')}</h2>
           {!isFavoritesPage && !isCollaboratePage && !isArchivePage && (
             <div className="notes-filter-tabs">
               {filters.map((f) => (
@@ -137,14 +137,14 @@ const DashboardPage: React.FC = () => {
           {isLoading ? (
             <div style={{ padding: '40px', textAlign: 'center' }}><Spin /></div>
           ) : filteredNotes.length === 0 ? (
-            <Empty description="暂无笔记" style={{ padding: '40px' }} />
+            <Empty description={t('home.noNotes')} style={{ padding: '40px' }} />
           ) : (
             filteredNotes.map((note, idx) => (
               <div key={note.id} className="note-row" onClick={() => navigate(`/editor/${note.id}`)}>
                 <div className="note-row-icon" style={{ color: TAG_COLORS[idx % TAG_COLORS.length] }}>
                   <FileTextOutlined />
                 </div>
-                <span className="note-row-title">{note.title || '无标题'}</span>
+                <span className="note-row-title">{note.title || t('home.noTitle')}</span>
                 <div className="note-row-tags">
                   {(note.tags || []).map((tag, i) => (
                     <Tag key={i} color={tag.color} style={{ margin: 0 }}>
@@ -159,26 +159,26 @@ const DashboardPage: React.FC = () => {
                       {
                         key: 'favorite',
                         icon: note.isFavorite ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />,
-                        label: note.isFavorite ? '取消收藏' : '收藏',
+                        label: note.isFavorite ? t('home.filterViewed') : t('nav.favorites'),
                         onClick: async (e) => {
                           e.domEvent.stopPropagation();
                           try {
                             await toggleFavorite(note.id).unwrap();
                           } catch {
-                            message.error('操作失败');
+                            message.error(t('home.operationFailed'));
                           }
                         },
                       },
                       {
                         key: 'archive',
                         icon: <InboxOutlined />,
-                        label: note.isArchived ? '取消归档' : '归档',
+                        label: note.isArchived ? '取消归档' : t('nav.archive'),
                         onClick: async (e) => {
                           e.domEvent.stopPropagation();
                           try {
                             await toggleArchive(note.id).unwrap();
                           } catch {
-                            message.error('操作失败');
+                            message.error(t('home.operationFailed'));
                           }
                         },
                       },
@@ -186,12 +186,12 @@ const DashboardPage: React.FC = () => {
                       {
                         key: 'delete',
                         icon: <DeleteOutlined style={{ color: '#E53E3E' }} />,
-                        label: '删除',
+                        label: t('home.deleteSuccess'),
                         danger: true,
                         onClick: (e) => {
                           e.domEvent.stopPropagation();
                           Modal.confirm({
-                            title: '确定要删除这个笔记吗？',
+                            title: t('home.confirmDelete'),
                             icon: <ExclamationCircleOutlined />,
                             okText: '确定',
                             cancelText: '取消',
@@ -199,9 +199,9 @@ const DashboardPage: React.FC = () => {
                             onOk: async () => {
                               try {
                                 await deleteNote(note.id).unwrap();
-                                message.success('删除成功');
+                                message.success(t('home.deleteSuccess'));
                               } catch {
-                                message.error('删除失败');
+                                message.error(t('home.deleteFailed'));
                               }
                             },
                           });

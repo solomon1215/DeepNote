@@ -33,40 +33,40 @@ const SettingsPage: React.FC = () => {
 
   const handleUpdateProfile = async () => {
     if (!username.trim() || !email.trim()) {
-      message.error('用户名和邮箱不能为空');
+      message.error(t('settings.usernameEmailRequired'));
       return;
     }
     try {
       await updateProfile({ username, email, avatar: avatar || null }).unwrap();
       const updatedUser = { ...profile, username, email, avatar: avatar || null };
       localStorage.setItem('notebook-user', JSON.stringify(updatedUser));
-      message.success('资料更新成功');
+      message.success(t('settings.profileUpdated'));
     } catch (err: any) {
-      message.error(err?.data || '更新失败');
+      message.error(err?.data || t('settings.profileUpdateFailed'));
     }
   };
 
   const handleChangePassword = async () => {
     if (!oldPassword || !newPassword) {
-      message.error('请填写完整密码信息');
+      message.error(t('settings.fillPassword'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      message.error('两次输入的密码不一致');
+      message.error(t('settings.passwordMismatch'));
       return;
     }
     if (newPassword.length < 6) {
-      message.error('密码长度不能小于6位');
+      message.error(t('settings.passwordTooShort'));
       return;
     }
     try {
       await changePassword({ oldPassword, newPassword }).unwrap();
-      message.success('密码修改成功');
+      message.success(t('settings.passwordChanged'));
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
-      message.error(err?.data || '修改失败');
+      message.error(err?.data || t('settings.passwordChangeFailed'));
     }
   };
 
@@ -82,7 +82,7 @@ const SettingsPage: React.FC = () => {
     {
       key: 'profile',
       label: (
-        <span><UserOutlined /> 个人资料</span>
+        <span><UserOutlined /> {t('settings.profile')}</span>
       ),
       children: (
         <div className="settings-form">
@@ -94,28 +94,28 @@ const SettingsPage: React.FC = () => {
               style={{ backgroundColor: '#1e3a5f' }}
             />
             <div className="settings-avatar-input">
-              <label>头像 URL</label>
+              <label>{t('settings.avatarUrl')}</label>
               <Input
                 value={avatar}
                 onChange={(e) => setAvatar(e.target.value)}
-                placeholder="输入头像图片链接（可选）"
+                placeholder={t('settings.avatarPlaceholder')}
               />
             </div>
           </div>
 
           <Form layout="vertical">
-            <Form.Item label="用户名">
+            <Form.Item label={t('settings.username')}>
               <Input
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="输入用户名"
+                placeholder={t('settings.usernamePlaceholder')}
               />
             </Form.Item>
-            <Form.Item label="邮箱">
+            <Form.Item label={t('settings.email')}>
               <Input
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="输入邮箱"
+                placeholder={t('settings.emailPlaceholder')}
                 type="email"
               />
             </Form.Item>
@@ -126,7 +126,7 @@ const SettingsPage: React.FC = () => {
                 onClick={handleUpdateProfile}
                 loading={updatingProfile}
               >
-                保存修改
+                {t('settings.save')}
               </Button>
             </Form.Item>
           </Form>
@@ -136,30 +136,30 @@ const SettingsPage: React.FC = () => {
     {
       key: 'password',
       label: (
-        <span><LockOutlined /> 修改密码</span>
+        <span><LockOutlined /> {t('settings.password')}</span>
       ),
       children: (
         <div className="settings-form">
           <Form layout="vertical">
-            <Form.Item label="当前密码">
+            <Form.Item label={t('settings.currentPassword')}>
               <Input.Password
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
-                placeholder="输入当前密码"
+                placeholder={t('settings.currentPasswordPlaceholder')}
               />
             </Form.Item>
-            <Form.Item label="新密码">
+            <Form.Item label={t('settings.newPassword')}>
               <Input.Password
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="输入新密码（至少6位）"
+                placeholder={t('settings.newPasswordPlaceholder')}
               />
             </Form.Item>
-            <Form.Item label="确认新密码">
+            <Form.Item label={t('settings.confirmPassword')}>
               <Input.Password
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="再次输入新密码"
+                placeholder={t('settings.confirmPasswordPlaceholder')}
               />
             </Form.Item>
             <Form.Item>
@@ -169,7 +169,7 @@ const SettingsPage: React.FC = () => {
                 onClick={handleChangePassword}
                 loading={changingPassword}
               >
-                修改密码
+                {t('settings.changePassword')}
               </Button>
             </Form.Item>
           </Form>
@@ -181,8 +181,8 @@ const SettingsPage: React.FC = () => {
   return (
     <div className="settings-page">
       <div className="settings-header">
-        <h1>设置</h1>
-        <p>管理你的账号和个人资料</p>
+        <h1>{t('settings.title')}</h1>
+        <p>{t('settings.subtitle')}</p>
       </div>
       <div className="settings-content">
         <Tabs items={tabItems} defaultActiveKey="profile" />

@@ -44,7 +44,7 @@ const EditorSidebar: React.FC = () => {
   const handleNewNote = async () => {
     try {
       await requestSave();
-      const note = await createNote({ title: '无标题笔记', content: '' }).unwrap();
+      const note =       await createNote({ title: t('home.noTitleNote'), content: '' }).unwrap();
       navigate(`/editor/${note.id}`);
     } catch {
       // handled by RTK
@@ -87,7 +87,7 @@ const EditorSidebar: React.FC = () => {
                 <FileTextOutlined />
               </div>
               <div className="editor-note-info">
-                <span className="editor-note-title">{note.title || '无标题'}</span>
+                <span className="editor-note-title">{note.title || t('home.noTitle')}</span>
                 <span className="editor-note-time">{formatTime(note.updatedAt)}</span>
               </div>
             </div>

@@ -10,11 +10,13 @@ import TaskItem from '@tiptap/extension-task-item';
 import Link from '@tiptap/extension-link';
 import Highlight from '@tiptap/extension-highlight';
 import Typography from '@tiptap/extension-typography';
+import { useTranslation } from 'react-i18next';
 import { useGetTemplateQuery, useUpdateTemplateMutation, useCreateTemplateMutation } from '../store/api/templatesApi';
 import EditorToolbar from '../components/editor/EditorToolbar';
 import '../pages/NoteEditorPage.css';
 
 const TemplateEditorPage: React.FC = () => {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isNew = id === 'new';
@@ -38,20 +40,20 @@ const TemplateEditorPage: React.FC = () => {
     try {
       if (!currentId) {
         const result = await createTemplate({
-          name: titleRef.current || '未命名模板',
+          name: titleRef.current || t('template.titlePlaceholder'),
           content: html,
-          category: '默认',
+          category: t('template.default'),
           icon: '📄',
         }).unwrap();
         setCreatedId(result.id);
         navigate(`/template-editor/${result.id}`, { replace: true });
-        message.success('模板创建成功');
+        message.success(t('template.createSuccess'));
       } else {
         await updateTemplate({ id: currentId, data: { name: titleRef.current, content: html } }).unwrap();
-        message.success('模板已发布');
+        message.success(t('template.published'));
       }
     } catch {
-      message.error('操作失败');
+      message.error(t('home.operationFailed'));
     }
   }, [currentId, createTemplate, updateTemplate, navigate]);
 
@@ -61,7 +63,7 @@ const TemplateEditorPage: React.FC = () => {
         heading: { levels: [1, 2, 3] },
       }),
       Placeholder.configure({
-        placeholder: '输入正文或输入 / 唤起更多',
+        placeholder: t('template.contentPlaceholder'),
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -113,8 +115,8 @@ const TemplateEditorPage: React.FC = () => {
         <div className="tpl-breadcrumb">
           <span>John</span>
           <span>/</span>
-          <span className="tpl-breadcrumb-name">{title || '未命名模板'}</span>
-          <span className="tpl-badge">模板</span>
+          <span className="tpl-breadcrumb-name">{title || t('template.titlePlaceholder')}</span>
+          <span className="tpl-badge">{t('template.editorTitle')}</span>
         </div>
         <div className="editor-topbar-right">
           <Button
@@ -122,7 +124,7 @@ const TemplateEditorPage: React.FC = () => {
             onClick={save}
             loading={updating || creating}
           >
-            发布
+            {t('template.publish')}
           </Button>
         </div>
       </div>
@@ -135,7 +137,7 @@ const TemplateEditorPage: React.FC = () => {
             className="editor-title-input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="未命名模板"
+            placeholder={t('template.titlePlaceholder')}
           />
           <EditorContent editor={editor} />
         </div>

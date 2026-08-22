@@ -102,20 +102,20 @@ const CollapsibleSidebar: React.FC = () => {
       </div>
       <div className="popup-divider" />
       <button className="popup-logout-btn" onClick={handleLogout}>
-        <LogoutOutlined /> 退出登录
+        <LogoutOutlined /> {t('sidebar.logout')}
       </button>
     </div>
   );
 
   const navItems = [
-    { key: '/', icon: <HomeOutlined />, label: '首页' },
-    { key: '/favorites', icon: <StarOutlined />, label: '收藏' },
-    { key: '/collaborate', icon: <TeamOutlined />, label: '协作' },
-    { key: '/archive', icon: <InboxOutlined />, label: '归档' },
+    { key: '/', icon: <HomeOutlined />, label: t('nav.home') },
+    { key: '/favorites', icon: <StarOutlined />, label: t('nav.favorites') },
+    { key: '/collaborate', icon: <TeamOutlined />, label: t('nav.collaborate') },
+    { key: '/archive', icon: <InboxOutlined />, label: t('nav.archive') },
   ];
 
   const bottomItems = [
-    { key: '/settings', icon: <SettingOutlined />, label: '设置' },
+    { key: '/settings', icon: <SettingOutlined />, label: t('nav.settings') },
   ];
 
   return (
@@ -138,7 +138,7 @@ const CollapsibleSidebar: React.FC = () => {
         <div className="sidebar-search" ref={searchContainerRef}>
           <SearchOutlined />
           <input
-            placeholder="搜索笔记"
+            placeholder={t('sidebar.search')}
             value={searchKeyword}
             onChange={(e) => setSearchKeyword(e.target.value)}
             onFocus={() => searchKeyword && setShowSearchResults(true)}
@@ -148,7 +148,7 @@ const CollapsibleSidebar: React.FC = () => {
               {searching ? (
                 <div className="search-results-loading"><Spin size="small" /></div>
               ) : searchResults.length === 0 ? (
-                <div className="search-results-empty">无搜索结果</div>
+                <div className="search-results-empty">{t('sidebar.noResults')}</div>
               ) : (
                 searchResults.slice(0, 8).map(note => (
                   <div
@@ -157,7 +157,7 @@ const CollapsibleSidebar: React.FC = () => {
                     onClick={() => handleSearchSelect(note.id)}
                   >
                     <FileTextOutlined style={{ color: '#718096', marginRight: 8 }} />
-                    <span className="search-result-title">{note.title || '无标题'}</span>
+                    <span className="search-result-title">{note.title || t('home.noTitle')}</span>
                   </div>
                 ))
               )}
@@ -194,10 +194,10 @@ const CollapsibleSidebar: React.FC = () => {
         ))}
         <div className="sidebar-divider" />
         <div className="sidebar-actions-row">
-          <button className="lang-toggle-btn" title="切换语言" onClick={toggleLanguage}>
+          <button className="lang-toggle-btn" title={t('sidebar.switchLang')} onClick={toggleLanguage}>
             {i18n.language === 'zh' ? 'EN' : '中'}
           </button>
-          <button className={`theme-toggle-btn ${theme}`} title="切换主题" onClick={toggleTheme}>
+          <button className={`theme-toggle-btn ${theme}`} title={t('sidebar.switchTheme')} onClick={toggleTheme}>
             {theme === 'light' ? <BulbOutlined /> : <BulbFilled />}
           </button>
           <Popover content={avatarContent} trigger="hover" placement="topRight" overlayClassName="user-profile-overlay">

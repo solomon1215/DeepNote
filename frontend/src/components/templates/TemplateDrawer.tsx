@@ -17,9 +17,9 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'recommend' | 'my'>('recommend');
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({
-    '团队协作': true,
-    '个人管理': false,
-    '基础模板': true,
+    [t('template.team')]: true,
+    [t('template.personal')]: false,
+    [t('template.basic')]: true,
   });
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
   const [selectedMyTemplate, setSelectedMyTemplate] = useState<Template | null>(null);
@@ -59,9 +59,9 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
   }, []);
 
   const categoryIcons: Record<string, string> = {
-    '团队协作': '\uD83E\uDD1D',
-    '个人管理': '\uD83D\uDC64',
-    '基础模板': '\uD83D\uDCE6',
+    [t('template.team')]: '\uD83E\uDD1D',
+    [t('template.personal')]: '\uD83D\uDC64',
+    [t('template.basic')]: '\uD83D\uDCE6',
   };
 
   const myTemplates = React.useMemo(() => {
@@ -71,7 +71,7 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
   const filteredGrouped = React.useMemo(() => {
     const groups: Record<string, Template[]> = {};
     templates.forEach((tpl) => {
-      const cat = tpl.category || '默认';
+      const cat = tpl.category || t('template.default');
       if (!groups[cat]) groups[cat] = [];
       groups[cat].push(tpl);
     });
@@ -160,12 +160,12 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
         <div className="template-preview-side">
           {isMyEmpty ? (
             <div className="tpl-my-guide">
-              <h2 className="tpl-my-guide-title">创建自定义模板，规范创作格式</h2>
+              <h2 className="tpl-my-guide-title">{t('template.guideTitle')}</h2>
               <p className="tpl-my-guide-method">
-                方式一：点击 <span className="tpl-my-guide-link" onClick={handleNewTemplate}>新建模板</span>
+                {t('template.guideMethod1')} <span className="tpl-my-guide-link" onClick={handleNewTemplate}>{t('template.guideMethod1End')}</span>
               </p>
               <p className="tpl-my-guide-method">
-                方式二：打开已有文档，从 <strong>⋯</strong> 中选择"另存为模板"
+                {t('template.guideMethod2')} <strong>⋯</strong> {t('template.guideMethod2End')}
               </p>
               <div className="tpl-my-guide-illustration">
                 <div className="guide-doc">
@@ -179,7 +179,7 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
                     <span className="guide-menu-icon">⋯</span>
                   </div>
                   <div className="guide-menu-item highlight">
-                    <span className="guide-menu-icon">📋</span> 另存为模板
+                    <span className="guide-menu-icon">📋</span> {t('template.saveAsTemplate')}
                   </div>
                 </div>
                 <div className="guide-cursor">🖱</div>
@@ -188,7 +188,7 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
           ) : isMyHas && !selectedMyTemplate ? (
             <div className="tpl-my-empty-state">
               <div className="tpl-my-empty-icon">📄</div>
-              <div className="tpl-my-empty-text">选择左侧模板查看预览</div>
+              <div className="tpl-my-empty-text">{t('template.previewEmpty')}</div>
             </div>
           ) : previewContent ? (
             <div
@@ -198,7 +198,7 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
           ) : (
             <div className="tpl-my-empty-state">
               <div className="tpl-my-empty-icon">📄</div>
-              <div className="tpl-my-empty-text">暂无内容</div>
+              <div className="tpl-my-empty-text">{t('template.noContent')}</div>
             </div>
           )}
         </div>
@@ -280,7 +280,7 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
               ) : myTemplates.length === 0 ? (
                 <div className="tpl-my-empty">
                   <div className="tpl-my-empty-icon">📄</div>
-                  <div className="tpl-my-empty-text">暂无模板</div>
+                  <div className="tpl-my-empty-text">{t('template.noTemplates')}</div>
                 </div>
               ) : (
                 <>
@@ -309,10 +309,10 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
                           {dropdownOpenId === tpl.id && (
                             <div className="my-tpl-dropdown-menu">
                               <div className="my-tpl-dropdown-item" onClick={(e) => handleEditTemplate(tpl, e)}>
-                                <EditOutlined /> 编辑
+                                <EditOutlined /> {t('template.edit')}
                               </div>
                               <div className="my-tpl-dropdown-item danger" onClick={(e) => handleDeleteTemplate(tpl.id, e)}>
-                                <DeleteOutlined /> 删除
+                                <DeleteOutlined /> {t('template.delete')}
                               </div>
                             </div>
                           )}
@@ -321,7 +321,7 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
                     ))}
                   </div>
                   <button className="new-tpl-btn" onClick={handleNewTemplate}>
-                    <PlusOutlined /> 新建模板
+                    <PlusOutlined /> {t('template.newTemplate')}
                   </button>
                 </>
               )}

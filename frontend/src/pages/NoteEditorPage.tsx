@@ -155,7 +155,7 @@ const NoteEditorPage: React.FC = () => {
         setNoteTags(prev => [...prev, newTag]);
         setSaveStatus('unsaved');
       } catch {
-        message.error('创建标签失败');
+        message.error(t('tag.createFailed'));
       }
     }
     setTagInput('');
@@ -257,7 +257,7 @@ const NoteEditorPage: React.FC = () => {
               onClick={() => setShowTagInput(true)}
               style={{ cursor: 'pointer', borderStyle: 'dashed' }}
             >
-              <PlusOutlined /> 添加标签
+              <PlusOutlined /> {t('editor.addTag')}
             </Tag>
           )}
         </div>

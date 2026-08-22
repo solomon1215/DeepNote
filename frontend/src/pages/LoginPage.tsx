@@ -16,11 +16,11 @@ const LoginPage: React.FC = () => {
       const result = await login(values).unwrap();
       localStorage.setItem('notebook-token', result.token);
       localStorage.setItem('notebook-user', JSON.stringify(result.user));
-      message.success(t('login.success') || '登录成功');
+      message.success(t('login.success'));
       navigate('/');
     } catch (err: any) {
-      const msg = err?.data || err?.message || t('login.error') || '登录失败';
-      message.error(typeof msg === 'string' ? msg : '登录失败');
+      const msg = err?.data || err?.message || t('login.error');
+      message.error(typeof msg === 'string' ? msg : t('login.error'));
     }
   };
 
@@ -39,10 +39,10 @@ const LoginPage: React.FC = () => {
         <p className="login-subtitle">{t('login.subtitle')}</p>
 
         <Form onFinish={onFinish} layout="vertical" size="large">
-          <Form.Item name="email" rules={[{ required: true, type: 'email', message: t('login.emailRequired') || '请输入邮箱' }]}>
+          <Form.Item name="email" rules={[{ required: true, type: 'email', message: t('login.emailRequired') }]}>
             <Input prefix={<MailOutlined />} placeholder={t('login.emailPlaceholder')} />
           </Form.Item>
-          <Form.Item name="password" rules={[{ required: true, message: t('login.passwordRequired') || '请输入密码' }]}>
+          <Form.Item name="password" rules={[{ required: true, message: t('login.passwordRequired') }]}>
             <Input.Password prefix={<LockOutlined />} placeholder={t('login.passwordPlaceholder')} />
           </Form.Item>
           <div className="login-options">
