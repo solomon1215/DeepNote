@@ -15,10 +15,11 @@ import {
   LogoutOutlined,
   UserOutlined,
   MailOutlined,
+  BulbOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '../../store';
-import { toggleSidebar, setLanguage } from '../../store/slices/appSlice';
+import { toggleSidebar, setLanguage, setTheme } from '../../store/slices/appSlice';
 import { useSearchNotesQuery } from '../../store/api/notesApi';
 import './CollapsibleSidebar.css';
 
@@ -28,6 +29,7 @@ const CollapsibleSidebar: React.FC = () => {
   const location = useLocation();
   const dispatch = useAppDispatch();
   const expanded = useAppSelector((s) => s.app.sidebarExpanded);
+  const theme = useAppSelector((s) => s.app.theme);
   const user = JSON.parse(localStorage.getItem('notebook-user') || '{}');
 
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -72,6 +74,11 @@ const CollapsibleSidebar: React.FC = () => {
     i18n.changeLanguage(newLang);
     localStorage.setItem('notebook-lang', newLang);
     dispatch(setLanguage(newLang));
+  };
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    dispatch(setTheme(newTheme));
   };
 
   const handleLogout = () => {
@@ -181,20 +188,25 @@ const CollapsibleSidebar: React.FC = () => {
           </button>
         ))}
         <div className="sidebar-divider" />
-        <button className="lang-toggle-btn" title="切换语言" onClick={toggleLanguage}>
-          {i18n.language === 'zh' ? 'EN' : '中'}
-        </button>
-        <Popover content={avatarContent} trigger="hover" placement="topRight" overlayClassName="user-profile-overlay">
-          <div className="sidebar-avatar">
-            {user.avatar ? (
-              <img src={user.avatar} alt={user.username || 'User'} />
-            ) : (
-              <div className="sidebar-avatar-placeholder">
-                {(user.username || 'U').charAt(0).toUpperCase()}
-              </div>
-            )}
-          </div>
-        </Popover>
+        <div className="sidebar-actions-row">
+          <button className="lang-toggle-btn" title="切换语言" onClick={toggleLanguage}>
+            {i18n.language === 'zh' ? 'EN' : '中'}
+          </button>
+          <button className={`theme-toggle-btn ${theme}`} title="切换主题" onClick={toggleTheme}>
+            <BulbOutlined />
+          </button>
+          <Popover content={avatarContent} trigger="hover" placement="topRight" overlayClassName="user-profile-overlay">
+            <div className="sidebar-avatar">
+              {user.avatar ? (
+                <img src={user.avatar} alt={user.username || 'User'} />
+              ) : (
+                <div className="sidebar-avatar-placeholder">
+                  {(user.username || 'U').charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+          </Popover>
+        </div>
       </div>
     </nav>
   );

@@ -226,6 +226,43 @@
   color: #1e3a5f;
 }
 
+.sidebar-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
+.sidebar-nav.expanded .sidebar-actions-row {
+  justify-content: flex-start;
+}
+
+.theme-toggle-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 2px solid #dee2e6;
+  background: #fff;
+  color: #718096;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-toggle-btn:hover {
+  border-color: #1e3a5f;
+  color: #1e3a5f;
+}
+
+.theme-toggle-btn.dark {
+  background: #1e3a5f;
+  border-color: #1e3a5f;
+  color: #fff;
+}
+
 .sidebar-avatar {
   width: 36px;
   height: 36px;
