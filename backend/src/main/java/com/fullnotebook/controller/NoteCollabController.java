@@ -28,6 +28,10 @@ public class NoteCollabController {
             @Payload NoteCollabMessage message,
             SimpMessageHeaderAccessor headerAccessor) {
 
+        log.info(">>> Collab message received for note {}: type={}, userId={}, content length={}",
+                noteId, message.getType(), message.getUserId(),
+                message.getContent() != null ? message.getContent().length() : "null");
+
         message.setNoteId(noteId);
 
         String token = null;
@@ -57,7 +61,8 @@ public class NoteCollabController {
             }
         }
 
-        log.debug("Broadcasting {} for note {} from user {}", message.getType(), noteId, message.getUserId());
+        log.info("<<< Broadcasting {} for note {} from user {} to topic /topic/collab/{}",
+                message.getType(), noteId, message.getUserId(), noteId);
         return message;
     }
 }

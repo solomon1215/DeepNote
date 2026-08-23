@@ -1,5 +1,4 @@
 import { useEffect, useRef, useCallback } from 'react';
-import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
 
 interface CollabMessage {
@@ -30,69 +29,83 @@ export function useNoteCollaboration({
   const isRemoteUpdate = useRef(false);
 
   useEffect(() => {
-    if (!noteId) return;
+    if (!noteId || !userId) return;
 
-    const token = localStorage.getItem('notebook-token');
-    const client = new Client({
-      webSocketFactory: () => new SockJS('/ws'),
-      connectHeaders: {
-        Authorization: `Bearer ${token}`,
-      },
-      reconnectDelay: 5000,
-      heartbeatIncoming: 4000,
-      heartbeatOutgoing: 4000,
-      onConnect: () => {
-        client.subscribe(`/topic/collab/${noteId}`, (message: any) => {
+    let client: Client;
+    try {
+      const token = localStorage.getItem('notebook-token');
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws?token=${token || ''}`;
+
+      client = new Client({
+        webSocketFactory: () => new WebSocket(wsUrl),
+        reconnectDelay: 5000,
+        heartbeatIncoming: 4000,
+        heartbeatOutgoing: 4000,
+        onConnect: () => {
+          client.subscribe(`/topic/collab/${noteId}`, (message: any) => {
+            try {
+              const msg: CollabMessage = JSON.parse(message.body);
+              if (msg.userId === userId) return;
+
+              isRemoteUpdate.current = true;
+
+              if (msg.type === 'content' && msg.content !== undefined) {
+                onRemoteContentChange?.(msg.content);
+              }
+              if (msg.type === 'title' && msg.title !== undefined) {
+                onRemoteTitleChange?.(msg.title);
+              }
+
+              setTimeout(() => {
+                isRemoteUpdate.current = false;
+              }, 100);
+            } catch (err) {
+              console.error('Failed to parse collab message:', err);
+            }
+          });
+
+          client.publish({
+            destination: `/app/collab/${noteId}`,
+            body: JSON.stringify({
+              noteId,
+              userId,
+              username,
+              type: 'join',
+            }),
+          });
+        },
+        onDisconnect: () => {
           try {
-            const msg: CollabMessage = JSON.parse(message.body);
-            if (msg.userId === userId) return;
-
-            isRemoteUpdate.current = true;
-
-            if (msg.type === 'content' && msg.content !== undefined) {
-              onRemoteContentChange?.(msg.content);
-            }
-            if (msg.type === 'title' && msg.title !== undefined) {
-              onRemoteTitleChange?.(msg.title);
-            }
-
-            setTimeout(() => {
-              isRemoteUpdate.current = false;
-            }, 100);
-          } catch (err) {
-            console.error('Failed to parse collab message:', err);
+            client.publish({
+              destination: `/app/collab/${noteId}`,
+              body: JSON.stringify({
+                noteId,
+                userId,
+                username,
+                type: 'leave',
+              }),
+            });
+          } catch {
+            // client may already be disconnected
           }
-        });
+        },
+        onStompError: (frame) => {
+          console.warn('STOMP error:', frame.headers?.['message']);
+        },
+      });
 
-        client.publish({
-          destination: `/app/collab/${noteId}`,
-          body: JSON.stringify({
-            noteId,
-            userId,
-            username,
-            type: 'join',
-          }),
-        });
-      },
-      onDisconnect: () => {
-        client.publish({
-          destination: `/app/collab/${noteId}`,
-          body: JSON.stringify({
-            noteId,
-            userId,
-            username,
-            type: 'leave',
-          }),
-        });
-      },
-    });
-
-    client.activate();
-    clientRef.current = client;
+      client.activate();
+      clientRef.current = client;
+    } catch (err) {
+      console.warn('WebSocket connection failed:', err);
+    }
 
     return () => {
-      client.deactivate();
-      clientRef.current = null;
+      if (clientRef.current) {
+        clientRef.current.deactivate();
+        clientRef.current = null;
+      }
     };
   }, [noteId, userId, username, onRemoteContentChange, onRemoteTitleChange]);
 

@@ -77,6 +77,10 @@ const NoteEditorPage: React.FC = () => {
     onRemoteContentChange: handleRemoteContentChange,
     onRemoteTitleChange: handleRemoteTitleChange,
   });
+  const broadcastRef = useRef(broadcastContentChange);
+  broadcastRef.current = broadcastContentChange;
+  const broadcastTitleRef = useRef(broadcastTitleChange);
+  broadcastTitleRef.current = broadcastTitleChange;
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<any>(null);
   const titleRef = useRef(title);
@@ -149,7 +153,7 @@ const NoteEditorPage: React.FC = () => {
       setSaveStatus('unsaved');
       debouncedSave();
       if (editorRef.current) {
-        broadcastContentChange(editorRef.current.getHTML(), titleRef.current);
+        broadcastRef.current(editorRef.current.getHTML(), titleRef.current);
       }
     },
   });
@@ -233,7 +237,7 @@ const NoteEditorPage: React.FC = () => {
         <input
           className="editor-title-input"
           value={title}
-          onChange={(e) => { setTitle(e.target.value); setSaveStatus('unsaved'); broadcastTitleChange(e.target.value); }}
+          onChange={(e) => { setTitle(e.target.value); setSaveStatus('unsaved'); broadcastTitleRef.current(e.target.value); }}
           placeholder={t('editor.titlePlaceholder') || 'Untitled'}
         />
         <div className="editor-tags">
