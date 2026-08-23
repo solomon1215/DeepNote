@@ -91,7 +91,8 @@ export default function SpreadsheetEditorPage() {
         });
         univerAPIRef.current = univerAPI;
         univerAPI.createWorkbook(data);
-      } catch {
+      } catch(e) {
+        console.log(e)
         // keep empty workbook
       }
     }
