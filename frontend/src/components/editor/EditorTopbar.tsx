@@ -1,0 +1,117 @@
+import React from 'react';
+import { Button, Dropdown } from 'antd';
+import {
+  SaveOutlined,
+  ShareAltOutlined,
+  ExportOutlined,
+  ArrowLeftOutlined,
+  ImportOutlined,
+  FileMarkdownOutlined,
+  Html5Outlined,
+  FileTextOutlined,
+} from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
+import type { MenuProps } from 'antd';
+import './EditorTopbar.css';
+
+interface ExportItem {
+  key: string;
+  label: string;
+  icon?: React.ReactNode;
+  onClick: () => void;
+}
+
+interface EditorTopbarProps {
+  title: string;
+  onTitleChange: (title: string) => void;
+  saveStatus: 'saved' | 'saving' | 'unsaved';
+  saving: boolean;
+  onSave: () => void;
+  onBack: () => void;
+  onShare: () => void;
+  onExportMarkdown: () => void;
+  onExportHtml: () => void;
+  onExportPlainText: () => void;
+  importItems?: MenuProps['items'];
+  titlePlaceholder?: string;
+  children?: React.ReactNode;
+  extra?: React.ReactNode;
+}
+
+export default function EditorTopbar({
+  title,
+  onTitleChange,
+  saveStatus,
+  saving,
+  onSave,
+  onBack,
+  onShare,
+  onExportMarkdown,
+  onExportHtml,
+  onExportPlainText,
+  importItems,
+  titlePlaceholder,
+  children,
+  extra,
+}: EditorTopbarProps) {
+  const { t } = useTranslation();
+
+  const exportMenuItems: MenuProps['items'] = [
+    {
+      key: 'export-md',
+      icon: <FileMarkdownOutlined />,
+      label: t('export.markdown'),
+      onClick: onExportMarkdown,
+    },
+    {
+      key: 'export-html',
+      icon: <Html5Outlined />,
+      label: t('export.html'),
+      onClick: onExportHtml,
+    },
+    {
+      key: 'export-txt',
+      icon: <FileTextOutlined />,
+      label: t('export.plainText'),
+      onClick: onExportPlainText,
+    },
+    ...(importItems ? [{ type: 'divider' as const }, ...importItems] : []),
+  ];
+
+  return (
+    <div className="editor-topbar">
+      <Button
+        type="text"
+        icon={<ArrowLeftOutlined />}
+        onClick={onBack}
+        style={{ marginRight: 8 }}
+      />
+      <input
+        className="editor-title-input"
+        value={title}
+        onChange={(e) => onTitleChange(e.target.value)}
+        placeholder={titlePlaceholder || t('editor.titlePlaceholder') || 'Untitled'}
+      />
+      {children && <div className="editor-tags">{children}</div>}
+      <div className="editor-topbar-right">
+        {extra}
+        <span className={`save-dot ${saveStatus}`} />
+        <span className="save-text">
+          {saveStatus === 'saved' ? '已保存' : saveStatus === 'saving' ? '保存中...' : '未保存'}
+        </span>
+        <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
+          <Button icon={<ExportOutlined />}>{t('export.title')}</Button>
+        </Dropdown>
+        <Button icon={<ShareAltOutlined />} onClick={onShare}>{t('editor.share')}</Button>
+        <Button
+          type="primary"
+          icon={<SaveOutlined />}
+          onClick={onSave}
+          loading={saving}
+        >
+          {t('editor.save')}
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, message, Dropdown } from 'antd';
-import { SaveOutlined, ShareAltOutlined, ExportOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { message } from 'antd';
 import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
 import { useNoteCollaboration } from '../hooks/useNoteCollaboration';
+import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
@@ -120,43 +120,19 @@ export default function SpreadsheetEditorPage() {
 
   return (
     <div className="spreadsheet-layout">
-      <div className="spreadsheet-topbar">
-        <Button
-          type="text"
-          icon={<ArrowLeftOutlined />}
-          onClick={() => navigate('/')}
-        />
-        <input
-          className="spreadsheet-title-input"
-          value={title}
-          onChange={(e) => { setTitle(e.target.value); setSaveStatus('unsaved'); }}
-          placeholder="无标题表格"
-        />
-        <div className="spreadsheet-topbar-right">
-          <span className={`save-dot ${saveStatus}`} />
-          <span className="save-text">
-            {saveStatus === 'saved' ? '已保存' : saveStatus === 'saving' ? '保存中...' : '未保存'}
-          </span>
-          <Button icon={<ShareAltOutlined />} onClick={() => setShareModalOpen(true)}>
-            分享
-          </Button>
-          <Dropdown
-            menu={{
-              items: [
-                { key: 'md', label: 'Markdown', onClick: () => exportAsMarkdown(title || '无标题表格', '') },
-                { key: 'html', label: 'HTML', onClick: () => exportAsHtml(title || '无标题表格', '') },
-                { key: 'txt', label: '纯文本', onClick: () => exportAsPlainText(title || '无标题表格', '') },
-              ],
-            }}
-            trigger={['click']}
-          >
-            <Button icon={<ExportOutlined />}>导出</Button>
-          </Dropdown>
-          <Button type="primary" icon={<SaveOutlined />} onClick={save} loading={saving}>
-            保存
-          </Button>
-        </div>
-      </div>
+      <EditorTopbar
+        title={title}
+        onTitleChange={(v) => { setTitle(v); setSaveStatus('unsaved'); }}
+        saveStatus={saveStatus}
+        saving={saving}
+        onSave={save}
+        onBack={() => navigate('/')}
+        onShare={() => setShareModalOpen(true)}
+        onExportMarkdown={() => exportAsMarkdown(title || '无标题表格', '')}
+        onExportHtml={() => exportAsHtml(title || '无标题表格', '')}
+        onExportPlainText={() => exportAsPlainText(title || '无标题表格', '')}
+        titlePlaceholder="无标题表格"
+      />
 
       <div className="spreadsheet-container" ref={containerRef} />
 

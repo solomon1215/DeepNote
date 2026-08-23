@@ -194,19 +194,6 @@
   background: var(--bg-primary);
 }
 
-[data-theme="dark"] .editor-topbar {
-  background: var(--bg-secondary);
-  border-bottom-color: var(--border-color);
-}
-
-[data-theme="dark"] .editor-title-input {
-  color: var(--text-primary);
-}
-
-[data-theme="dark"] .editor-title-input::placeholder {
-  color: var(--text-muted);
-}
-
 [data-theme="dark"] .editor-toolbar {
   background: var(--bg-card);
   border-bottom-color: var(--border-color);

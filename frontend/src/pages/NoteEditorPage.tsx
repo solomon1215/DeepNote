@@ -1,17 +1,13 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Spin, message, Tag, Dropdown, Input } from 'antd';
+import { Button, Spin, message, Tag, Input } from 'antd';
 import {
   ShareAltOutlined,
   SaveOutlined,
   ArrowLeftOutlined,
   PlusOutlined,
   CloseOutlined,
-  ExportOutlined,
   ImportOutlined,
-  FileMarkdownOutlined,
-  Html5Outlined,
-  FileTextOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -27,6 +23,7 @@ import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '.
 import { useGetTagsQuery, useCreateTagMutation } from '../store/api/tagsApi';
 import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
+import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
 import SpreadsheetEditorPage from './SpreadsheetEditorPage';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
@@ -233,81 +230,32 @@ const NoteEditorPage: React.FC = () => {
 
   return (
     <div className="note-editor-page">
-      <div className="editor-topbar">
-        <Button
-          type="text"
-          icon={<ArrowLeftOutlined />}
-          onClick={async () => { await save(); navigate('/'); }}
-          style={{ marginRight: 8 }}
-        />
-        <input
-          className="editor-title-input"
-          value={title}
-          onChange={(e) => { setTitle(e.target.value); setSaveStatus('unsaved'); broadcastTitleRef.current(e.target.value); }}
-          placeholder={t('editor.titlePlaceholder') || 'Untitled'}
-        />
-        <div className="editor-tags">
-          {noteTags.map(tag => (
-            <Tag
-              key={tag.id}
-              color={tag.color}
-              closable
-              onClose={() => removeTag(tag.id)}
-              style={{ margin: '2px 4px' }}
-            >
-              {tag.name}
-            </Tag>
-          ))}
-          {showTagInput ? (
-            <div className="tag-input-wrapper">
-              <Input
-                size="small"
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onPressEnter={(e) => {
-                  e.preventDefault();
-                  if (tagInput.trim()) addTag(tagInput.trim());
-                }}
-                onBlur={() => {
-                  if (tagInput.trim()) addTag(tagInput.trim());
-                  else setShowTagInput(false);
-                }}
-                autoFocus
-                style={{ width: 100 }}
-              />
-              {filteredSuggestions.length > 0 && (
-                <div className="tag-suggestions">
-                  {filteredSuggestions.slice(0, 5).map(t => (
-                    <div
-                      key={t.id}
-                      className="tag-suggestion-item"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        if (!noteTags.find(nt => nt.id === t.id)) {
-                          setNoteTags(prev => [...prev, t]);
-                          setSaveStatus('unsaved');
-                        }
-                        setTagInput('');
-                        setShowTagInput(false);
-                      }}
-                    >
-                      <Tag color={t.color} style={{ margin: 0 }}>{t.name}</Tag>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <Tag
-              className="add-tag-btn"
-              onClick={() => setShowTagInput(true)}
-              style={{ cursor: 'pointer', borderStyle: 'dashed' }}
-            >
-              <PlusOutlined /> {t('editor.addTag')}
-            </Tag>
-          )}
-        </div>
-        <div className="editor-topbar-right">
+      <EditorTopbar
+        title={title}
+        onTitleChange={(v) => { setTitle(v); setSaveStatus('unsaved'); broadcastTitleRef.current(v); }}
+        saveStatus={saveStatus}
+        saving={saving}
+        onSave={save}
+        onBack={async () => { await save(); navigate('/'); }}
+        onShare={() => setShareModalOpen(true)}
+        onExportMarkdown={() => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML())}
+        onExportHtml={() => editor && exportAsHtml(title || t('home.noTitle'), editor.getHTML())}
+        onExportPlainText={() => editor && exportAsPlainText(title || t('home.noTitle'), editor.getHTML())}
+        importItems={[
+          {
+            key: 'import-md',
+            icon: <ImportOutlined />,
+            label: t('import.markdown'),
+            onClick: () => { importFileRef.current && (importFileRef.current.accept = '.md,.markdown', importFileRef.current.click()); },
+          },
+          {
+            key: 'import-html',
+            icon: <ImportOutlined />,
+            label: t('import.html'),
+            onClick: () => { importFileRef.current && (importFileRef.current.accept = '.html,.htm', importFileRef.current.click()); },
+          },
+        ]}
+        extra={
           <div className="collab-status">
             <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
             <span className="collab-text">
@@ -326,69 +274,68 @@ const NoteEditorPage: React.FC = () => {
               ))}
             </div>
           </div>
-          <Dropdown
-            menu={{
-              items: [
-                {
-                  key: 'export-md',
-                  icon: <FileMarkdownOutlined />,
-                  label: t('export.markdown'),
-                  onClick: () => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML()),
-                },
-                {
-                  key: 'export-html',
-                  icon: <Html5Outlined />,
-                  label: t('export.html'),
-                  onClick: () => editor && exportAsHtml(title || t('home.noTitle'), editor.getHTML()),
-                },
-                {
-                  key: 'export-txt',
-                  icon: <FileTextOutlined />,
-                  label: t('export.plainText'),
-                  onClick: () => editor && exportAsPlainText(title || t('home.noTitle'), editor.getHTML()),
-                },
-                { type: 'divider' },
-                {
-                  key: 'import-md',
-                  icon: <ImportOutlined />,
-                  label: t('import.markdown'),
-                  onClick: () => {
-                    const input = importFileRef.current;
-                    if (input) {
-                      input.accept = '.md,.markdown';
-                      input.click();
-                    }
-                  },
-                },
-                {
-                  key: 'import-html',
-                  icon: <ImportOutlined />,
-                  label: t('import.html'),
-                  onClick: () => {
-                    const input = importFileRef.current;
-                    if (input) {
-                      input.accept = '.html,.htm';
-                      input.click();
-                    }
-                  },
-                },
-              ],
-            }}
-            trigger={['click']}
+        }
+      >
+        {noteTags.map(tag => (
+          <Tag
+            key={tag.id}
+            color={tag.color}
+            closable
+            onClose={() => removeTag(tag.id)}
+            style={{ margin: '2px 4px' }}
           >
-            <Button icon={<ExportOutlined />}>{t('export.title')}</Button>
-          </Dropdown>
-          <Button icon={<ShareAltOutlined />} onClick={() => setShareModalOpen(true)}>{t('editor.share')}</Button>
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            onClick={save}
-            loading={saving}
+            {tag.name}
+          </Tag>
+        ))}
+        {showTagInput ? (
+          <div className="tag-input-wrapper">
+            <Input
+              size="small"
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              onPressEnter={(e) => {
+                e.preventDefault();
+                if (tagInput.trim()) addTag(tagInput.trim());
+              }}
+              onBlur={() => {
+                if (tagInput.trim()) addTag(tagInput.trim());
+                else setShowTagInput(false);
+              }}
+              autoFocus
+              style={{ width: 100 }}
+            />
+            {filteredSuggestions.length > 0 && (
+              <div className="tag-suggestions">
+                {filteredSuggestions.slice(0, 5).map(t => (
+                  <div
+                    key={t.id}
+                    className="tag-suggestion-item"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      if (!noteTags.find(nt => nt.id === t.id)) {
+                        setNoteTags(prev => [...prev, t]);
+                        setSaveStatus('unsaved');
+                      }
+                      setTagInput('');
+                      setShowTagInput(false);
+                    }}
+                  >
+                    <Tag color={t.color} style={{ margin: 0 }}>{t.name}</Tag>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <Tag
+            className="add-tag-btn"
+            onClick={() => setShowTagInput(true)}
+            style={{ cursor: 'pointer', borderStyle: 'dashed' }}
           >
-            {t('editor.save')}
-          </Button>
-        </div>
-      </div>
+            <PlusOutlined /> {t('editor.addTag')}
+          </Tag>
+        )}
+      </EditorTopbar>
 
       {editor && <EditorToolbar editor={editor} />}
 
