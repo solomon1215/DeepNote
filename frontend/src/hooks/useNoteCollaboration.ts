@@ -35,7 +35,8 @@ export function useNoteCollaboration({
     try {
       const token = localStorage.getItem('notebook-token');
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws?token=${token || ''}`;
+      const wsHost = import.meta.env.DEV ? 'localhost:8080' : window.location.host;
+      const wsUrl = `${protocol}//${wsHost}/ws?token=${token || ''}`;
 
       client = new Client({
         webSocketFactory: () => new WebSocket(wsUrl),
