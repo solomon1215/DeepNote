@@ -70,7 +70,7 @@ const NoteEditorPage: React.FC = () => {
     setTitle(remoteTitle);
   }, []);
 
-  const { broadcastContentChange, broadcastTitleChange } = useNoteCollaboration({
+  const { broadcastContentChange, broadcastTitleChange, isConnected } = useNoteCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
@@ -379,6 +379,9 @@ const NoteEditorPage: React.FC = () => {
           <span>{t('editor.chars')}: {charCount.toLocaleString()}</span>
         </div>
         <div className="footer-right">
+          <span style={{ marginRight: 12, fontSize: 12, color: isConnected ? '#52c41a' : '#ff4d4f' }}>
+            {isConnected ? '🟢 实时同步已连接' : '🔴 实时同步未连接'}
+          </span>
           <span className="save-status">
             <span className={`save-dot ${saveStatus}`} />
             {saveStatus === 'saved' ? t('editor.saved') : saveStatus === 'saving' ? t('editor.saving') : t('editor.unsaved') || '未保存'}
