@@ -12,7 +12,8 @@ interface CollabMessage {
   username: string;
   content?: string;
   title?: string;
-  type: 'content' | 'title' | 'cursor' | 'join' | 'leave';
+  type: 'content' | 'title' | 'cursor' | 'join' | 'leave' | 'user_list';
+  users?: CollabUser[];
 }
 
 interface UseNoteCollaborationProps {
@@ -64,18 +65,9 @@ export function useNoteCollaboration({
               const msg: CollabMessage = JSON.parse(message.body);
               console.log(`[Collab] 📩 Received message: type=${msg.type}, userId=${msg.userId}, myUserId=${userId}, contentLen=${msg.content?.length}`);
 
-              if (msg.type === 'join' && msg.userId !== userId) {
-                console.log(`[Collab] 👤 User joined: ${msg.username} (${msg.userId})`);
-                setOnlineUsers(prev => {
-                  if (prev.some(u => u.userId === msg.userId)) return prev;
-                  return [...prev, { userId: msg.userId, username: msg.username }];
-                });
-                return;
-              }
-
-              if (msg.type === 'leave' && msg.userId !== userId) {
-                console.log(`[Collab] 👤 User left: ${msg.username} (${msg.userId})`);
-                setOnlineUsers(prev => prev.filter(u => u.userId !== msg.userId));
+              if (msg.type === 'user_list' && msg.users) {
+                console.log(`[Collab] 👥 User list updated:`, msg.users.map(u => u.username));
+                setOnlineUsers(msg.users);
                 return;
               }
 

@@ -6,12 +6,15 @@ import com.fullnotebook.model.Note;
 import com.fullnotebook.security.JwtProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.stereotype.Controller;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
-import org.springframework.messaging.handler.annotation.SendTo;
-import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
-import org.springframework.stereotype.Controller;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Controller
@@ -20,17 +23,15 @@ public class NoteCollabController {
 
     private final NoteMapper noteMapper;
     private final JwtProvider jwtProvider;
+    private final SimpMessagingTemplate messagingTemplate;
+
+    private final Map<Long, Map<Long, String>> onlineUsers = new ConcurrentHashMap<>();
 
     @MessageMapping("/collab/{noteId}")
-    @SendTo("/topic/collab/{noteId}")
-    public NoteCollabMessage handleNoteUpdate(
+    public void handleNoteUpdate(
             @DestinationVariable Long noteId,
             @Payload NoteCollabMessage message,
-            SimpMessageHeaderAccessor headerAccessor) {
-
-        log.info(">>> Collab message received for note {}: type={}, userId={}, content length={}",
-                noteId, message.getType(), message.getUserId(),
-                message.getContent() != null ? message.getContent().length() : "null");
+            StompHeaderAccessor headerAccessor) {
 
         message.setNoteId(noteId);
 
@@ -48,6 +49,46 @@ public class NoteCollabController {
             message.setType("content");
         }
 
+        String destination = "/topic/collab/" + noteId;
+
+        if ("join".equals(message.getType())) {
+            onlineUsers.computeIfAbsent(noteId, k -> new ConcurrentHashMap<>())
+                    .put(message.getUserId(), message.getUsername());
+            log.info(">>> User {} ({}) joined note {}, online: {}",
+                    message.getUsername(), message.getUserId(), noteId, onlineUsers.get(noteId));
+
+            NoteCollabMessage userListMsg = new NoteCollabMessage();
+            userListMsg.setNoteId(noteId);
+            userListMsg.setType("user_list");
+            userListMsg.setUsers(new ArrayList<>(onlineUsers.get(noteId).entrySet()).stream()
+                    .map(e -> new NoteCollabMessage.UserInfo(e.getKey(), e.getValue()))
+                    .toList());
+            messagingTemplate.convertAndSend(destination, userListMsg);
+            return;
+        }
+
+        if ("leave".equals(message.getType())) {
+            Map<Long, String> users = onlineUsers.get(noteId);
+            if (users != null) {
+                users.remove(message.getUserId());
+                if (users.isEmpty()) {
+                    onlineUsers.remove(noteId);
+                }
+            }
+            log.info(">>> User {} ({}) left note {}, online: {}",
+                    message.getUsername(), message.getUserId(), noteId,
+                    onlineUsers.getOrDefault(noteId, Collections.emptyMap()));
+
+            NoteCollabMessage userListMsg = new NoteCollabMessage();
+            userListMsg.setNoteId(noteId);
+            userListMsg.setType("user_list");
+            userListMsg.setUsers(new ArrayList<>(onlineUsers.getOrDefault(noteId, Collections.emptyMap()).entrySet()).stream()
+                    .map(e -> new NoteCollabMessage.UserInfo(e.getKey(), e.getValue()))
+                    .toList());
+            messagingTemplate.convertAndSend(destination, userListMsg);
+            return;
+        }
+
         if ("content".equals(message.getType()) && message.getContent() != null) {
             try {
                 Note note = noteMapper.findById(noteId);
@@ -61,8 +102,8 @@ public class NoteCollabController {
             }
         }
 
-        log.info("<<< Broadcasting {} for note {} from user {} to topic /topic/collab/{}",
-                message.getType(), noteId, message.getUserId(), noteId);
-        return message;
+        log.info("<<< Broadcasting {} for note {} from user {}",
+                message.getType(), noteId, message.getUserId());
+        messagingTemplate.convertAndSend(destination, message);
     }
 }
