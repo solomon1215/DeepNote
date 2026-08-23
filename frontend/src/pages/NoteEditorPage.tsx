@@ -241,6 +241,7 @@ const NoteEditorPage: React.FC = () => {
         onExportMarkdown={() => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML())}
         onExportHtml={() => editor && exportAsHtml(title || t('home.noTitle'), editor.getHTML())}
         onExportPlainText={() => editor && exportAsPlainText(title || t('home.noTitle'), editor.getHTML())}
+        hideSaveStatus
         importItems={[
           {
             key: 'import-md',

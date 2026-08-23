@@ -33,6 +33,7 @@ interface EditorTopbarProps {
   onExportHtml: () => void;
   onExportPlainText: () => void;
   importItems?: MenuProps['items'];
+  hideSaveStatus?: boolean;
   titlePlaceholder?: string;
   children?: React.ReactNode;
   extra?: React.ReactNode;
@@ -50,6 +51,7 @@ export default function EditorTopbar({
   onExportHtml,
   onExportPlainText,
   importItems,
+  hideSaveStatus,
   titlePlaceholder,
   children,
   extra,
@@ -95,10 +97,14 @@ export default function EditorTopbar({
       {children && <div className="editor-tags">{children}</div>}
       <div className="editor-topbar-right">
         {extra}
-        <span className={`save-dot ${saveStatus}`} />
-        <span className="save-text">
-          {saveStatus === 'saved' ? '已保存' : saveStatus === 'saving' ? '保存中...' : '未保存'}
-        </span>
+        {!hideSaveStatus && (
+          <>
+            <span className={`save-dot ${saveStatus}`} />
+            <span className="save-text">
+              {saveStatus === 'saved' ? '已保存' : saveStatus === 'saving' ? '保存中...' : '未保存'}
+            </span>
+          </>
+        )}
         <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
           <Button icon={<ExportOutlined />}>{t('export.title')}</Button>
         </Dropdown>
