@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.config.ChannelRegistration;
@@ -42,7 +43,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.addEndpoint("/ws")
                 .setAllowedOriginPatterns("*")
                 .setHandshakeHandler(new TokenHandshakeHandler(jwtProvider))
-                .withSockJS();
+                .setAllowedOrigins("*");
     }
 
     @Override
@@ -52,17 +53,14 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             public Message<?> preSend(Message<?> message, MessageChannel channel) {
                 StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
                 if (accessor != null && accessor.getCommand() != null && accessor.getSessionAttributes() != null) {
-                    // Try to get token from session attributes (set by handshake handler)
                     String token = (String) accessor.getSessionAttributes().get("token");
                     if (token == null || token.isEmpty()) {
-                        // Try native headers
                         var authHeaders = accessor.getNativeHeader("Authorization");
                         if (authHeaders != null && !authHeaders.isEmpty()) {
                             token = authHeaders.get(0).replace("Bearer ", "");
                         }
                     }
                     if (token == null || token.isEmpty()) {
-                        // Try STOMP headers
                         String stompToken = accessor.getFirstNativeHeader("Authorization");
                         if (stompToken != null && !stompToken.isEmpty()) {
                             token = stompToken.replace("Bearer ", "");
@@ -94,6 +92,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 WebSocketHandler wsHandler,
                 Map<String, Object> attributes) {
 
+            // Try query parameter ?token=xxx
             URI uri = request.getURI();
             String query = uri.getQuery();
             if (query != null) {
@@ -106,12 +105,27 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                             Long userId = jwtProvider.getUserIdFromToken(token);
                             attributes.put("token", token);
                             attributes.put("userId", userId);
-                            log.debug("WebSocket handshake: userId={}", userId);
+                            log.debug("WS handshake via query param: userId={}", userId);
                             return () -> String.valueOf(userId);
                         }
                     }
                 }
             }
+
+            // Try Authorization header
+            String authHeader = request.getHeaders().getFirst("Authorization");
+            if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                String token = authHeader.substring(7);
+                if (jwtProvider.validateToken(token)) {
+                    Long userId = jwtProvider.getUserIdFromToken(token);
+                    attributes.put("token", token);
+                    attributes.put("userId", userId);
+                    log.debug("WS handshake via header: userId={}", userId);
+                    return () -> String.valueOf(userId);
+                }
+            }
+
+            log.warn("WS handshake: no valid token found");
             return super.determineUser(request, wsHandler, attributes);
         }
     }
