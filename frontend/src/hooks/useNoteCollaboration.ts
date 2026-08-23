@@ -1,5 +1,10 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { Client } from '@stomp/stompjs';
+
+export interface CollabUser {
+  userId: number;
+  username: string;
+}
 
 interface CollabMessage {
   noteId: number;
@@ -27,6 +32,7 @@ export function useNoteCollaboration({
 }: UseNoteCollaborationProps) {
   const clientRef = useRef<Client | null>(null);
   const isRemoteUpdate = useRef(false);
+  const [onlineUsers, setOnlineUsers] = useState<CollabUser[]>([]);
 
   useEffect(() => {
     console.log(`[Collab] useEffect triggered: noteId=${noteId}, userId=${userId}, username=${username}`);
@@ -57,6 +63,21 @@ export function useNoteCollaboration({
             try {
               const msg: CollabMessage = JSON.parse(message.body);
               console.log(`[Collab] 📩 Received message: type=${msg.type}, userId=${msg.userId}, myUserId=${userId}, contentLen=${msg.content?.length}`);
+
+              if (msg.type === 'join' && msg.userId !== userId) {
+                console.log(`[Collab] 👤 User joined: ${msg.username} (${msg.userId})`);
+                setOnlineUsers(prev => {
+                  if (prev.some(u => u.userId === msg.userId)) return prev;
+                  return [...prev, { userId: msg.userId, username: msg.username }];
+                });
+                return;
+              }
+
+              if (msg.type === 'leave' && msg.userId !== userId) {
+                console.log(`[Collab] 👤 User left: ${msg.username} (${msg.userId})`);
+                setOnlineUsers(prev => prev.filter(u => u.userId !== msg.userId));
+                return;
+              }
 
               if (msg.userId === userId) {
                 console.log(`[Collab] ⏭️ Ignoring own message`);
@@ -89,12 +110,16 @@ export function useNoteCollaboration({
             destination: `/app/collab/${noteId}`,
             body: JSON.stringify(joinMsg),
           });
+
+          setOnlineUsers([{ userId, username }]);
         },
         onDisconnect: () => {
           console.log(`[Collab] ⚡ STOMP DISCONNECTED`);
+          setOnlineUsers([]);
         },
         onWebSocketClose: (event) => {
           console.warn(`[Collab] 🔌 WebSocket closed: code=${event.code}, reason=${event.reason}`);
+          setOnlineUsers([]);
         },
         onWebSocketError: (event) => {
           console.error(`[Collab] 💥 WebSocket error:`, event);
@@ -121,16 +146,9 @@ export function useNoteCollaboration({
   }, [noteId, userId, username, onRemoteContentChange, onRemoteTitleChange]);
 
   const broadcastContentChange = useCallback((content: string, title?: string) => {
-    if (isRemoteUpdate.current) {
-      console.log(`[Collab] broadcastContentChange SKIPPED (remote update in progress)`);
-      return;
-    }
-    if (!clientRef.current?.connected) {
-      console.warn(`[Collab] broadcastContentChange SKIPPED (not connected, state=${clientRef.current?.state})`);
-      return;
-    }
+    if (isRemoteUpdate.current) return;
+    if (!clientRef.current?.connected) return;
 
-    console.log(`[Collab] 📤 Broadcasting content: len=${content.length}, title=${title?.substring(0, 20)}`);
     clientRef.current.publish({
       destination: `/app/collab/${noteId}`,
       body: JSON.stringify({
@@ -146,12 +164,8 @@ export function useNoteCollaboration({
 
   const broadcastTitleChange = useCallback((title: string) => {
     if (isRemoteUpdate.current) return;
-    if (!clientRef.current?.connected) {
-      console.warn(`[Collab] broadcastTitleChange SKIPPED (not connected)`);
-      return;
-    }
+    if (!clientRef.current?.connected) return;
 
-    console.log(`[Collab] 📤 Broadcasting title: ${title}`);
     clientRef.current.publish({
       destination: `/app/collab/${noteId}`,
       body: JSON.stringify({
@@ -164,11 +178,10 @@ export function useNoteCollaboration({
     });
   }, [noteId, userId, username]);
 
-  console.log(`[Collab] Render: connected=${clientRef.current?.connected}, state=${clientRef.current?.state}`);
-
   return {
     broadcastContentChange,
     broadcastTitleChange,
     isConnected: clientRef.current?.connected ?? false,
+    onlineUsers,
   };
 }

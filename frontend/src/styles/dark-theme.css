@@ -441,3 +441,13 @@
 [data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
+
+/* Collab avatars dark mode */
+[data-theme="dark"] .collab-status {
+  background: var(--bg-secondary);
+  border-color: var(--border-color);
+}
+
+[data-theme="dark"] .collab-avatar-stacked {
+  border-color: var(--bg-secondary);
+}

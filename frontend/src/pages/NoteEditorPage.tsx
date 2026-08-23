@@ -70,7 +70,7 @@ const NoteEditorPage: React.FC = () => {
     setTitle(remoteTitle);
   }, []);
 
-  const { broadcastContentChange, broadcastTitleChange, isConnected } = useNoteCollaboration({
+  const { broadcastContentChange, broadcastTitleChange, isConnected, onlineUsers } = useNoteCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
@@ -302,6 +302,24 @@ const NoteEditorPage: React.FC = () => {
           )}
         </div>
         <div className="editor-topbar-right">
+          <div className="collab-status">
+            <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
+            <span className="collab-text">
+              {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
+            </span>
+            <div className="collab-avatars">
+              {onlineUsers.map((user, index) => (
+                <img
+                  key={user.userId}
+                  src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`}
+                  alt={user.username}
+                  className="collab-avatar-stacked"
+                  title={user.username}
+                  style={{ zIndex: onlineUsers.length - index }}
+                />
+              ))}
+            </div>
+          </div>
           <Dropdown
             menu={{
               items: [

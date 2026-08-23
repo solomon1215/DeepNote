@@ -40,7 +40,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  padding: 6px 12px;
+  background: #fff;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
   color: #718096;
 }
 
@@ -48,7 +52,23 @@
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: #4caf50;
+  background: #ccc;
+  flex-shrink: 0;
+}
+
+.collab-dot.online {
+  background: #52c41a;
+  animation: collab-pulse 2s ease-in-out infinite;
+}
+
+@keyframes collab-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.collab-text {
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .collab-avatars {
@@ -56,15 +76,16 @@
   margin-left: 4px;
 }
 
-.collab-avatars img {
+.collab-avatar-stacked {
   width: 24px;
   height: 24px;
   border-radius: 9999px;
   border: 2px solid #fff;
-  margin-left: -6px;
+  margin-left: -8px;
+  object-fit: cover;
 }
 
-.collab-avatars img:first-child {
+.collab-avatar-stacked:first-child {
   margin-left: 0;
 }
 
