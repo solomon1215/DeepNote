@@ -51,15 +51,6 @@ export default function SpreadsheetEditorPage() {
   });
 
   useEffect(() => {
-    return () => {
-      if (univerAPIRef.current) {
-        univerAPIRef.current.dispose();
-        univerAPIRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
     if (dataLoadedRef.current) return;
     if (!containerRef.current) return;
     if (!isNew && note === undefined) return;
