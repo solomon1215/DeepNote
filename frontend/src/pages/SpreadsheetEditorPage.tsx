@@ -65,7 +65,6 @@ export default function SpreadsheetEditorPage() {
     });
 
     univerAPIRef.current = univerAPI;
-    univerAPI.createWorkbook({});
 
     return () => {
       univerAPI.dispose();
@@ -74,29 +73,20 @@ export default function SpreadsheetEditorPage() {
   }, []);
 
   useEffect(() => {
-    if (note?.content && univerAPIRef.current && containerRef.current) {
+    if (!univerAPIRef.current) return;
+
+    if (note?.content) {
       try {
-        const data = JSON.parse(note.content);
-        univerAPIRef.current.dispose();
-        const { univerAPI } = createUniver({
-          locale: LocaleType.ZH_CN,
-          locales: {
-            [LocaleType.ZH_CN]: mergeLocales(UniverPresetSheetsCoreZhCN),
-          },
-          presets: [
-            UniverSheetsCorePreset({
-              container: containerRef.current,
-            }),
-          ],
-        });
-        univerAPIRef.current = univerAPI;
-        univerAPI.createWorkbook(data);
-      } catch(e) {
-        console.log(e)
-        // keep empty workbook
+        const raw = note.content.replace(/<[^>]+>/g, '').trim();
+        const data = JSON.parse(raw);
+        univerAPIRef.current.createWorkbook(data);
+      } catch {
+        univerAPIRef.current.createWorkbook({});
       }
+    } else if (isNew) {
+      univerAPIRef.current.createWorkbook({});
     }
-  }, [note?.content]);
+  }, [note?.content, isNew]);
 
   useEffect(() => {
     if (note) {
