@@ -12,6 +12,7 @@ import java.util.List;
 public class Note {
     private Long id;
     private String title;
+    private String noteType;
     private String content;
     private Long authorId;
     private String authorName;

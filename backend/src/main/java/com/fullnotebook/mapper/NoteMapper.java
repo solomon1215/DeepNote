@@ -9,7 +9,7 @@ import java.util.List;
 public interface NoteMapper {
 
     @Select("""
-        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
@@ -19,7 +19,7 @@ public interface NoteMapper {
     List<Note> findByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
@@ -29,7 +29,7 @@ public interface NoteMapper {
     List<Note> findFavoritesByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE n.author_id != #{userId}
@@ -40,7 +40,7 @@ public interface NoteMapper {
     List<Note> findCollaboratedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
@@ -50,7 +50,7 @@ public interface NoteMapper {
     List<Note> findArchivedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
@@ -60,18 +60,18 @@ public interface NoteMapper {
     List<Note> findDeletedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE n.id = #{id}
     """)
     Note findById(Long id);
 
-    @Insert("INSERT INTO notes (title, content, author_id, created_at, updated_at) VALUES (#{title}, #{content}, #{authorId}, NOW(), NOW())")
+    @Insert("INSERT INTO notes (title, note_type, content, author_id, created_at, updated_at) VALUES (#{title}, #{noteType}, #{content}, #{authorId}, NOW(), NOW())")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Note note);
 
-    @Update("UPDATE notes SET title = #{title}, content = #{content}, updated_at = NOW() WHERE id = #{id}")
+    @Update("UPDATE notes SET title = #{title}, note_type = #{noteType}, content = #{content}, updated_at = NOW() WHERE id = #{id}")
     int update(Note note);
 
     @Update("UPDATE notes SET is_favorite = NOT is_favorite, updated_at = NOW() WHERE id = #{id}")
@@ -113,7 +113,7 @@ public interface NoteMapper {
     int deleteNoteTags(Long noteId);
 
     @Select("""
-        SELECT n.id, n.title, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))

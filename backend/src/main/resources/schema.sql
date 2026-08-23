@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS tags (
 CREATE TABLE IF NOT EXISTS notes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
+    note_type VARCHAR(20) DEFAULT 'richtext',
     content TEXT,
     author_id BIGINT NOT NULL,
     is_favorite TINYINT(1) NOT NULL DEFAULT 0,

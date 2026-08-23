@@ -28,6 +28,7 @@ import { useGetTagsQuery, useCreateTagMutation } from '../store/api/tagsApi';
 import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
 import ShareModal from '../components/share/ShareModal';
+import SpreadsheetEditorPage from './SpreadsheetEditorPage';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
 import { useNoteCollaboration } from '../hooks/useNoteCollaboration';
@@ -43,6 +44,7 @@ const NoteEditorPage: React.FC = () => {
   const noteId = isNew ? undefined : Number(id);
 
   const { data: note, isLoading: loadingNote, refetch: refetchNote } = useGetNoteQuery(noteId!, { skip: isNew || !noteId, refetchOnMountOrArgChange: true });
+
   const [createNote] = useCreateNoteMutation();
   const [updateNote, { isLoading: saving }] = useUpdateNoteMutation();
   const { data: userTags = [] } = useGetTagsQuery();
@@ -216,6 +218,10 @@ const NoteEditorPage: React.FC = () => {
 
   const wordCount = editor ? editor.storage.characterCount?.words?.() ?? 0 : 0;
   const charCount = editor ? editor.storage.characterCount?.characters?.() ?? 0 : 0;
+
+  if (note?.noteType === 'spreadsheet' && !isNew) {
+    return <SpreadsheetEditorPage />;
+  }
 
   if (loadingNote && !isNew) {
     return (

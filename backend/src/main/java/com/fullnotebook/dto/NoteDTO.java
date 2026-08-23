@@ -16,6 +16,9 @@ public class NoteDTO {
     @Schema(description = "标题", example = "我的笔记")
     private String title;
 
+    @Schema(description = "笔记类型", example = "richtext")
+    private String noteType;
+
     @Schema(description = "内容")
     private String content;
 

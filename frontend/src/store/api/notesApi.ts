@@ -9,6 +9,7 @@ interface Result<T> {
 export interface Note {
   id: number;
   title: string;
+  noteType: string;
   content: string;
   authorId: number;
   authorName: string;

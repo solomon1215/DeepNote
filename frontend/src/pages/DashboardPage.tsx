@@ -60,15 +60,29 @@ const DashboardPage: React.FC = () => {
       color: '#1E3A5F',
       onClick: async () => {
         try {
-          const note = await createNote({ title: t('home.noTitleNote'), content: '' }).unwrap();
+          const note = await createNote({ title: t('home.noTitleNote'), content: '', noteType: 'richtext' }).unwrap();
           navigate(`/editor/${note.id}`);
         } catch {
           // error handled by RTK
         }
       },
     },
-    { icon: <AppstoreOutlined />, title: t('home.templates'), desc: t('home.templatesDesc'), bg: 'rgba(255,107,53,0.1)', color: '#FF6B35', onClick: () => setTemplateDrawerOpen(true) },
-    { icon: <RobotOutlined />, title: t('home.aiWrite'), desc: t('home.aiWriteDesc'), bg: 'rgba(76,175,80,0.1)', color: '#4CAF50' },
+    {
+      icon: <AppstoreOutlined />,
+      title: '电子表格',
+      desc: '新建电子表格',
+      bg: 'rgba(76,175,80,0.1)',
+      color: '#4CAF50',
+      onClick: async () => {
+        try {
+          const note = await createNote({ title: '无标题表格', content: '', noteType: 'spreadsheet' }).unwrap();
+          navigate(`/editor/${note.id}`);
+        } catch {
+          // error handled by RTK
+        }
+      },
+    },
+    { icon: <RobotOutlined />, title: t('home.templates'), desc: t('home.templatesDesc'), bg: 'rgba(255,107,53,0.1)', color: '#FF6B35', onClick: () => setTemplateDrawerOpen(true) },
   ];
 
   const filters = [

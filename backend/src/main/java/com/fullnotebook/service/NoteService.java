@@ -60,6 +60,7 @@ public class NoteService {
 
         Note note = Note.builder()
                 .title(dto.getTitle())
+                .noteType(dto.getNoteType() != null ? dto.getNoteType() : "richtext")
                 .content(dto.getContent())
                 .authorId(userId)
                 .build();
@@ -92,6 +93,7 @@ public class NoteService {
         }
 
         note.setTitle(dto.getTitle());
+        note.setNoteType(dto.getNoteType() != null ? dto.getNoteType() : note.getNoteType());
         note.setContent(dto.getContent());
         noteMapper.update(note);
 
@@ -212,6 +214,7 @@ public class NoteService {
         NoteDTO dto = new NoteDTO();
         dto.setId(note.getId());
         dto.setTitle(note.getTitle());
+        dto.setNoteType(note.getNoteType());
         dto.setContent(note.getContent());
         dto.setAuthorId(note.getAuthorId());
         dto.setAuthorName(note.getAuthorName());
