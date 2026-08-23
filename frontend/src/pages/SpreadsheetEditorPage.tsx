@@ -28,6 +28,7 @@ export default function SpreadsheetEditorPage() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const univerAPIRef = useRef<any>(null);
+  const workbookInitRef = useRef(false);
 
   const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
   const currentUserId = currentUser.id || 0;
@@ -73,7 +74,7 @@ export default function SpreadsheetEditorPage() {
   }, []);
 
   useEffect(() => {
-    if (!univerAPIRef.current) return;
+    if (!univerAPIRef.current || workbookInitRef.current) return;
 
     if (note?.content) {
       try {
@@ -83,8 +84,10 @@ export default function SpreadsheetEditorPage() {
       } catch {
         univerAPIRef.current.createWorkbook({});
       }
+      workbookInitRef.current = true;
     } else if (isNew) {
       univerAPIRef.current.createWorkbook({});
+      workbookInitRef.current = true;
     }
   }, [note?.content, isNew]);
 
