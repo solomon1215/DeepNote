@@ -65,23 +65,37 @@ export default function SpreadsheetEditorPage() {
     });
 
     univerAPIRef.current = univerAPI;
-
-    if (note?.content) {
-      try {
-        const data = JSON.parse(note.content);
-        univerAPI.createWorkbook(data);
-      } catch {
-        univerAPI.createWorkbook({});
-      }
-    } else {
-      univerAPI.createWorkbook({});
-    }
+    univerAPI.createWorkbook({});
 
     return () => {
       univerAPI.dispose();
       univerAPIRef.current = null;
     };
-  }, [note]);
+  }, []);
+
+  useEffect(() => {
+    if (note?.content && univerAPIRef.current && containerRef.current) {
+      try {
+        const data = JSON.parse(note.content);
+        univerAPIRef.current.dispose();
+        const { univerAPI } = createUniver({
+          locale: LocaleType.ZH_CN,
+          locales: {
+            [LocaleType.ZH_CN]: mergeLocales(UniverPresetSheetsCoreZhCN),
+          },
+          presets: [
+            UniverSheetsCorePreset({
+              container: containerRef.current,
+            }),
+          ],
+        });
+        univerAPIRef.current = univerAPI;
+        univerAPI.createWorkbook(data);
+      } catch {
+        // keep empty workbook
+      }
+    }
+  }, [note?.content]);
 
   useEffect(() => {
     if (note) {
