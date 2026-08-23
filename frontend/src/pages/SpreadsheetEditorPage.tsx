@@ -93,8 +93,10 @@ export default function SpreadsheetEditorPage() {
     if (!univerAPIRef.current) return;
     setSaveStatus('saving');
 
-    const data = univerAPIRef.current.getAllValues();
-    const content = JSON.stringify(data);
+    const workbook = univerAPIRef.current.getActiveWorkbook();
+    if (!workbook) return;
+    const snapshot = workbook.getSnapshot();
+    const content = JSON.stringify(snapshot);
 
     try {
       if (isNew || !noteId) {
