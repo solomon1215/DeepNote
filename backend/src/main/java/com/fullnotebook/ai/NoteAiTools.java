@@ -2,6 +2,7 @@ package com.fullnotebook.ai;
 
 import com.fullnotebook.dto.NoteDTO;
 import com.fullnotebook.service.NoteService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -12,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Component
 public class NoteAiTools {
 
@@ -29,6 +31,8 @@ public class NoteAiTools {
             @ToolParam(description = "标签名称，多个用逗号分隔，根据内容自动推断合适的标签", required = false) String tags,
             ToolContext toolContext) {
         Long userId = (Long) toolContext.getContext().get("userId");
+        log.info("[Tool调用] createNote | userId={} | title={} | tags={}", userId, title, tags);
+        log.debug("[Tool调用] createNote | content={}", content);
 
         NoteDTO dto = new NoteDTO();
         dto.setTitle(title);
@@ -51,6 +55,7 @@ public class NoteAiTools {
         }
 
         NoteDTO result = noteService.createNote(userId, dto);
+        log.info("[Tool结果] createNote | 笔记创建成功 | noteId={} | title={}", result.getId(), result.getTitle());
         return "笔记创建成功，笔记ID: " + result.getId() + "，标题: " + result.getTitle();
     }
 
@@ -59,20 +64,32 @@ public class NoteAiTools {
             @ToolParam(description = "搜索关键词") String keyword,
             ToolContext toolContext) {
         Long userId = (Long) toolContext.getContext().get("userId");
-        return noteService.searchNotes(userId, keyword);
+        log.info("[Tool调用] searchNotes | userId={} | keyword={}", userId, keyword);
+
+        List<NoteDTO> results = noteService.searchNotes(userId, keyword);
+        log.info("[Tool结果] searchNotes | 找到 {} 条笔记", results.size());
+        return results;
     }
 
     @Tool(description = "获取用户的所有笔记列表。返回笔记列表供你参考。")
     public List<NoteDTO> listNotes(ToolContext toolContext) {
         Long userId = (Long) toolContext.getContext().get("userId");
-        return noteService.getNotes(userId);
+        log.info("[Tool调用] listNotes | userId={}", userId);
+
+        List<NoteDTO> results = noteService.getNotes(userId);
+        log.info("[Tool结果] listNotes | 共 {} 条笔记", results.size());
+        return results;
     }
 
     @Tool(description = "删除一个笔记（移入回收站）。", returnDirect = true)
     public String deleteNote(
             @ToolParam(description = "要删除的笔记ID") Long noteId,
             ToolContext toolContext) {
+        Long userId = (Long) toolContext.getContext().get("userId");
+        log.info("[Tool调用] deleteNote | userId={} | noteId={}", userId, noteId);
+
         noteService.deleteNote(noteId);
+        log.info("[Tool结果] deleteNote | 笔记 {} 已移入回收站", noteId);
         return "笔记 " + noteId + " 已移入回收站";
     }
 
@@ -80,6 +97,11 @@ public class NoteAiTools {
     public NoteDTO toggleFavorite(
             @ToolParam(description = "笔记ID") Long noteId,
             ToolContext toolContext) {
-        return noteService.toggleFavorite(noteId);
+        Long userId = (Long) toolContext.getContext().get("userId");
+        log.info("[Tool调用] toggleFavorite | userId={} | noteId={}", userId, noteId);
+
+        NoteDTO result = noteService.toggleFavorite(noteId);
+        log.info("[Tool结果] toggleFavorite | noteId={} | isFavorite={}", noteId, result.getIsFavorite());
+        return result;
     }
 }

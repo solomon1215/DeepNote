@@ -56,6 +56,7 @@ public class AiController {
     public Map<String, String> chat(
             @RequestBody AiChatRequest request,
             @RequestAttribute Long userId) {
+        log.info("[AI对话] 非流式请求 | userId={} | message={}", userId, request.getMessage());
         String response = chatClient.prompt()
                 .system(SYSTEM_PROMPT)
                 .user(request.getMessage())
@@ -63,6 +64,7 @@ public class AiController {
                 .toolContext(Map.of("userId", userId))
                 .call()
                 .content();
+        log.info("[AI对话] 非流式响应 | userId={} | responseLength={}", userId, response.length());
         return Map.of("response", response);
     }
 
@@ -71,6 +73,7 @@ public class AiController {
     public SseEmitter chatStream(
             @RequestBody AiChatRequest request,
             @RequestAttribute Long userId) {
+        log.info("[AI对话] 流式请求 | userId={} | message={}", userId, request.getMessage());
         SseEmitter emitter = new SseEmitter(120000L);
 
         emitter.onTimeout(emitter::complete);
@@ -97,7 +100,7 @@ public class AiController {
                     }
                 })
                 .doOnComplete(() -> {
-                    log.debug("AI stream completed, sending done event");
+                    log.info("[AI对话] 流式完成 | userId={}", userId);
                     try {
                         emitter.send(SseEmitter.event()
                                 .name("done")
@@ -108,7 +111,7 @@ public class AiController {
                     emitter.complete();
                 })
                 .doOnError(error -> {
-                    log.error("AI stream error", error);
+                    log.error("[AI对话] 流式错误 | userId={}", userId, error);
                     try {
                         emitter.send(SseEmitter.event()
                                 .name("done")
