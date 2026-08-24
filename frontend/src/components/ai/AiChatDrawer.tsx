@@ -35,6 +35,14 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
     if (open && inputRef.current) {
       setTimeout(() => inputRef.current?.focus(), 300);
     }
+    if (!open) {
+      if (closeStreamRef.current) {
+        closeStreamRef.current();
+        closeStreamRef.current = null;
+      }
+      setIsLoading(false);
+      setStreamingMessageId(null);
+    }
   }, [open]);
 
   const generateId = () => `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;

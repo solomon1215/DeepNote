@@ -67,6 +67,14 @@ export function createChatStream(
   onError: (error: Error) => void
 ): () => void {
   const token = localStorage.getItem('notebook-token');
+  let completed = false;
+
+  const completeOnce = () => {
+    if (!completed) {
+      completed = true;
+      onComplete();
+    }
+  };
 
   const controller = new AbortController();
 
@@ -95,25 +103,34 @@ export function createChatStream(
       function processStream(): Promise<void> {
         return reader!.read().then(({ done, value }) => {
           if (done) {
-            onComplete();
+            processBuffer();
+            completeOnce();
             return;
           }
 
           buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            if (line.startsWith('data:')) {
-              const data = line.slice(5).trim();
-              if (data && data !== '[DONE]') {
-                onToken(data);
-              }
-            }
-          }
+          processBuffer();
 
           return processStream();
         });
+      }
+
+      function processBuffer() {
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data:')) {
+            const data = line.slice(5).trim();
+            if (data === '[DONE]') {
+              completeOnce();
+              return;
+            }
+            if (data) {
+              onToken(data);
+            }
+          }
+        }
       }
 
       return processStream();
@@ -122,6 +139,7 @@ export function createChatStream(
       if (error.name !== 'AbortError') {
         onError(error);
       }
+      completeOnce();
     });
 
   return () => controller.abort();
