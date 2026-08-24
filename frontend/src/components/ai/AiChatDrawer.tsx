@@ -132,28 +132,33 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
   };
 
   return (
-    <div className={`ai-chat-drawer ${open ? 'ai-chat-drawer-open' : ''}`}>
-      <div className="ai-chat-header">
-        <div className="ai-chat-header-title">
-          <span className="ai-chat-header-icon">🤖</span>
-          <Text strong>AI 写作助手</Text>
+    <>
+      <div
+        className={`ai-chat-overlay ${open ? 'ai-chat-overlay-visible' : ''}`}
+        onClick={onClose}
+      />
+      <div className={`ai-chat-drawer ${open ? 'ai-chat-drawer-open' : ''}`}>
+        <div className="ai-chat-header">
+          <div className="ai-chat-header-title">
+            <span className="ai-chat-header-icon">🤖</span>
+            <Text strong>AI 写作助手</Text>
+          </div>
+          <div className="ai-chat-header-actions">
+            <Button
+              type="text"
+              size="small"
+              icon={<ClearOutlined />}
+              onClick={handleClear}
+              disabled={messages.length === 0}
+            />
+            <Button
+              type="text"
+              size="small"
+              icon={<CloseOutlined />}
+              onClick={onClose}
+            />
+          </div>
         </div>
-        <div className="ai-chat-header-actions">
-          <Button
-            type="text"
-            size="small"
-            icon={<ClearOutlined />}
-            onClick={handleClear}
-            disabled={messages.length === 0}
-          />
-          <Button
-            type="text"
-            size="small"
-            icon={<CloseOutlined />}
-            onClick={onClose}
-          />
-        </div>
-      </div>
 
       <div className="ai-chat-messages">
         {messages.length === 0 ? (
@@ -218,7 +223,8 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 };
 
