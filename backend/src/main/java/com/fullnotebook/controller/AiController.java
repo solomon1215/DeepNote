@@ -85,8 +85,18 @@ public class AiController {
                         emitter.completeWithError(e);
                     }
                 },
-                emitter::completeWithError,
-                emitter::complete
+                error -> {
+                    try {
+                        emitter.send(SseEmitter.event().name("done").data("[DONE]"));
+                    } catch (IOException ignored) {}
+                    emitter.completeWithError(error);
+                },
+                () -> {
+                    try {
+                        emitter.send(SseEmitter.event().name("done").data("[DONE]"));
+                    } catch (IOException ignored) {}
+                    emitter.complete();
+                }
         );
 
         return emitter;

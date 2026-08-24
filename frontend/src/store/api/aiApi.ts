@@ -78,6 +78,12 @@ export function createChatStream(
 
   const controller = new AbortController();
 
+  // 兜底超时：60秒后如果还没结束，强制完成
+  const timeoutId = setTimeout(() => {
+    completeOnce();
+    controller.abort();
+  }, 60000);
+
   fetch('/api/ai/chat/stream', {
     method: 'POST',
     headers: {
@@ -104,6 +110,7 @@ export function createChatStream(
         return reader!.read().then(({ done, value }) => {
           if (done) {
             processBuffer();
+            clearTimeout(timeoutId);
             completeOnce();
             return;
           }
@@ -120,9 +127,13 @@ export function createChatStream(
         buffer = lines.pop() || '';
 
         for (const line of lines) {
-          if (line.startsWith('data:')) {
-            const data = line.slice(5).trim();
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+
+          if (trimmed.startsWith('data:')) {
+            const data = trimmed.slice(5).trim();
             if (data === '[DONE]') {
+              clearTimeout(timeoutId);
               completeOnce();
               return;
             }
@@ -136,11 +147,16 @@ export function createChatStream(
       return processStream();
     })
     .catch((error) => {
+      clearTimeout(timeoutId);
       if (error.name !== 'AbortError') {
         onError(error);
       }
       completeOnce();
     });
 
-  return () => controller.abort();
+  return () => {
+    clearTimeout(timeoutId);
+    controller.abort();
+    completeOnce();
+  };
 }
