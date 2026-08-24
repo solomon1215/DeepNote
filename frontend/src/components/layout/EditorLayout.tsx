@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import EditorSidebar from '../notes/EditorSidebar';
 import { EditorSaveProvider } from './EditorSaveContext';
+import AiFloatingButton from '../ai/AiFloatingButton';
 import './EditorLayout.css';
 
 const EditorLayout: React.FC = () => {
@@ -12,6 +13,7 @@ const EditorLayout: React.FC = () => {
         <main className="editor-main">
           <Outlet />
         </main>
+        <AiFloatingButton />
       </div>
     </EditorSaveProvider>
   );

@@ -1,0 +1,128 @@
+import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+
+interface Result<T> {
+  code: number;
+  msg: string;
+  data: T;
+}
+
+export interface AiChatResponse {
+  response: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number;
+}
+
+const baseQuery = fetchBaseQuery({
+  baseUrl: '/api',
+  prepareHeaders: (headers) => {
+    const token = localStorage.getItem('notebook-token');
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    return headers;
+  },
+});
+
+const baseQueryWithResult = async (args: any, api: any, extraOptions: any) => {
+  const result = await baseQuery(args, api, extraOptions);
+  if (result.error) {
+    return result;
+  }
+  const res = result.data as Result<any>;
+  if (res.code !== 200) {
+    return { error: { status: 'custom', data: res.msg } };
+  }
+  return { data: res.data };
+};
+
+export const aiApi = createApi({
+  reducerPath: 'aiApi',
+  baseQuery: baseQueryWithResult,
+  endpoints: (builder) => ({
+    chat: builder.mutation<AiChatResponse, { message: string }>({
+      query: (body) => ({ url: '/ai/chat', method: 'POST', body }),
+    }),
+  }),
+});
+
+export const { useChatMutation } = aiApi;
+
+/**
+ * 创建SSE流式连接
+ * @param message 用户消息
+ * @param onToken 收到token回调
+ * @param onComplete 完成回调
+ * @param onError 错误回调
+ * @returns 关闭连接的函数
+ */
+export function createChatStream(
+  message: string,
+  onToken: (token: string) => void,
+  onComplete: () => void,
+  onError: (error: Error) => void
+): () => void {
+  const token = localStorage.getItem('notebook-token');
+
+  const controller = new AbortController();
+
+  fetch('/api/ai/chat/stream', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ message }),
+    signal: controller.signal,
+  })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error('No reader available');
+      }
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      function processStream(): Promise<void> {
+        return reader!.read().then(({ done, value }) => {
+          if (done) {
+            onComplete();
+            return;
+          }
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            if (line.startsWith('data:')) {
+              const data = line.slice(5).trim();
+              if (data && data !== '[DONE]') {
+                onToken(data);
+              }
+            }
+          }
+
+          return processStream();
+        });
+      }
+
+      return processStream();
+    })
+    .catch((error) => {
+      if (error.name !== 'AbortError') {
+        onError(error);
+      }
+    });
+
+  return () => controller.abort();
+}

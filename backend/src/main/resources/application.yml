@@ -18,6 +18,16 @@ spring:
     init:
       mode: always
       schema-locations: classpath:schema.sql
+  ai:
+    openai:
+      api-key: ${DEEPSEEK_API_KEY:your-api-key-here}
+      base-url: https://api.deepseek.com
+      chat:
+        options:
+          model: deepseek-chat
+          temperature: 0.7
+      embedding:
+        enabled: false
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
