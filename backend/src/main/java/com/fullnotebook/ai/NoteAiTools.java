@@ -54,7 +54,7 @@ public class NoteAiTools {
         return "笔记创建成功，笔记ID: " + result.getId() + "，标题: " + result.getTitle();
     }
 
-    @Tool(description = "搜索用户的笔记。根据关键词搜索用户的笔记列表。", returnDirect = true)
+    @Tool(description = "搜索用户的笔记。根据关键词搜索用户的笔记列表。返回搜索结果供你参考。")
     public List<NoteDTO> searchNotes(
             @ToolParam(description = "搜索关键词") String keyword,
             ToolContext toolContext) {
@@ -62,7 +62,7 @@ public class NoteAiTools {
         return noteService.searchNotes(userId, keyword);
     }
 
-    @Tool(description = "获取用户的所有笔记列表。", returnDirect = true)
+    @Tool(description = "获取用户的所有笔记列表。返回笔记列表供你参考。")
     public List<NoteDTO> listNotes(ToolContext toolContext) {
         Long userId = (Long) toolContext.getContext().get("userId");
         return noteService.getNotes(userId);
