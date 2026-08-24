@@ -68,12 +68,17 @@ public class NoteService {
         noteMapper.insert(note);
 
         if (dto.getTags() != null) {
+            String[] defaultColors = {"#1890ff", "#52c41a", "#faad14", "#f5222d", "#722ed1", "#13c2c2", "#eb2f96", "#fa8c16"};
             for (NoteDTO.TagDTO tagDto : dto.getTags()) {
                 Tag tag = tagMapper.findByNameAndUserId(tagDto.getName(), userId);
                 if (tag == null) {
+                    String color = tagDto.getColor();
+                    if (color == null || color.isBlank()) {
+                        color = defaultColors[(int) (Math.random() * defaultColors.length)];
+                    }
                     tag = Tag.builder()
                             .name(tagDto.getName())
-                            .color(tagDto.getColor())
+                            .color(color)
                             .userId(userId)
                             .build();
                     tagMapper.insert(tag);
