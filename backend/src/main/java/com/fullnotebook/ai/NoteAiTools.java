@@ -2,9 +2,9 @@ package com.fullnotebook.ai;
 
 import com.fullnotebook.dto.NoteDTO;
 import com.fullnotebook.service.NoteService;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.ai.tool.ToolContext;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
