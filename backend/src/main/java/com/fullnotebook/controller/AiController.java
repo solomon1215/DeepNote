@@ -4,6 +4,7 @@ import com.fullnotebook.ai.NoteAiTools;
 import com.fullnotebook.dto.AiChatRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -12,7 +13,11 @@ import reactor.core.publisher.Flux;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/ai")
 @Tag(name = "AI", description = "AI写作助手")
@@ -20,6 +25,7 @@ public class AiController {
 
     private final ChatClient chatClient;
     private final NoteAiTools noteAiTools;
+    private final ExecutorService executor = Executors.newCachedThreadPool();
 
     private static final String SYSTEM_PROMPT = """
             你是一个专业的AI写作助手，帮助用户创建和美化笔记。
@@ -67,37 +73,64 @@ public class AiController {
             @RequestAttribute Long userId) {
         SseEmitter emitter = new SseEmitter(120000L);
 
-        Flux<String> flux = chatClient.prompt()
-                .system(SYSTEM_PROMPT)
-                .user(request.getMessage())
-                .tools(noteAiTools)
-                .toolContext(Map.of("userId", userId))
-                .stream()
-                .content();
+        emitter.onTimeout(emitter::complete);
+        emitter.onError(t -> emitter.complete());
 
-        flux.subscribe(
-                token -> {
+        executor.execute(() -> {
+            try {
+                Flux<String> flux = chatClient.prompt()
+                        .system(SYSTEM_PROMPT)
+                        .user(request.getMessage())
+                        .tools(noteAiTools)
+                        .toolContext(Map.of("userId", userId))
+                        .stream()
+                        .content();
+
+                flux.doOnNext(token -> {
                     try {
                         emitter.send(SseEmitter.event()
                                 .name("token")
                                 .data(token, MediaType.TEXT_PLAIN));
                     } catch (IOException e) {
-                        emitter.completeWithError(e);
+                        log.warn("Failed to send SSE token", e);
+                        emitter.complete();
                     }
-                },
-                error -> {
+                })
+                .doOnComplete(() -> {
+                    log.debug("AI stream completed, sending done event");
                     try {
-                        emitter.send(SseEmitter.event().name("done").data("[DONE]"));
-                    } catch (IOException ignored) {}
-                    emitter.completeWithError(error);
-                },
-                () -> {
-                    try {
-                        emitter.send(SseEmitter.event().name("done").data("[DONE]"));
-                    } catch (IOException ignored) {}
+                        emitter.send(SseEmitter.event()
+                                .name("done")
+                                .data("[DONE]", MediaType.TEXT_PLAIN));
+                    } catch (IOException e) {
+                        log.warn("Failed to send done event", e);
+                    }
                     emitter.complete();
+                })
+                .doOnError(error -> {
+                    log.error("AI stream error", error);
+                    try {
+                        emitter.send(SseEmitter.event()
+                                .name("done")
+                                .data("[DONE]", MediaType.TEXT_PLAIN));
+                    } catch (IOException e) {
+                        log.warn("Failed to send done event on error", e);
+                    }
+                    emitter.complete();
+                })
+                .subscribe();
+            } catch (Exception e) {
+                log.error("Failed to start AI stream", e);
+                try {
+                    emitter.send(SseEmitter.event()
+                            .name("done")
+                            .data("[DONE]", MediaType.TEXT_PLAIN));
+                } catch (IOException ex) {
+                    log.warn("Failed to send done event", ex);
                 }
-        );
+                emitter.complete();
+            }
+        });
 
         return emitter;
     }
