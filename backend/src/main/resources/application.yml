@@ -20,7 +20,7 @@ spring:
       schema-locations: classpath:schema.sql
   ai:
     openai:
-      api-key: ${DEEPSEEK_API_KEY:your-api-key-here}
+      api-key: ${DEEPSEEK_API_KEY:sk-cfb1e0fc385e4b319c9a396dccc7e076}
       base-url: https://api.deepseek.com
       chat:
         options:
