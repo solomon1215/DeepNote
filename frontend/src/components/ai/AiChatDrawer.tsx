@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Input, Button, Spin, Typography } from 'antd';
-import { SendOutlined, LoadingOutlined, ClearOutlined } from '@ant-design/icons';
+import { SendOutlined, LoadingOutlined, ClearOutlined, CloseOutlined } from '@ant-design/icons';
 import { createChatStream } from '../../store/api/aiApi';
 import type { ChatMessage } from '../../store/api/aiApi';
 import AiChatMessage from './AiChatMessage';
@@ -138,13 +138,21 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
           <span className="ai-chat-header-icon">🤖</span>
           <Text strong>AI 写作助手</Text>
         </div>
-        <Button
-          type="text"
-          size="small"
-          icon={<ClearOutlined />}
-          onClick={handleClear}
-          disabled={messages.length === 0}
-        />
+        <div className="ai-chat-header-actions">
+          <Button
+            type="text"
+            size="small"
+            icon={<ClearOutlined />}
+            onClick={handleClear}
+            disabled={messages.length === 0}
+          />
+          <Button
+            type="text"
+            size="small"
+            icon={<CloseOutlined />}
+            onClick={onClose}
+          />
+        </div>
       </div>
 
       <div className="ai-chat-messages">

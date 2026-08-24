@@ -74,6 +74,12 @@
   font-size: 20px;
 }
 
+.ai-chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* AI Chat Messages */
 .ai-chat-messages {
   flex: 1;
