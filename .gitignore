@@ -20,6 +20,7 @@ Thumbs.db
 *.log
 backend.log
 backend_err.log
+logs/
 
 # Environment
 .env

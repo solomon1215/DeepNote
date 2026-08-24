@@ -43,9 +43,3 @@ springdoc:
     path: /swagger-ui.html
   api-docs:
     path: /v3/api-docs
-
-logging:
-  level:
-    com.fullnotebook.ai: DEBUG
-    com.fullnotebook.controller.AiController: DEBUG
-    org.springframework.ai: DEBUG
