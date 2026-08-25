@@ -104,7 +104,6 @@ const AiChatMessage: React.FC<AiChatMessageProps> = ({
                 <Button
                   type="primary"
                   size="small"
-                  ghost
                   onClick={() => openNote(ref.noteId)}
                 >
                   打开
