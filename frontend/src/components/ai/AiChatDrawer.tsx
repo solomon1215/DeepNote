@@ -77,6 +77,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
 
     closeStreamRef.current = createChatStream(
       text,
+      messages,
       (token) => {
         accumulatedContent += token;
         setMessages((prev) =>

@@ -6,16 +6,21 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import reactor.core.publisher.Flux;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @RestController
@@ -44,6 +49,8 @@ public class AiController {
             创建笔记后，告诉用户笔记已创建成功，并简要说明笔记内容。
             
             如果用户只是闲聊或问其他问题，正常对话即可，不需要调用工具。
+            
+            你之前的对话中如果已经创建过笔记，可以参考之前的笔记内容来回答用户的问题。
             """;
 
     public AiController(ChatClient.Builder chatClientBuilder, NoteAiTools noteAiTools) {
@@ -56,14 +63,17 @@ public class AiController {
     public Map<String, String> chat(
             @RequestBody AiChatRequest request,
             @RequestAttribute Long userId) {
-        log.info("[AI对话] 非流式请求 | userId={} | message={}", userId, request.getMessage());
+        log.info("[AI对话] 非流式请求 | userId={} | historySize={} | message={}",
+                userId, request.getHistory() != null ? request.getHistory().size() : 0, request.getMessage());
+
+        List<Message> messages = buildMessages(request, userId);
         String response = chatClient.prompt()
-                .system(SYSTEM_PROMPT)
-                .user(request.getMessage())
+                .messages(messages)
                 .tools(noteAiTools)
                 .toolContext(Map.of("userId", userId))
                 .call()
                 .content();
+
         log.info("[AI对话] 非流式响应 | userId={} | responseLength={}", userId, response.length());
         return Map.of("response", response);
     }
@@ -73,17 +83,19 @@ public class AiController {
     public SseEmitter chatStream(
             @RequestBody AiChatRequest request,
             @RequestAttribute Long userId) {
-        log.info("[AI对话] 流式请求 | userId={} | message={}", userId, request.getMessage());
-        SseEmitter emitter = new SseEmitter(120000L);
+        log.info("[AI对话] 流式请求 | userId={} | historySize={} | message={}",
+                userId, request.getHistory() != null ? request.getHistory().size() : 0, request.getMessage());
 
+        SseEmitter emitter = new SseEmitter(120000L);
         emitter.onTimeout(emitter::complete);
         emitter.onError(t -> emitter.complete());
+
+        List<Message> messages = buildMessages(request, userId);
 
         executor.execute(() -> {
             try {
                 Flux<String> flux = chatClient.prompt()
-                        .system(SYSTEM_PROMPT)
-                        .user(request.getMessage())
+                        .messages(messages)
                         .tools(noteAiTools)
                         .toolContext(Map.of("userId", userId))
                         .stream()
@@ -117,7 +129,7 @@ public class AiController {
                                 .name("done")
                                 .data("[DONE]", MediaType.TEXT_PLAIN));
                     } catch (IOException e) {
-                        log.warn("Failed to send done event on error", e);
+                        log.warn("Failed to send done event", e);
                     }
                     emitter.complete();
                 })
@@ -136,5 +148,33 @@ public class AiController {
         });
 
         return emitter;
+    }
+
+    private List<Message> buildMessages(AiChatRequest request, Long userId) {
+        List<Message> messages = new ArrayList<>();
+
+        // 1. System message
+        messages.add(new SystemMessage(SYSTEM_PROMPT));
+
+        // 2. 历史消息（最多取最近10轮 = 20条）
+        if (request.getHistory() != null && !request.getHistory().isEmpty()) {
+            List<AiChatRequest.ChatMessageDTO> recentHistory = request.getHistory();
+            if (recentHistory.size() > 20) {
+                recentHistory = recentHistory.subList(recentHistory.size() - 20, recentHistory.size());
+            }
+            for (AiChatRequest.ChatMessageDTO h : recentHistory) {
+                if ("user".equals(h.getRole())) {
+                    messages.add(new UserMessage(h.getContent()));
+                } else if ("assistant".equals(h.getRole())) {
+                    messages.add(new AssistantMessage(h.getContent()));
+                }
+            }
+            log.debug("[AI对话] 拼接历史消息 {} 条", recentHistory.size());
+        }
+
+        // 3. 当前用户消息
+        messages.add(new UserMessage(request.getMessage()));
+
+        return messages;
     }
 }

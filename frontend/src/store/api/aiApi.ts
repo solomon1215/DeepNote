@@ -55,6 +55,7 @@ export const { useChatMutation } = aiApi;
 /**
  * 创建SSE流式连接
  * @param message 用户消息
+ * @param history 对话历史
  * @param onToken 收到token回调
  * @param onComplete 完成回调
  * @param onError 错误回调
@@ -62,6 +63,7 @@ export const { useChatMutation } = aiApi;
  */
 export function createChatStream(
   message: string,
+  history: ChatMessage[],
   onToken: (token: string) => void,
   onComplete: () => void,
   onError: (error: Error) => void
@@ -84,13 +86,19 @@ export function createChatStream(
     controller.abort();
   }, 60000);
 
+  // 取最近10轮（20条）历史消息
+  const recentHistory = history.slice(-20).map((m) => ({
+    role: m.role,
+    content: m.content,
+  }));
+
   fetch('/api/ai/chat/stream', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, history: recentHistory }),
     signal: controller.signal,
   })
     .then((response) => {
