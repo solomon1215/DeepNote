@@ -14,14 +14,57 @@ interface AiChatDrawerProps {
   onClose: () => void;
 }
 
+const MAX_STORED_MESSAGES = 100;
+
+const getStorageKey = (): string => {
+  let uid = 'anon';
+  try {
+    const user = JSON.parse(localStorage.getItem('notebook-user') || '{}');
+    if (user && user.id != null) uid = String(user.id);
+  } catch {
+    // 解析失败使用默认 key
+  }
+  return `notebook-ai-chat-${uid}`;
+};
+
+const loadHistory = (): ChatMessage[] => {
+  try {
+    const raw = localStorage.getItem(getStorageKey());
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((m) => m && typeof m.id === 'string' && typeof m.content === 'string')
+      .slice(-MAX_STORED_MESSAGES);
+  } catch {
+    return [];
+  }
+};
+
 const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadHistory());
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const closeStreamRef = useRef<(() => void) | null>(null);
+  const messagesRef = useRef<ChatMessage[]>(messages);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const persistMessages = () => {
+    try {
+      localStorage.setItem(
+        getStorageKey(),
+        JSON.stringify(messagesRef.current.slice(-MAX_STORED_MESSAGES))
+      );
+    } catch {
+      // 存储满时静默失败
+    }
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -47,9 +90,53 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
 
   const generateId = () => `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
+  const runStream = (
+    text: string,
+    history: ChatMessage[],
+    assistantMessageId: string
+  ) => {
+    setStreamingMessageId(assistantMessageId);
+
+    let accumulatedContent = '';
+
+    const updateMessage = (patch: Partial<ChatMessage>) => {
+      setMessages((prev) =>
+        prev.map((msg) => (msg.id === assistantMessageId ? { ...msg, ...patch } : msg))
+      );
+    };
+
+    closeStreamRef.current = createChatStream(
+      text,
+      history,
+      (token) => {
+        accumulatedContent += token;
+        updateMessage({ content: accumulatedContent });
+      },
+      () => {
+        setIsLoading(false);
+        setStreamingMessageId(null);
+        closeStreamRef.current = null;
+        persistMessages();
+      },
+      (error) => {
+        console.error('Stream error:', error);
+        updateMessage({
+          content: accumulatedContent || '抱歉，发生了一些错误，请点击重试。',
+          error: !accumulatedContent,
+        });
+        setIsLoading(false);
+        setStreamingMessageId(null);
+        closeStreamRef.current = null;
+        persistMessages();
+      }
+    );
+  };
+
   const handleSend = () => {
     const text = inputValue.trim();
     if (!text || isLoading) return;
+
+    const history = messagesRef.current;
 
     const userMessage: ChatMessage = {
       id: generateId(),
@@ -57,10 +144,6 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       content: text,
       timestamp: Date.now(),
     };
-
-    setMessages((prev) => [...prev, userMessage]);
-    setInputValue('');
-    setIsLoading(true);
 
     const assistantMessageId = generateId();
     const assistantMessage: ChatMessage = {
@@ -70,46 +153,31 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       timestamp: Date.now(),
     };
 
-    setMessages((prev) => [...prev, assistantMessage]);
-    setStreamingMessageId(assistantMessageId);
+    setMessages([...history, userMessage, assistantMessage]);
+    setInputValue('');
+    setIsLoading(true);
 
-    let accumulatedContent = '';
+    runStream(text, history, assistantMessageId);
+  };
 
-    closeStreamRef.current = createChatStream(
-      text,
-      messages,
-      (token) => {
-        accumulatedContent += token;
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === assistantMessageId
-              ? { ...msg, content: accumulatedContent }
-              : msg
-          )
-        );
-      },
-      () => {
-        setIsLoading(false);
-        setStreamingMessageId(null);
-        closeStreamRef.current = null;
-      },
-      (error) => {
-        console.error('Stream error:', error);
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === assistantMessageId
-              ? {
-                  ...msg,
-                  content: accumulatedContent || '抱歉，发生了一些错误，请稍后重试。',
-                }
-              : msg
-          )
-        );
-        setIsLoading(false);
-        setStreamingMessageId(null);
-        closeStreamRef.current = null;
-      }
-    );
+  const handleRetry = (assistantMessageId: string) => {
+    if (isLoading) return;
+    const current = messagesRef.current;
+    const idx = current.findIndex((m) => m.id === assistantMessageId);
+    if (idx < 1 || current[idx - 1].role !== 'user') return;
+
+    const history = current.slice(0, idx - 1);
+    const userText = current[idx - 1].content;
+    const newAssistantId = generateId();
+
+    setMessages([
+      ...history,
+      current[idx - 1],
+      { id: newAssistantId, role: 'assistant', content: '', timestamp: Date.now() },
+    ]);
+    setIsLoading(true);
+
+    runStream(userText, history, newAssistantId);
   };
 
   const handleStop = () => {
@@ -118,11 +186,23 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       closeStreamRef.current = null;
       setIsLoading(false);
       setStreamingMessageId(null);
+      persistMessages();
     }
   };
 
   const handleClear = () => {
+    if (closeStreamRef.current) {
+      closeStreamRef.current();
+      closeStreamRef.current = null;
+    }
     setMessages([]);
+    setIsLoading(false);
+    setStreamingMessageId(null);
+    try {
+      localStorage.removeItem(getStorageKey());
+    } catch {
+      // 忽略清除失败
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -172,10 +252,19 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
           </div>
         ) : (
           messages.map((msg) => (
-            <AiChatMessage key={msg.id} message={msg} />
+            <AiChatMessage
+              key={msg.id}
+              message={msg}
+              streaming={msg.id === streamingMessageId}
+              onRetry={
+                msg.role === 'assistant' && msg.error && !isLoading
+                  ? () => handleRetry(msg.id)
+                  : undefined
+              }
+            />
           ))
         )}
-        {isLoading && streamingMessageId && (
+        {isLoading && (
           <div className="ai-chat-loading">
             <Spin indicator={<LoadingOutlined style={{ fontSize: 16 }} spin />} />
             <Text type="secondary" style={{ marginLeft: 8 }}>

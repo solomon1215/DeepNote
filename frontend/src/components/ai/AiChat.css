@@ -267,6 +267,65 @@
   color: #666;
 }
 
+.ai-message-markdown a {
+  color: #1890ff;
+  text-decoration: none;
+}
+
+.ai-message-markdown a:hover {
+  text-decoration: underline;
+}
+
+.ai-message-markdown table {
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 13px;
+  width: 100%;
+}
+
+.ai-message-markdown th,
+.ai-message-markdown td {
+  border: 1px solid #e8e8e8;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.ai-message-markdown th {
+  background: rgba(0, 0, 0, 0.04);
+  font-weight: 600;
+}
+
+.ai-message-markdown hr {
+  border: none;
+  border-top: 1px solid #e8e8e8;
+  margin: 8px 0;
+}
+
+/* Message Actions */
+.ai-message-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.ai-message:hover .ai-message-actions {
+  opacity: 1;
+}
+
+.ai-message-action-btn {
+  color: #999;
+}
+
+.ai-message-action-btn:hover {
+  color: #1e3a5f !important;
+}
+
+.ai-message-action-btn-copied {
+  color: #52c41a !important;
+}
+
 .ai-chat-loading {
   display: flex;
   align-items: center;
@@ -334,4 +393,29 @@
 [data-theme="dark"] .ai-message-markdown blockquote {
   border-left-color: var(--accent-secondary);
   color: var(--text-secondary);
+}
+
+[data-theme="dark"] .ai-message-markdown a {
+  color: #40a9ff;
+}
+
+[data-theme="dark"] .ai-message-markdown th,
+[data-theme="dark"] .ai-message-markdown td {
+  border-color: var(--border-color);
+}
+
+[data-theme="dark"] .ai-message-markdown th {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .ai-message-markdown hr {
+  border-top-color: var(--border-color);
+}
+
+[data-theme="dark"] .ai-message-action-btn {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .ai-message-action-btn:hover {
+  color: var(--text-primary) !important;
 }
