@@ -155,6 +155,8 @@ export function createChatStream(
 
       const decoder = new TextDecoder();
       let buffer = '';
+      // SSE 事件名需跨 chunk 持久化：event: 行和 data: 行可能被网络分块切开
+      let currentEvent = 'message';
 
       function processStream(): Promise<void> {
         return reader!.read().then(({ done, value }) => {
@@ -176,7 +178,6 @@ export function createChatStream(
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
-        let currentEvent = 'message';
         for (const line of lines) {
           const trimmed = line.trim();
           if (!trimmed) continue;
@@ -196,17 +197,17 @@ export function createChatStream(
             if (!data) continue;
             if (currentEvent === 'error') {
               onError(new Error(data));
-              currentEvent = 'message';
             } else if (currentEvent === 'tool') {
               try {
                 onTool(JSON.parse(data) as ToolEvent);
               } catch {
                 // JSON 解析失败时忽略该事件
               }
-              currentEvent = 'message';
             } else {
               onToken(data);
             }
+            // 事件已分发，重置为默认（SSE 规范：事件以空行结束）
+            currentEvent = 'message';
           }
         }
       }
