@@ -55,16 +55,18 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
     messagesRef.current = messages;
   }, [messages]);
 
-  const persistMessages = () => {
+  // 对话轮次结束时持久化（流式期间 isLoading=true 跳过，避免频繁写入）
+  useEffect(() => {
+    if (isLoading || streamingMessageId) return;
     try {
       localStorage.setItem(
         getStorageKey(),
-        JSON.stringify(messagesRef.current.slice(-MAX_STORED_MESSAGES))
+        JSON.stringify(messages.slice(-MAX_STORED_MESSAGES))
       );
     } catch {
       // 存储满时静默失败
     }
-  };
+  }, [messages, isLoading, streamingMessageId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -116,18 +118,23 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
         setIsLoading(false);
         setStreamingMessageId(null);
         closeStreamRef.current = null;
-        persistMessages();
+        // 兜底：后端正常结束但零内容（如 AI 服务断网），标记为错误以便重试
+        if (!accumulatedContent) {
+          updateMessage({
+            content: 'AI 没有返回内容，可能是网络异常或服务不可用，请重试。',
+            error: true,
+          });
+        }
       },
       (error) => {
         console.error('Stream error:', error);
         updateMessage({
-          content: accumulatedContent || '抱歉，发生了一些错误，请点击重试。',
-          error: !accumulatedContent,
+          content: accumulatedContent || error.message || '抱歉，发生了一些错误，请重试。',
+          error: true,
         });
         setIsLoading(false);
         setStreamingMessageId(null);
         closeStreamRef.current = null;
-        persistMessages();
       }
     );
   };
@@ -186,7 +193,6 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       closeStreamRef.current = null;
       setIsLoading(false);
       setStreamingMessageId(null);
-      persistMessages();
     }
   };
 

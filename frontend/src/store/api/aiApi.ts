@@ -135,9 +135,15 @@ export function createChatStream(
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
+        let currentEvent = 'message';
         for (const line of lines) {
           const trimmed = line.trim();
           if (!trimmed) continue;
+
+          if (trimmed.startsWith('event:')) {
+            currentEvent = trimmed.slice(6).trim();
+            continue;
+          }
 
           if (trimmed.startsWith('data:')) {
             const data = trimmed.slice(5).trim();
@@ -146,7 +152,11 @@ export function createChatStream(
               completeOnce();
               return;
             }
-            if (data) {
+            if (!data) continue;
+            if (currentEvent === 'error') {
+              onError(new Error(data));
+              currentEvent = 'message';
+            } else {
               onToken(data);
             }
           }

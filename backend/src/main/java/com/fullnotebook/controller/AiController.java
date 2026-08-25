@@ -126,16 +126,30 @@ public class AiController {
                     log.error("[AI对话] 流式错误 | userId={}", userId, error);
                     try {
                         emitter.send(SseEmitter.event()
+                                .name("error")
+                                .data(resolveErrorMessage(error), MediaType.TEXT_PLAIN));
+                    } catch (IOException e) {
+                        log.warn("Failed to send error event", e);
+                    }
+                    try {
+                        emitter.send(SseEmitter.event()
                                 .name("done")
                                 .data("[DONE]", MediaType.TEXT_PLAIN));
                     } catch (IOException e) {
-                        log.warn("Failed to send done event", e);
+                        log.warn("Failed to send done event on error", e);
                     }
                     emitter.complete();
                 })
                 .subscribe();
             } catch (Exception e) {
                 log.error("Failed to start AI stream", e);
+                try {
+                    emitter.send(SseEmitter.event()
+                            .name("error")
+                            .data(resolveErrorMessage(e), MediaType.TEXT_PLAIN));
+                } catch (IOException ex) {
+                    log.warn("Failed to send error event", ex);
+                }
                 try {
                     emitter.send(SseEmitter.event()
                             .name("done")
@@ -148,6 +162,22 @@ public class AiController {
         });
 
         return emitter;
+    }
+
+    private String resolveErrorMessage(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        String msg = cause.getMessage() == null ? "" : cause.getMessage().toLowerCase();
+        if (msg.contains("timeout") || msg.contains("timed out")) {
+            return "AI 服务响应超时，请稍后重试";
+        }
+        if (msg.contains("connect") || msg.contains("unreachable") || msg.contains("unknownhost")
+                || msg.contains("network")) {
+            return "无法连接 AI 服务，请检查网络后重试";
+        }
+        return "AI 服务暂时不可用，请稍后重试";
     }
 
     private List<Message> buildMessages(AiChatRequest request, Long userId) {
