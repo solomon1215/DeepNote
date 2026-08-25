@@ -1,8 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Input, Button, Spin, Typography } from 'antd';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { Input, Button, Spin, Typography, message } from 'antd';
 import { SendOutlined, LoadingOutlined, ClearOutlined, CloseOutlined } from '@ant-design/icons';
+import { useParams } from 'react-router-dom';
 import { createChatStream } from '../../store/api/aiApi';
-import type { ChatMessage } from '../../store/api/aiApi';
+import type { ChatMessage, ToolEvent, NoteRef, CurrentNoteContext } from '../../store/api/aiApi';
+import { useGetNoteQuery, useUpdateNoteMutation } from '../../store/api/notesApi';
 import AiChatMessage from './AiChatMessage';
 import './AiChat.css';
 
@@ -15,6 +17,16 @@ interface AiChatDrawerProps {
 }
 
 const MAX_STORED_MESSAGES = 100;
+
+const TOOL_LABELS: Record<string, string> = {
+  createNote: '正在创建笔记',
+  searchNotes: '正在搜索笔记',
+  listNotes: '正在获取笔记列表',
+  getNoteDetail: '正在查看笔记全文',
+  proposeNoteUpdate: '正在生成修改建议',
+  deleteNote: '正在删除笔记',
+  toggleFavorite: '正在更新收藏',
+};
 
 const getStorageKey = (): string => {
   let uid = 'anon';
@@ -46,10 +58,27 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
+  const [toolActivity, setToolActivity] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const closeStreamRef = useRef<(() => void) | null>(null);
   const messagesRef = useRef<ChatMessage[]>(messages);
+
+  const params = useParams<{ id?: string }>();
+  const routeNoteId = params.id && params.id !== 'new' ? Number(params.id) : undefined;
+  const { data: currentNoteData } = useGetNoteQuery(routeNoteId!, {
+    skip: !routeNoteId,
+  });
+  const [updateNote] = useUpdateNoteMutation();
+
+  const currentNote: CurrentNoteContext | null = useMemo(() => {
+    if (!routeNoteId || !currentNoteData) return null;
+    return {
+      id: currentNoteData.id,
+      title: currentNoteData.title || '',
+      content: currentNoteData.content || '',
+    };
+  }, [routeNoteId, currentNoteData]);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -74,7 +103,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, toolActivity]);
 
   useEffect(() => {
     if (open && inputRef.current) {
@@ -91,6 +120,54 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
   }, [open]);
 
   const generateId = () => `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+  const patchMessage = (id: string, patch: Partial<ChatMessage>) => {
+    setMessages((prev) =>
+      prev.map((msg) => (msg.id === id ? { ...msg, ...patch } : msg))
+    );
+  };
+
+  const handleToolEvent = (event: ToolEvent, assistantMessageId: string) => {
+    if (event.phase === 'start') {
+      const label = TOOL_LABELS[event.tool] || '正在调用工具';
+      setToolActivity(event.detail ? `${label} · ${event.detail}` : label);
+      return;
+    }
+
+    // 建议事件：挂载到当前流式消息
+    if (event.phase === 'proposal' && event.noteId != null) {
+      patchMessage(assistantMessageId, {
+        pendingUpdate: {
+          noteId: event.noteId,
+          title: event.title || '',
+          content: event.content || '',
+          summary: event.summary || '',
+          status: 'pending',
+        },
+      });
+      setToolActivity('已生成修改建议，等待确认');
+      return;
+    }
+
+    // 结果事件：createNote 挂载笔记卡片
+    if (event.phase === 'result') {
+      if (event.tool === 'createNote' && event.noteId != null) {
+        const ref: NoteRef = {
+          noteId: event.noteId,
+          title: event.title || '未命名笔记',
+          action: 'created',
+        };
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantMessageId
+              ? { ...msg, noteRefs: [...(msg.noteRefs || []), ref] }
+              : msg
+          )
+        );
+      }
+      setToolActivity(null);
+    }
+  };
 
   const runStream = (
     text: string,
@@ -110,13 +187,16 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
     closeStreamRef.current = createChatStream(
       text,
       history,
+      currentNote,
       (token) => {
         accumulatedContent += token;
         updateMessage({ content: accumulatedContent });
       },
+      (event) => handleToolEvent(event, assistantMessageId),
       () => {
         setIsLoading(false);
         setStreamingMessageId(null);
+        setToolActivity(null);
         closeStreamRef.current = null;
         // 兜底：后端正常结束但零内容（如 AI 服务断网），标记为错误以便重试
         if (!accumulatedContent) {
@@ -134,9 +214,31 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
         });
         setIsLoading(false);
         setStreamingMessageId(null);
+        setToolActivity(null);
         closeStreamRef.current = null;
       }
     );
+  };
+
+  const handleApplyProposal = async (msgId: string, proposal: NonNullable<ChatMessage['pendingUpdate']>) => {
+    try {
+      await updateNote({
+        id: proposal.noteId,
+        data: { title: proposal.title, content: proposal.content },
+      }).unwrap();
+      patchMessage(msgId, {
+        pendingUpdate: { ...proposal, status: 'applied', appliedAt: Date.now() },
+      });
+      message.success('修改已应用到笔记');
+    } catch {
+      message.error('应用修改失败，请重试');
+    }
+  };
+
+  const handleDismissProposal = (msgId: string, proposal: NonNullable<ChatMessage['pendingUpdate']>) => {
+    patchMessage(msgId, {
+      pendingUpdate: { ...proposal, status: 'dismissed' },
+    });
   };
 
   const handleSend = () => {
@@ -193,6 +295,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       closeStreamRef.current = null;
       setIsLoading(false);
       setStreamingMessageId(null);
+      setToolActivity(null);
     }
   };
 
@@ -204,6 +307,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
     setMessages([]);
     setIsLoading(false);
     setStreamingMessageId(null);
+    setToolActivity(null);
     try {
       localStorage.removeItem(getStorageKey());
     } catch {
@@ -267,8 +371,26 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
                   ? () => handleRetry(msg.id)
                   : undefined
               }
+              onApplyProposal={
+                msg.pendingUpdate
+                  ? (p) => handleApplyProposal(msg.id, p)
+                  : undefined
+              }
+              onDismissProposal={
+                msg.pendingUpdate
+                  ? (p) => handleDismissProposal(msg.id, p)
+                  : undefined
+              }
             />
           ))
+        )}
+        {toolActivity && isLoading && (
+          <div className="ai-tool-status">
+            <span className="ai-tool-status-icon">🔧</span>
+            <Text type="secondary" className="ai-tool-status-text">
+              {toolActivity}
+            </Text>
+          </div>
         )}
         {isLoading && (
           <div className="ai-chat-loading">

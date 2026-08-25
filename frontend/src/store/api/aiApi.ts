@@ -16,6 +16,39 @@ export interface ChatMessage {
   content: string;
   timestamp: number;
   error?: boolean;
+  noteRefs?: NoteRef[];
+  pendingUpdate?: PendingUpdate;
+}
+
+export interface NoteRef {
+  noteId: number;
+  title: string;
+  action: 'created' | 'updated';
+}
+
+export interface PendingUpdate {
+  noteId: number;
+  title: string;
+  content: string;
+  summary: string;
+  status: 'pending' | 'applied' | 'dismissed';
+  appliedAt?: number;
+}
+
+export interface ToolEvent {
+  tool: string;
+  phase: 'start' | 'result' | 'proposal';
+  detail?: string;
+  noteId?: number;
+  title?: string;
+  content?: string;
+  summary?: string;
+}
+
+export interface CurrentNoteContext {
+  id: number;
+  title: string;
+  content: string;
 }
 
 const baseQuery = fetchBaseQuery({
@@ -57,7 +90,9 @@ export const { useChatMutation } = aiApi;
  * 创建SSE流式连接
  * @param message 用户消息
  * @param history 对话历史
+ * @param currentNote 当前编辑中的笔记上下文（编辑器内对话时携带）
  * @param onToken 收到token回调
+ * @param onTool 收到工具事件回调
  * @param onComplete 完成回调
  * @param onError 错误回调
  * @returns 关闭连接的函数
@@ -65,7 +100,9 @@ export const { useChatMutation } = aiApi;
 export function createChatStream(
   message: string,
   history: ChatMessage[],
+  currentNote: CurrentNoteContext | null,
   onToken: (token: string) => void,
+  onTool: (event: ToolEvent) => void,
   onComplete: () => void,
   onError: (error: Error) => void
 ): () => void {
@@ -99,7 +136,11 @@ export function createChatStream(
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ message, history: recentHistory }),
+    body: JSON.stringify({
+      message,
+      history: recentHistory,
+      currentNote: currentNote || undefined,
+    }),
     signal: controller.signal,
   })
     .then((response) => {
@@ -155,6 +196,13 @@ export function createChatStream(
             if (!data) continue;
             if (currentEvent === 'error') {
               onError(new Error(data));
+              currentEvent = 'message';
+            } else if (currentEvent === 'tool') {
+              try {
+                onTool(JSON.parse(data) as ToolEvent);
+              } catch {
+                // JSON 解析失败时忽略该事件
+              }
               currentEvent = 'message';
             } else {
               onToken(data);
