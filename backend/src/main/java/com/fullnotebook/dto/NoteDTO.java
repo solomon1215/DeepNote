@@ -53,6 +53,6 @@ public class NoteDTO {
         private String name;
 
         @Schema(description = "标签颜色", example = "#FF0000")
-        private String color;
+        private String color = "#1E3A5F";
     }
 }
