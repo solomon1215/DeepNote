@@ -321,7 +321,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       handleSend();
     }
   };
-
+  console.log('6666666666', isLoading, toolActivity)
   return (
     <>
       <div
@@ -388,7 +388,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
           <div className="ai-tool-status">
             <span className="ai-tool-status-icon">🔧</span>
             <Text type="secondary" className="ai-tool-status-text">
-              {toolActivity}
+              {toolActivity || '正在创建笔记'}
             </Text>
           </div>
         )}

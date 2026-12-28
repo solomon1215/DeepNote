@@ -23,7 +23,6 @@ backend_err.log
 backend/logs/
 
 # Environment
-.env
 .env.local
 
 # Temp
