@@ -28,6 +28,7 @@ const DashboardPage: React.FC = () => {
   const location = useLocation();
   const [filter, setFilter] = React.useState('edited');
   const [templateDrawerOpen, setTemplateDrawerOpen] = React.useState(false);
+  const currentUserId = JSON.parse(localStorage.getItem('notebook-user') || '{}').id;
 
   const isFavoritesPage = location.pathname === '/favorites';
   const isCollaboratePage = location.pathname === '/collaborate';
@@ -238,7 +239,7 @@ const DashboardPage: React.FC = () => {
                 ) : (
                   <Dropdown
                     menu={{
-                      items: [
+                      items: currentUserId === note.authorId ? [
                         {
                           key: 'favorite',
                           icon: note.isFavorite ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />,
@@ -290,7 +291,7 @@ const DashboardPage: React.FC = () => {
                             });
                           },
                         },
-                      ],
+                      ] : [],
                     }}
                     trigger={['click']}
                     placement="bottomRight"

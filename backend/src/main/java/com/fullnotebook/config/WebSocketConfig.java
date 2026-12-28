@@ -1,15 +1,19 @@
 package com.fullnotebook.config;
 
 import com.fullnotebook.security.JwtProvider;
+import com.fullnotebook.service.NoteService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
@@ -18,6 +22,7 @@ import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBr
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.server.HandshakeHandler;
+import org.springframework.web.socket.server.HandshakeInterceptor;
 import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 
 import java.net.URI;
@@ -31,6 +36,10 @@ import java.util.Map;
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtProvider jwtProvider;
+    private final NoteService noteService;
+
+    @Value("${app.allowed-origins}")
+    private String[] allowedOrigins;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
@@ -41,9 +50,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("*")
-                .setHandshakeHandler(new TokenHandshakeHandler(jwtProvider))
-                .setAllowedOrigins("*");
+                .setAllowedOrigins(allowedOrigins)
+                .addInterceptors(new JwtHandshakeInterceptor(jwtProvider))
+                .setHandshakeHandler(new TokenHandshakeHandler());
     }
 
     @Override
@@ -52,26 +61,31 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             @Override
             public Message<?> preSend(Message<?> message, MessageChannel channel) {
                 StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-                if (accessor != null && accessor.getCommand() != null && accessor.getSessionAttributes() != null) {
-                    String token = (String) accessor.getSessionAttributes().get("token");
-                    if (token == null || token.isEmpty()) {
-                        var authHeaders = accessor.getNativeHeader("Authorization");
-                        if (authHeaders != null && !authHeaders.isEmpty()) {
-                            token = authHeaders.get(0).replace("Bearer ", "");
-                        }
-                    }
-                    if (token == null || token.isEmpty()) {
-                        String stompToken = accessor.getFirstNativeHeader("Authorization");
-                        if (stompToken != null && !stompToken.isEmpty()) {
-                            token = stompToken.replace("Bearer ", "");
-                        }
-                    }
+                if (accessor == null || accessor.getCommand() == null || accessor.getSessionAttributes() == null) {
+                    return message;
+                }
 
-                    if (token != null && !token.isEmpty() && jwtProvider.validateToken(token)) {
-                        Long userId = jwtProvider.getUserIdFromToken(token);
-                        accessor.getSessionAttributes().put("token", token);
-                        accessor.getSessionAttributes().put("userId", userId);
-                        log.debug("STOMP auth successful: userId={}", userId);
+                Map<String, Object> session = accessor.getSessionAttributes();
+                Long userId = (Long) session.get("userId");
+                if (userId == null) {
+                    String token = (String) session.get("token");
+                    if (token == null || !jwtProvider.validateToken(token)) {
+                        return null;
+                    }
+                    userId = jwtProvider.getUserIdFromToken(token);
+                    session.put("userId", userId);
+                }
+
+                if (accessor.getCommand() == StompCommand.SUBSCRIBE) {
+                    String destination = accessor.getDestination();
+                    if (destination != null && destination.startsWith("/topic/collab/")) {
+                        try {
+                            Long noteId = Long.parseLong(destination.substring("/topic/collab/".length()));
+                            noteService.assertCanRead(noteId, userId);
+                        } catch (Exception e) {
+                            log.warn("拒绝订阅 {}: 用户 {} 无权限或目的地非法", destination, userId);
+                            return null;
+                        }
                     }
                 }
                 return message;
@@ -79,53 +93,62 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         });
     }
 
-    private static class TokenHandshakeHandler extends DefaultHandshakeHandler {
+    private static String extractToken(ServerHttpRequest request) {
+        URI uri = request.getURI();
+        String query = uri.getQuery();
+        if (query != null) {
+            for (String param : query.split("&")) {
+                String[] kv = param.split("=", 2);
+                if (kv.length == 2 && "token".equals(kv[0]) && !kv[1].isBlank()) {
+                    return kv[1];
+                }
+            }
+        }
+        String authHeader = request.getHeaders().getFirst("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7);
+        }
+        return null;
+    }
+
+    private static class JwtHandshakeInterceptor implements HandshakeInterceptor {
+
         private final JwtProvider jwtProvider;
 
-        TokenHandshakeHandler(JwtProvider jwtProvider) {
+        JwtHandshakeInterceptor(JwtProvider jwtProvider) {
             this.jwtProvider = jwtProvider;
         }
 
         @Override
-        protected Principal determineUser(
-                ServerHttpRequest request,
-                WebSocketHandler wsHandler,
-                Map<String, Object> attributes) {
-
-            // Try query parameter ?token=xxx
-            URI uri = request.getURI();
-            String query = uri.getQuery();
-            if (query != null) {
-                String[] params = query.split("&");
-                for (String param : params) {
-                    String[] kv = param.split("=", 2);
-                    if (kv.length == 2 && "token".equals(kv[0])) {
-                        String token = kv[1];
-                        if (jwtProvider.validateToken(token)) {
-                            Long userId = jwtProvider.getUserIdFromToken(token);
-                            attributes.put("token", token);
-                            attributes.put("userId", userId);
-                            log.debug("WS handshake via query param: userId={}", userId);
-                            return () -> String.valueOf(userId);
-                        }
-                    }
-                }
+        public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                                       WebSocketHandler wsHandler, Map<String, Object> attributes) {
+            String token = extractToken(request);
+            if (token == null || !jwtProvider.validateToken(token)) {
+                log.warn("WebSocket 握手拒绝: 缺少或无效 JWT token");
+                response.setStatusCode(HttpStatus.UNAUTHORIZED);
+                return false;
             }
+            attributes.put("token", token);
+            attributes.put("userId", jwtProvider.getUserIdFromToken(token));
+            return true;
+        }
 
-            // Try Authorization header
-            String authHeader = request.getHeaders().getFirst("Authorization");
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                String token = authHeader.substring(7);
-                if (jwtProvider.validateToken(token)) {
-                    Long userId = jwtProvider.getUserIdFromToken(token);
-                    attributes.put("token", token);
-                    attributes.put("userId", userId);
-                    log.debug("WS handshake via header: userId={}", userId);
-                    return () -> String.valueOf(userId);
-                }
+        @Override
+        public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                                   WebSocketHandler wsHandler, Exception exception) {
+        }
+    }
+
+    private static class TokenHandshakeHandler extends DefaultHandshakeHandler {
+
+        @Override
+        protected Principal determineUser(ServerHttpRequest request, WebSocketHandler wsHandler,
+                                          Map<String, Object> attributes) {
+            Object userId = attributes.get("userId");
+            if (userId != null) {
+                return () -> String.valueOf(userId);
             }
-
-            log.warn("WS handshake: no valid token found");
+            log.warn("WebSocket 握手缺少认证用户");
             return super.determineUser(request, wsHandler, attributes);
         }
     }

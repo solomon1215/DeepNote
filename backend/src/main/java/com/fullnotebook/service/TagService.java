@@ -1,5 +1,6 @@
 package com.fullnotebook.service;
 
+import com.fullnotebook.common.AppException;
 import com.fullnotebook.mapper.TagMapper;
 import com.fullnotebook.model.Tag;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +34,7 @@ public class TagService {
     public Tag updateTag(Long userId, Long tagId, Tag tag) {
         Tag existing = tagMapper.findById(tagId);
         if (existing == null || !existing.getUserId().equals(userId)) {
-            throw new RuntimeException("Tag not found");
+            throw AppException.notFound("标签不存在");
         }
         tag.setId(tagId);
         tag.setUserId(userId);
@@ -45,7 +46,7 @@ public class TagService {
     public void deleteTag(Long userId, Long tagId) {
         Tag existing = tagMapper.findById(tagId);
         if (existing == null || !existing.getUserId().equals(userId)) {
-            throw new RuntimeException("Tag not found");
+            throw AppException.notFound("标签不存在");
         }
         tagMapper.deleteById(tagId, userId);
     }

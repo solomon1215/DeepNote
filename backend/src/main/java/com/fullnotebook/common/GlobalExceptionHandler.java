@@ -1,35 +1,37 @@
 package com.fullnotebook.common;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(RuntimeException.class)
-    @ResponseStatus(HttpStatus.OK)
-    public Result<?> handleRuntimeException(RuntimeException e) {
-        return Result.fail(e.getMessage());
+    @ExceptionHandler(AppException.class)
+    public ResponseEntity<Result<?>> handleAppException(AppException e) {
+        return ResponseEntity.status(e.getStatus())
+                .body(Result.fail(e.getStatus().value(), e.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.OK)
-    public Result<?> handleValidationException(MethodArgumentNotValidException e) {
+    public ResponseEntity<Result<?>> handleValidationException(MethodArgumentNotValidException e) {
         String msg = e.getBindingResult().getFieldErrors().stream()
                 .map(FieldError::getDefaultMessage)
                 .collect(Collectors.joining("; "));
-        return Result.fail(400, msg);
+        return ResponseEntity.badRequest().body(Result.fail(400, msg));
     }
 
     @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.OK)
-    public Result<?> handleException(Exception e) {
-        return Result.fail("服务器内部错误: " + e.getMessage());
+    public ResponseEntity<Result<?>> handleException(Exception e) {
+        log.error("未处理异常", e);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Result.fail(500, "服务器内部错误"));
     }
 }

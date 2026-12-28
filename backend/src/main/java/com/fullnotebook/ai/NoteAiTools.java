@@ -1,5 +1,6 @@
 package com.fullnotebook.ai;
 
+import com.fullnotebook.common.AppException;
 import com.fullnotebook.dto.NoteDTO;
 import com.fullnotebook.service.NoteService;
 import lombok.extern.slf4j.Slf4j;
@@ -181,7 +182,7 @@ public class NoteAiTools {
 
         emitToolEvent(toolContext, Map.of("tool", "deleteNote", "phase", "start", "detail", "删除笔记 " + noteId));
 
-        noteService.deleteNote(noteId);
+        noteService.deleteNote(noteId, userId);
         log.info("[Tool结果] deleteNote | 笔记 {} 已移入回收站", noteId);
         return "笔记 " + noteId + " 已移入回收站";
     }
@@ -204,7 +205,7 @@ public class NoteAiTools {
 
         emitToolEvent(toolContext, Map.of("tool", "toggleFavorite", "phase", "start", "detail", "更新收藏状态"));
 
-        NoteDTO result = noteService.toggleFavorite(noteId);
+        NoteDTO result = noteService.toggleFavorite(noteId, userId);
         log.info("[Tool结果] toggleFavorite | noteId={} | isFavorite={}", noteId, result.getIsFavorite());
         return result;
     }
@@ -214,13 +215,13 @@ public class NoteAiTools {
     }
 
     /**
-     * 权限门：校验用户是笔记作者或协作者，否则返回拒绝信息（通过 getCollaborators 的访问校验实现）
+     * 权限门：校验用户是笔记作者或协作者，否则返回拒绝信息
      */
     private String checkAccess(Long noteId, Long userId) {
         try {
-            noteService.getCollaborators(noteId, userId);
+            noteService.assertCanRead(noteId, userId);
             return null;
-        } catch (Exception e) {
+        } catch (AppException e) {
             return "无权访问笔记 " + noteId + "（笔记不存在或没有权限）";
         }
     }

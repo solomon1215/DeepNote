@@ -1,23 +1,37 @@
 package com.fullnotebook.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fullnotebook.common.Result;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
     private final JwtProvider jwtProvider;
+
+    public static void writeErrorResponse(HttpServletResponse response, HttpStatus status, String message)
+            throws IOException {
+        response.setStatus(status.value());
+        response.setContentType("application/json;charset=UTF-8");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write(OBJECT_MAPPER.writeValueAsString(Result.fail(status.value(), message)));
+    }
 
     @Override
     protected void doFilterInternal(
@@ -32,13 +46,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             if (jwtProvider.validateToken(token)) {
                 Long userId = jwtProvider.getUserIdFromToken(token);
                 request.setAttribute("userId", userId);
-
                 UsernamePasswordAuthenticationToken auth =
                         new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList());
                 SecurityContextHolder.getContext().setAuthentication(auth);
+            } else if (isProtectedApi(request)) {
+                writeErrorResponse(response, HttpStatus.UNAUTHORIZED, "登录已过期，请重新登录");
+                return;
             }
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isProtectedApi(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        return uri.startsWith("/api/") && !uri.startsWith("/api/auth/");
     }
 }

@@ -1,5 +1,6 @@
 package com.fullnotebook.service;
 
+import com.fullnotebook.common.AppException;
 import com.fullnotebook.dto.TemplateDTO;
 import com.fullnotebook.mapper.NoteMapper;
 import com.fullnotebook.mapper.TemplateMapper;
@@ -32,7 +33,7 @@ public class TemplateService {
     public TemplateDTO getTemplate(Long id) {
         Template template = templateMapper.findById(id);
         if (template == null) {
-            throw new RuntimeException("模板不存在");
+            throw AppException.notFound("模板不存在");
         }
         return toDTO(template);
     }
@@ -55,7 +56,7 @@ public class TemplateService {
     public void deleteTemplate(Long id, Long userId) {
         int result = templateMapper.deleteById(id, userId);
         if (result == 0) {
-            throw new RuntimeException("无法删除该模板");
+            throw AppException.forbidden("无法删除该模板");
         }
     }
 
@@ -63,13 +64,13 @@ public class TemplateService {
     public TemplateDTO updateTemplate(Long id, Long userId, TemplateDTO dto) {
         Template existing = templateMapper.findById(id);
         if (existing == null) {
-            throw new RuntimeException("模板不存在");
+            throw AppException.notFound("模板不存在");
         }
         if (existing.getIsSystem()) {
-            throw new RuntimeException("系统模板不可编辑");
+            throw AppException.forbidden("系统模板不可编辑");
         }
         if (!existing.getAuthorId().equals(userId)) {
-            throw new RuntimeException("无权编辑该模板");
+            throw AppException.forbidden("无权编辑该模板");
         }
         Template template = Template.builder()
                 .id(id)
@@ -89,7 +90,7 @@ public class TemplateService {
     public Note useTemplate(Long userId, Long templateId) {
         Template template = templateMapper.findById(templateId);
         if (template == null) {
-            throw new RuntimeException("模板不存在");
+            throw AppException.notFound("模板不存在");
         }
 
         Note note = Note.builder()

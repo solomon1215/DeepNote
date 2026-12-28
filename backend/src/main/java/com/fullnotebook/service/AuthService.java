@@ -1,5 +1,6 @@
 package com.fullnotebook.service;
 
+import com.fullnotebook.common.AppException;
 import com.fullnotebook.dto.AuthDTO;
 import com.fullnotebook.mapper.UserMapper;
 import com.fullnotebook.model.User;
@@ -19,10 +20,10 @@ public class AuthService {
     public AuthDTO.AuthResponse login(AuthDTO.LoginRequest request) {
         User user = userMapper.findByEmail(request.getEmail());
         if (user == null) {
-            throw new RuntimeException("Invalid email or password");
+            throw AppException.unauthorized("邮箱或密码错误");
         }
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid email or password");
+            throw AppException.unauthorized("邮箱或密码错误");
         }
 
         String token = jwtProvider.generateToken(user.getId(), user.getEmail());
@@ -31,10 +32,10 @@ public class AuthService {
 
     public AuthDTO.AuthResponse register(AuthDTO.RegisterRequest request) {
         if (userMapper.countByEmail(request.getEmail()) > 0) {
-            throw new RuntimeException("Email already exists");
+            throw AppException.badRequest("邮箱已被注册");
         }
         if (userMapper.countByUsername(request.getUsername()) > 0) {
-            throw new RuntimeException("Username already exists");
+            throw AppException.badRequest("用户名已被占用");
         }
 
         User user = User.builder()

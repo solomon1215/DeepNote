@@ -7,11 +7,13 @@ server:
       write-dates-as-timestamps: false
 
 spring:
+  config:
+    import: optional:file:../.env[.properties]
   datasource:
-    url: jdbc:mysql://localhost:3306/fullnotebook?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true
+    url: ${DB_URL}
     driver-class-name: com.mysql.cj.jdbc.Driver
-    username: fullnotebook
-    password: fullnotebook123
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     hikari:
       connection-init-sql: SET time_zone = '+08:00'
   sql:
@@ -20,7 +22,7 @@ spring:
       schema-locations: classpath:schema.sql
   ai:
     openai:
-      api-key: ${DEEPSEEK_API_KEY:sk-cfb1e0fc385e4b319c9a396dccc7e076}
+      api-key: ${DEEPSEEK_API_KEY:sk-replace-with-your-key}
       base-url: https://api.deepseek.com
       chat:
         options:
@@ -35,8 +37,11 @@ mybatis:
     map-underscore-to-camel-case: true
 
 jwt:
-  secret: FullNotebookSecretKey2024!@#$%^&*()_+AbCdEfGhIjKlMnOpQrStUvWxYz
-  expiration: 86400000
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+app:
+  allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
 
 springdoc:
   swagger-ui:

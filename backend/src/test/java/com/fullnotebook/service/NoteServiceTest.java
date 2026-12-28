@@ -1,5 +1,6 @@
 package com.fullnotebook.service;
 
+import com.fullnotebook.common.AppException;
 import com.fullnotebook.dto.NoteDTO;
 import com.fullnotebook.mapper.NoteMapper;
 import com.fullnotebook.mapper.TagMapper;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 
 import java.util.Collections;
 import java.util.List;
@@ -46,7 +48,6 @@ class NoteServiceTest {
                 .username("testuser")
                 .email("test@example.com")
                 .build();
-
         testNote = Note.builder()
                 .id(1L)
                 .title("Test Note")
@@ -77,6 +78,38 @@ class NoteServiceTest {
 
         assertNotNull(note);
         assertEquals("Test Note", note.getTitle());
+    }
+
+    @Test
+    void getNote_nonOwnerNonCollaborator_shouldThrowForbidden() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.isCollaborator(1L, 2L)).thenReturn(0);
+
+        AppException ex = assertThrows(AppException.class, () -> noteService.getNote(1L, 2L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(tagMapper, never()).findByNoteId(anyLong());
+    }
+
+    @Test
+    void getNote_collaborator_shouldReturnNote() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.isCollaborator(1L, 2L)).thenReturn(1);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        NoteDTO note = noteService.getNote(1L, 2L);
+        assertEquals("Test Note", note.getTitle());
+    }
+
+    @Test
+    void updateNote_nonOwnerNonCollaborator_shouldThrowForbidden() {
+        NoteDTO inputDto = new NoteDTO();
+        inputDto.setTitle("Hacked");
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.isCollaborator(1L, 2L)).thenReturn(0);
+
+        AppException ex = assertThrows(AppException.class, () -> noteService.updateNote(1L, 2L, inputDto));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(noteMapper, never()).update(any(Note.class));
     }
 
     @Test
@@ -118,16 +151,35 @@ class NoteServiceTest {
 
     @Test
     void deleteNote_shouldSoftDeleteNote() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
         when(noteMapper.softDeleteById(1L)).thenReturn(1);
 
-        noteService.deleteNote(1L);
+        noteService.deleteNote(1L, 1L);
 
         verify(noteMapper).softDeleteById(1L);
     }
 
     @Test
+    void deleteNote_nonOwner_shouldThrowForbidden() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+
+        AppException ex = assertThrows(AppException.class, () -> noteService.deleteNote(1L, 2L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(noteMapper, never()).softDeleteById(anyLong());
+    }
+
+    @Test
+    void toggleFavorite_nonOwner_shouldThrowForbidden() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+
+        AppException ex = assertThrows(AppException.class, () -> noteService.toggleFavorite(1L, 2L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(noteMapper, never()).toggleFavorite(anyLong());
+    }
+
+    @Test
     void searchNotes_shouldReturnMatchingNotes() {
-        when(noteMapper.findByUserId(1L)).thenReturn(List.of(testNote));
+        when(noteMapper.searchByKeyword(1L, "Test")).thenReturn(List.of(testNote));
         when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
 
         List<NoteDTO> results = noteService.searchNotes(1L, "Test");

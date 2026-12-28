@@ -78,8 +78,8 @@ public class NoteController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "删除笔记")
-    public Result<Void> deleteNote(@PathVariable Long id) {
-        noteService.deleteNote(id);
+    public Result<Void> deleteNote(@PathVariable Long id, @RequestAttribute Long userId) {
+        noteService.deleteNote(id, userId);
         return Result.ok();
     }
 
@@ -99,21 +99,21 @@ public class NoteController {
 
     @DeleteMapping("/{id}/permanent")
     @Operation(summary = "永久删除笔记")
-    public Result<Void> permanentDeleteNote(@PathVariable Long id) {
-        noteService.permanentDeleteNote(id);
+    public Result<Void> permanentDeleteNote(@PathVariable Long id, @RequestAttribute Long userId) {
+        noteService.permanentDeleteNote(id, userId);
         return Result.ok();
     }
 
     @PutMapping("/{id}/favorite")
     @Operation(summary = "收藏/取消收藏笔记")
-    public Result<NoteDTO> toggleFavorite(@PathVariable Long id) {
-        return Result.ok(noteService.toggleFavorite(id));
+    public Result<NoteDTO> toggleFavorite(@PathVariable Long id, @RequestAttribute Long userId) {
+        return Result.ok(noteService.toggleFavorite(id, userId));
     }
 
     @PutMapping("/{id}/archive")
     @Operation(summary = "归档/取消归档笔记")
-    public Result<NoteDTO> toggleArchive(@PathVariable Long id) {
-        return Result.ok(noteService.toggleArchive(id));
+    public Result<NoteDTO> toggleArchive(@PathVariable Long id, @RequestAttribute Long userId) {
+        return Result.ok(noteService.toggleArchive(id, userId));
     }
 
     @PostMapping("/{id}/collaborators")
