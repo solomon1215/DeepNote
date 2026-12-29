@@ -67,7 +67,7 @@ public class FileAssetService {
         }
 
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
-        String relativePath = buildRelativePath(fileName);
+        String relativePath = buildRelativePath(fileName, LocalDate.now());
         String mimeType = EXT_TO_MIME.get(ext);
         try (InputStream in = file.getInputStream()) {
             fileStorageService.store(relativePath, in, mimeType);
@@ -78,6 +78,7 @@ public class FileAssetService {
 
         FileAsset asset = FileAsset.builder()
                 .fileName(fileName)
+                .storagePath(relativePath)
                 .noteId(noteId)
                 .uploaderId(userId)
                 .mimeType(mimeType)
@@ -110,13 +111,53 @@ public class FileAssetService {
     }
 
     public ImageResource openImage(FileAsset asset) {
-        String relativePath = buildRelativePath(asset.getFileName());
+        String relativePath = resolveStoragePath(asset);
         try {
             return new ImageResource(asset, fileStorageService.open(relativePath));
         } catch (IOException e) {
-            log.warn("图片物理文件读取失败 fileName={}: {}", asset.getFileName(), e.getMessage());
+            log.warn("图片物理文件读取失败 fileName={} path={}: {}", asset.getFileName(), relativePath, e.getMessage());
             throw AppException.notFound("图片文件不存在或已被清理");
         }
+    }
+
+    /**
+     * 永久删除笔记前的图片清理：不再被任何其他笔记/历史版本引用的图片删除物理文件与元数据；
+     * 若图片仍被其他笔记引用，仅解除当前笔记绑定（note_id 置 NULL），避免误删共享图。
+     * 文件删除失败只记日志不阻塞笔记删除，剩余无主文件由定时清理兜底。
+     */
+    public void deleteImagesForNote(Long noteId) {
+        if (noteId == null) return;
+        List<FileAsset> assets = fileAssetMapper.findByNoteId(noteId);
+        if (assets == null || assets.isEmpty()) return;
+        for (FileAsset asset : assets) {
+            try {
+                String url = URL_PREFIX + asset.getFileName();
+                if (isReferencedOutsideNote(url, noteId)) {
+                    fileAssetMapper.unbindNote(asset.getId());
+                    continue;
+                }
+                fileStorageService.delete(resolveStoragePath(asset));
+                fileAssetMapper.deleteById(asset.getId());
+            } catch (Exception e) {
+                log.warn("永久删除笔记时清理图片失败 noteId={} fileName={}: {}", noteId, asset.getFileName(), e.getMessage());
+            }
+        }
+    }
+
+    private boolean isReferencedOutsideNote(String url, Long noteId) {
+        return fileAssetMapper.existsOtherNoteWithUrl(noteId, url)
+                || fileAssetMapper.existsVersionWithUrl(noteId, url);
+    }
+
+    /** 优先使用库中保存的准确存储路径；老数据兜底按 created_at 的年月推导（不能用当前时间，跨月会读不到）。 */
+    public static String resolveStoragePath(FileAsset asset) {
+        if (asset.getStoragePath() != null && !asset.getStoragePath().isBlank()) {
+            return asset.getStoragePath();
+        }
+        LocalDate date = asset.getCreatedAt() != null
+                ? asset.getCreatedAt().toLocalDate()
+                : LocalDate.now();
+        return buildRelativePath(asset.getFileName(), date);
     }
 
     /** 正文保存后，把上传时未指定 noteId 的图片按文件名匹配回填归属笔记（仅回填上传者本人的未绑定图片）。 */
@@ -139,9 +180,8 @@ public class FileAssetService {
         }
     }
 
-    static String buildRelativePath(String fileName) {
-        LocalDate now = LocalDate.now();
-        return "images/" + now.format(DateTimeFormatter.ofPattern("yyyy/MM")) + "/" + fileName;
+    static String buildRelativePath(String fileName, LocalDate date) {
+        return "images/" + date.format(DateTimeFormatter.ofPattern("yyyy/MM")) + "/" + fileName;
     }
 
     private static String extractExtension(String filename) {

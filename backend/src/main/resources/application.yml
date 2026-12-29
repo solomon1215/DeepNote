@@ -24,6 +24,10 @@ spring:
     multipart:
       max-file-size: ${UPLOAD_MAX_FILE_SIZE:10MB}
       max-request-size: ${UPLOAD_MAX_FILE_SIZE:10MB}
+  task:
+    scheduling:
+      pool:
+        size: 2
   ai:
     openai:
       api-key: ${DEEPSEEK_API_KEY:sk-replace-with-your-key}
@@ -50,6 +54,12 @@ app:
   storage:
     type: ${STORAGE_TYPE:local}
   cookie-secure: ${APP_COOKIE_SECURE:false}
+  file-cleanup:
+    enabled: ${FILE_CLEANUP_ENABLED:true}
+    dry-run: ${FILE_CLEANUP_DRY_RUN:true}
+    cron: ${FILE_CLEANUP_CRON:0 0 4 * * ?}
+    grace-days: ${FILE_CLEANUP_GRACE_DAYS:7}
+    batch-size: ${FILE_CLEANUP_BATCH_SIZE:500}
   collab:
     admin-url: ${COLLAB_ADMIN_URL:http://127.0.0.1:1235}
     internal-token: ${COLLAB_INTERNAL_TOKEN:}

@@ -233,6 +233,7 @@ public class NoteService {
     @Transactional
     public void permanentDeleteNote(Long noteId, Long userId) {
         assertIsOwner(noteId, userId);
+        fileAssetService.deleteImagesForNote(noteId);
         noteMapper.deleteNoteTags(noteId);
         noteMapper.permanentDeleteById(noteId);
     }

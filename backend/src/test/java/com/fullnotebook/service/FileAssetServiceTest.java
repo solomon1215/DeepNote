@@ -156,4 +156,54 @@ class FileAssetServiceTest {
         storage.delete("images/2026/12/test.png");
         assertFalse(Files.exists(tempDir.resolve("images/2026/12/test.png")));
     }
+
+    @Test
+    void localStorage_listReturnsSortedKeysAfterCursor(@TempDir Path tempDir) throws IOException {
+        LocalFileStorageService storage = new LocalFileStorageService(tempDir.toString());
+        byte[] data = "img".getBytes(StandardCharsets.UTF_8);
+        storage.store("images/2026/12/b.png", new ByteArrayInputStream(data), "image/png");
+        storage.store("images/2026/12/a.png", new ByteArrayInputStream(data), "image/png");
+        storage.store("images/2026/11/c.png", new ByteArrayInputStream(data), "image/png");
+
+        List<FileStorageService.StoredObject> page1 = storage.list("images", null, 2);
+        assertEquals(2, page1.size());
+        assertEquals("images/2026/11/c.png", page1.get(0).key());
+        assertEquals("images/2026/12/a.png", page1.get(1).key());
+
+        List<FileStorageService.StoredObject> page2 = storage.list("images", page1.get(1).key(), 2);
+        assertEquals(1, page2.size());
+        assertEquals("images/2026/12/b.png", page2.get(0).key());
+    }
+
+    @Test
+    void openImage_usesStoredStoragePathAcrossMonths() throws Exception {
+        String fileName = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png";
+        FileAsset oldAsset = FileAsset.builder().fileName(fileName)
+                .storagePath("images/2025/03/" + fileName).build();
+        when(fileStorageService.open("images/2025/03/" + fileName))
+                .thenReturn(new ByteArrayInputStream(pngBytes()));
+
+        try (InputStream in = fileAssetService.openImage(oldAsset).input()) {
+            assertEquals(64, in.readAllBytes().length);
+        }
+        verify(fileStorageService).open("images/2025/03/" + fileName);
+    }
+
+    @Test
+    void deleteImagesForNote_deletesOrphansAndUnbindsSharedImages() throws Exception {
+        FileAsset ownOnly = FileAsset.builder().id(1L).fileName("a1.png")
+                .storagePath("images/2026/12/a1.png").noteId(99L).build();
+        FileAsset shared = FileAsset.builder().id(2L).fileName("b2.png")
+                .storagePath("images/2026/12/b2.png").noteId(99L).build();
+        when(fileAssetMapper.findByNoteId(99L)).thenReturn(List.of(ownOnly, shared));
+        when(fileAssetMapper.existsOtherNoteWithUrl(eq(99L), anyString())).thenAnswer(inv ->
+                "/api/files/images/b2.png".equals(inv.getArgument(1)));
+
+        fileAssetService.deleteImagesForNote(99L);
+
+        verify(fileStorageService).delete("images/2026/12/a1.png");
+        verify(fileAssetMapper).deleteById(1L);
+        verify(fileAssetMapper, never()).deleteById(2L);
+        verify(fileAssetMapper).unbindNote(2L);
+    }
 }

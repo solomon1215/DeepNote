@@ -48,6 +48,7 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         ensureFulltextIndex();
         ensureNotesListIndex();
         ensureFileAssetsTable();
+        ensureFileAssetsCleanupColumns();
     }
 
     private void ensureFileAssetsTable() {
@@ -55,19 +56,53 @@ public class SchemaMigrationRunner implements ApplicationRunner {
                 CREATE TABLE IF NOT EXISTS file_assets (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY,
                     file_name VARCHAR(80) NOT NULL,
+                    storage_path VARCHAR(200) DEFAULT NULL,
                     note_id BIGINT DEFAULT NULL,
                     uploader_id BIGINT NOT NULL,
                     mime_type VARCHAR(50) NOT NULL,
                     file_size BIGINT NOT NULL,
+                    unreferenced_since DATETIME DEFAULT NULL,
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                     UNIQUE KEY uk_file_name (file_name),
                     INDEX idx_note_id (note_id),
                     INDEX idx_uploader_id (uploader_id),
+                    INDEX idx_unref_since_id (unreferenced_since, id),
                     FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
                     FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE CASCADE
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
         log.info("已确保图片元数据表 file_assets 存在");
+    }
+
+    private void ensureFileAssetsCleanupColumns() {
+        if (!hasColumn("file_assets", "storage_path")) {
+            jdbcTemplate.execute("ALTER TABLE file_assets ADD COLUMN storage_path VARCHAR(200) DEFAULT NULL AFTER file_name");
+            jdbcTemplate.execute("UPDATE file_assets SET storage_path = " +
+                    "CONCAT('images/', DATE_FORMAT(created_at, '%Y/%m'), '/', file_name) WHERE storage_path IS NULL");
+            log.info("已为 file_assets 增加 storage_path 列并按上传时间回填存量路径");
+        }
+        if (!hasColumn("file_assets", "unreferenced_since")) {
+            jdbcTemplate.execute("ALTER TABLE file_assets ADD COLUMN unreferenced_since DATETIME DEFAULT NULL");
+            log.info("已为 file_assets 增加 unreferenced_since 列");
+        }
+        List<String> indexes = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'file_assets' AND index_name = 'idx_unref_since_id'",
+                String.class
+        );
+        if (indexes.isEmpty()) {
+            jdbcTemplate.execute("CREATE INDEX idx_unref_since_id ON file_assets (unreferenced_since, id)");
+            log.info("已为 file_assets 建立清理扫描索引 idx_unref_since_id(unreferenced_since, id)");
+        }
+    }
+
+    private boolean hasColumn(String table, String column) {
+        List<String> cols = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns " +
+                        "WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?",
+                String.class, table, column
+        );
+        return !cols.isEmpty();
     }
 
     private void ensureNotesListIndex() {

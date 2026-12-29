@@ -10,6 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * 本地磁盘文件存储实现。所有路径都会解析到 uploadDir 内并做归一化防路径穿越。
@@ -51,5 +54,28 @@ public class LocalFileStorageService implements FileStorageService {
     @Override
     public void delete(String relativePath) throws IOException {
         Files.deleteIfExists(resolveSafe(relativePath));
+    }
+
+    @Override
+    public List<StoredObject> list(String prefix, String cursor, int limit) throws IOException {
+        Path base = resolveSafe(prefix);
+        if (!Files.isDirectory(base) || limit <= 0) {
+            return List.of();
+        }
+        try (Stream<Path> stream = Files.walk(base)) {
+            return stream.filter(Files::isRegularFile)
+                    .map(p -> {
+                        String key = baseDir.relativize(p).toString().replace('\\', '/');
+                        try {
+                            return new StoredObject(key, Files.size(p), Files.getLastModifiedTime(p).toInstant());
+                        } catch (IOException e) {
+                            return null;
+                        }
+                    })
+                    .filter(o -> o != null && (cursor == null || o.key().compareTo(cursor) > 0))
+                    .sorted(Comparator.comparing(StoredObject::key))
+                    .limit(limit)
+                    .toList();
+        }
     }
 }
