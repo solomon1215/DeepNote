@@ -1,5 +1,6 @@
 package com.fullnotebook.config;
 
+import com.fullnotebook.util.PlainTextExtractor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationRunner;
@@ -7,16 +8,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 轻量增量结构迁移：MySQL 8 不支持 ADD COLUMN IF NOT EXISTS，
- * 因此通过 information_schema 检查后按需补齐新增列，避免依赖手工执行 SQL。
+ * 因此通过 information_schema 检查后按需补齐新增列、纯文本回填与全文索引，避免依赖手工执行 SQL。
  */
 @Component
 public class SchemaMigrationRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(SchemaMigrationRunner.class);
+    private static final int BACKFILL_BATCH_SIZE = 200;
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -38,8 +43,9 @@ public class SchemaMigrationRunner implements ApplicationRunner {
             log.info("已为 note_collaborators 增加 permission 列（存量协作者默认 EDIT）");
         }
 
-        ensureFulltextIndex();
         ensureNotesContentMediumtext();
+        ensureContentTextColumnAndBackfill();
+        ensureFulltextIndex();
     }
 
     private void ensureNotesContentMediumtext() {
@@ -54,32 +60,96 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         }
     }
 
+    private void ensureContentTextColumnAndBackfill() {
+        List<String> cols = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND column_name = 'content_text'",
+                String.class
+        );
+        if (cols.isEmpty()) {
+            jdbcTemplate.execute("ALTER TABLE notes ADD COLUMN content_text MEDIUMTEXT AFTER content");
+            log.info("已为 notes 增加 content_text 纯文本列");
+        }
+
+        // 分批回填存量笔记纯文本；不更新 updated_at，避免改变列表按修改时间排序
+        int totalBackfilled = 0;
+        while (true) {
+            List<Map<String, Object>> batch = jdbcTemplate.queryForList(
+                    "SELECT id, note_type, content FROM notes WHERE content_text IS NULL LIMIT " + BACKFILL_BATCH_SIZE
+            );
+            if (batch.isEmpty()) {
+                break;
+            }
+            jdbcTemplate.batchUpdate(
+                    "UPDATE notes SET content_text = ? WHERE id = ?",
+                    new org.springframework.jdbc.core.BatchPreparedStatementSetter() {
+                        @Override
+                        public void setValues(PreparedStatement ps, int i) throws SQLException {
+                            Map<String, Object> row = batch.get(i);
+                            String plain = PlainTextExtractor.extract(
+                                    (String) row.get("note_type"), (String) row.get("content"));
+                            ps.setString(1, plain);
+                            ps.setLong(2, ((Number) row.get("id")).longValue());
+                        }
+
+                        @Override
+                        public int getBatchSize() {
+                            return batch.size();
+                        }
+                    }
+            );
+            totalBackfilled += batch.size();
+            if (batch.size() < BACKFILL_BATCH_SIZE) {
+                break;
+            }
+        }
+        if (totalBackfilled > 0) {
+            log.info("已回填 {} 篇存量笔记的 content_text 纯文本", totalBackfilled);
+        }
+    }
+
     private void ensureFulltextIndex() {
+        boolean newIndexExists = hasFulltextIndex("ft_notes_text");
+        if (!newIndexExists) {
+            List<String> plugins = jdbcTemplate.queryForList(
+                    "SELECT plugin_name FROM information_schema.plugins " +
+                            "WHERE plugin_name = 'ngram' AND plugin_status = 'ACTIVE'",
+                    String.class
+            );
+            if (plugins.isEmpty()) {
+                log.warn("未检测到 ACTIVE 状态的 ngram 插件，跳过 ft_notes_text 全文索引（搜索将使用 LOCATE 兜底）");
+                return;
+            }
+            try {
+                jdbcTemplate.execute(
+                        "ALTER TABLE notes ADD FULLTEXT INDEX ft_notes_text (title, content_text) WITH PARSER ngram"
+                );
+                log.info("已为 notes(title, content_text) 建立 ngram 全文索引 ft_notes_text");
+                newIndexExists = true;
+            } catch (Exception e) {
+                log.warn("创建 ft_notes_text 全文索引失败，搜索将降级使用 LOCATE：{}", e.getMessage());
+            }
+        }
+
+        // 新纯文本索引就绪后再下线旧的原始 HTML/JSON 全文索引，避免迁移中间态无索引可用
+        if (newIndexExists && hasFulltextIndex("ft_notes_search")) {
+            try {
+                jdbcTemplate.execute("ALTER TABLE notes DROP INDEX ft_notes_search");
+                log.info("已下线旧的 ft_notes_search 全文索引（改由纯文本索引 ft_notes_text 提供搜索）");
+            } catch (Exception e) {
+                log.warn("下线旧全文索引 ft_notes_search 失败（不影响搜索使用）：{}", e.getMessage());
+            }
+        }
+    }
+
+    private boolean hasFulltextIndex(String indexName) {
         List<String> indexes = jdbcTemplate.queryForList(
                 "SELECT index_name FROM information_schema.statistics " +
                         "WHERE table_schema = DATABASE() AND table_name = 'notes' " +
-                        "AND index_name = 'ft_notes_search' AND index_type = 'FULLTEXT'",
-                String.class
+                        "AND index_name = ? AND index_type = 'FULLTEXT'",
+                String.class,
+                indexName
         );
-        if (!indexes.isEmpty()) {
-            return;
-        }
-        List<String> plugins = jdbcTemplate.queryForList(
-                "SELECT plugin_name FROM information_schema.plugins " +
-                        "WHERE plugin_name = 'ngram' AND plugin_status = 'ACTIVE'",
-                String.class
-        );
-        if (plugins.isEmpty()) {
-            log.warn("未检测到 ACTIVE 状态的 ngram 插件，跳过 ft_notes_search 全文索引（搜索将使用 LIKE 兜底）");
-            return;
-        }
-        try {
-            jdbcTemplate.execute(
-                    "ALTER TABLE notes ADD FULLTEXT INDEX ft_notes_search (title, content) WITH PARSER ngram"
-            );
-            log.info("已为 notes(title, content) 建立 ngram 全文索引 ft_notes_search");
-        } catch (Exception e) {
-            log.warn("创建 ngram 全文索引失败，搜索将降级使用 LIKE：{}", e.getMessage());
-        }
+        return !indexes.isEmpty();
     }
 }

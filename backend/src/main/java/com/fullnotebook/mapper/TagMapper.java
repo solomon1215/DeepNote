@@ -34,4 +34,13 @@ public interface TagMapper {
         WHERE nt.note_id = #{noteId}
     """)
     List<Tag> findByNoteId(Long noteId);
+
+    @Select("<script>" +
+            "SELECT nt.note_id, t.id, t.name, t.color " +
+            "FROM note_tags nt INNER JOIN tags t ON t.id = nt.tag_id " +
+            "WHERE nt.note_id IN " +
+            "<foreach collection='noteIds' item='nid' open='(' separator=',' close=')'>#{nid}</foreach>" +
+            " ORDER BY t.name" +
+            "</script>")
+    List<com.fullnotebook.model.NoteTagRow> findByNoteIds(@Param("noteIds") List<Long> noteIds);
 }

@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS notes (
     title VARCHAR(255) NOT NULL,
     note_type VARCHAR(20) DEFAULT 'richtext',
     content MEDIUMTEXT,
+    content_text MEDIUMTEXT,
     author_id BIGINT NOT NULL,
     is_favorite TINYINT(1) NOT NULL DEFAULT 0,
     is_archived TINYINT(1) NOT NULL DEFAULT 0,
@@ -32,7 +33,7 @@ CREATE TABLE IF NOT EXISTS notes (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_author_id (author_id),
-    FULLTEXT INDEX ft_notes_search (title, content) WITH PARSER ngram,
+    FULLTEXT INDEX ft_notes_text (title, content_text) WITH PARSER ngram,
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

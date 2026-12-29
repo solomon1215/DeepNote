@@ -74,7 +74,9 @@ test('persistence.storeState: spreadsheet 在同一事务写 note_yjs_states 与
   assert.equal(executed[executed.length - 1], 'COMMIT');
   const updates = executed.filter(e => typeof e === 'object' && e.sql.includes('UPDATE notes SET'));
   assert.equal(updates.length, 1);
-  const [contentParam, , titleParam] = updates[0].params;
+  const [contentParam, , plainTextParam, , titleParam] = updates[0].params;
   assert.equal(titleParam, '我的预算标题');
   assert.equal(JSON.parse(contentParam).sheets['sheet-001'].cellData[1][1].f, '=SUM(A2:A5)');
+  assert.ok(plainTextParam.includes('=SUM(A2:A5)'));
+  assert.ok(!plainTextParam.includes('cellData'));
 });

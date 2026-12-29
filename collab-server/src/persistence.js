@@ -1,6 +1,7 @@
 import * as Y from 'yjs';
 import { serializeDocToHtml } from './htmlSnapshot.js';
 import { serializeSheetToJson } from './sheetSnapshot.js';
+import { htmlToPlainText, sheetJsonToPlainText } from './plainText.js';
 
 export function createPersistence(pool) {
   return {
@@ -40,29 +41,33 @@ export function createPersistence(pool) {
         const [rows] = await conn.execute('SELECT note_type FROM notes WHERE id = ? LIMIT 1', [noteId]);
         if (rows.length && rows[0].note_type === 'spreadsheet') {
           const sheetJson = serializeSheetToJson(document);
+          const plainText = sheetJson !== null ? sheetJsonToPlainText(sheetJson) : null;
           const title = typeof metaTitle === 'string' && metaTitle.trim() ? metaTitle : null;
           if (sheetJson !== null || title !== null) {
             await conn.execute(
               `UPDATE notes SET
                  content = IF(? IS NOT NULL, ?, content),
+                 content_text = IF(? IS NOT NULL, ?, content_text),
                  title = IF(? IS NOT NULL, ?, title),
                  updated_at = NOW()
                WHERE id = ?`,
-              [sheetJson, sheetJson, title, title, noteId]
+              [sheetJson, sheetJson, plainText, plainText, title, title, noteId]
             );
           }
         } else if (rows.length) {
           const hasContent = fragment.length > 0;
           const html = hasContent ? serializeDocToHtml(document, 'default') : null;
+          const plainText = html !== null ? htmlToPlainText(html) : null;
           const title = typeof metaTitle === 'string' && metaTitle.trim() ? metaTitle : null;
           if (html !== null || title !== null) {
             await conn.execute(
               `UPDATE notes SET
                  content = IF(? IS NOT NULL, ?, content),
+                 content_text = IF(? IS NOT NULL, ?, content_text),
                  title = IF(? IS NOT NULL, ?, title),
                  updated_at = NOW()
                WHERE id = ?`,
-              [html, html, title, title, noteId]
+              [html, html, plainText, plainText, title, title, noteId]
             );
           }
         }

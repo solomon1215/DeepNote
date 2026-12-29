@@ -100,6 +100,7 @@ public class TemplateService {
                 .isFavorite(false)
                 .isArchived(false)
                 .build();
+        note.setContentText(com.fullnotebook.util.PlainTextExtractor.extract(note.getNoteType(), note.getContent()));
         noteMapper.insert(note);
         return note;
     }

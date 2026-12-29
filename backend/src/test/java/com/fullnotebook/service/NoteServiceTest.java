@@ -63,7 +63,6 @@ class NoteServiceTest {
     @Test
     void getNotes_shouldReturnNotesForUser() {
         when(noteMapper.findByUserId(1L)).thenReturn(List.of(testNote));
-        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
 
         List<NoteDTO> notes = noteService.getNotes(1L);
 
@@ -181,11 +180,64 @@ class NoteServiceTest {
     }
 
     @Test
+    void getNotes_batchLoadsTagsAndPermissionsWithoutNPlusOne() {
+        Note shared1 = Note.builder().id(2L).title("Shared1").content("c2").authorId(9L).build();
+        Note shared2 = Note.builder().id(3L).title("Shared2").content("c3").authorId(9L).build();
+        when(noteMapper.findByUserId(1L)).thenReturn(List.of(testNote, shared1, shared2));
+
+        com.fullnotebook.model.NoteTagRow tagRow = new com.fullnotebook.model.NoteTagRow();
+        tagRow.setNoteId(2L);
+        tagRow.setId(10L);
+        tagRow.setName("协作");
+        tagRow.setColor("#123456");
+        when(tagMapper.findByNoteIds(List.of(1L, 2L, 3L))).thenReturn(List.of(tagRow));
+
+        com.fullnotebook.model.NotePermissionRow p1 = new com.fullnotebook.model.NotePermissionRow();
+        p1.setNoteId(2L);
+        p1.setPermission("view");
+        com.fullnotebook.model.NotePermissionRow p2 = new com.fullnotebook.model.NotePermissionRow();
+        p2.setNoteId(3L);
+        p2.setPermission("EDIT");
+        when(noteMapper.findCollaboratorPermissions(eq(1L), eq(List.of(1L, 2L, 3L)))).thenReturn(List.of(p1, p2));
+
+        List<NoteDTO> result = noteService.getNotes(1L);
+
+        assertEquals(3, result.size());
+        assertEquals("OWNER", result.get(0).getMyPermission());
+        assertEquals("VIEW", result.get(1).getMyPermission());
+        assertEquals("EDIT", result.get(2).getMyPermission());
+        assertEquals(1, result.get(1).getTags().size());
+        assertEquals("协作", result.get(1).getTags().get(0).getName());
+        assertTrue(result.get(0).getTags().isEmpty());
+
+        verify(tagMapper, times(1)).findByNoteIds(List.of(1L, 2L, 3L));
+        verify(tagMapper, never()).findByNoteId(anyLong());
+        verify(noteMapper, times(1)).findCollaboratorPermissions(eq(1L), anyList());
+        verify(noteMapper, never()).findCollaboratorPermission(anyLong(), anyLong());
+    }
+
+    @Test
+    void plainTextExtractor_stripsHtmlAndKeepsInlineWordsTogether() {
+        String text = com.fullnotebook.util.PlainTextExtractor.fromHtml(
+                "<style>.a{}</style><p>量<b>子计</b>算&nbsp;基础</p><script>bad()</script><p>a &lt; b &amp; c</p>");
+        assertEquals("量子计算 基础 a < b & c", text);
+    }
+
+    @Test
+    void plainTextExtractor_extractsSpreadsheetValuesWithoutJsonKeys() {
+        String json = "{\"sheetOrder\":[\"sheet-001\"],\"sheets\":{\"sheet-001\":{\"name\":\"销售表\",\"cellData\":{\"0\":{\"1\":{\"v\":\"量子营收\"},\"2\":{\"f\":\"=B1*5\",\"v\":50}}}}}}";
+        String text = com.fullnotebook.util.PlainTextExtractor.extract("spreadsheet", json);
+        assertTrue(text.contains("量子营收"));
+        assertTrue(text.contains("=B1*5"));
+        assertFalse(text.contains("cellData"));
+        assertFalse(text.contains("sheet-001"));
+    }
+
+    @Test
     void searchNotes_shouldReturnMatchingNotes() {
         testNote.setContent("<p>这是一段包含 Test 关键词的正文内容，用于验证摘要生成。</p>");
         when(noteMapper.getNgramTokenSize()).thenReturn(2);
         when(noteMapper.searchByFulltext(1L, "+test", 50)).thenReturn(List.of(testNote));
-        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
 
         List<NoteDTO> results = noteService.searchNotes(1L, "Test");
 
@@ -209,7 +261,6 @@ class NoteServiceTest {
     void searchNotes_singleCharKeyword_fallsBackToLike() {
         when(noteMapper.getNgramTokenSize()).thenReturn(2);
         when(noteMapper.searchByKeyword(1L, "春", 50)).thenReturn(List.of(testNote));
-        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
 
         List<NoteDTO> results = noteService.searchNotes(1L, " 春 ");
 
@@ -234,7 +285,6 @@ class NoteServiceTest {
         when(noteMapper.searchByFulltext(1L, "+全文搜索", 50))
                 .thenThrow(new org.springframework.jdbc.BadSqlGrammarException("test", "sql", new java.sql.SQLException("no ft index")));
         when(noteMapper.searchByKeyword(1L, "全文搜索", 50)).thenReturn(List.of(testNote));
-        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
 
         List<NoteDTO> results = noteService.searchNotes(1L, "全文搜索");
 

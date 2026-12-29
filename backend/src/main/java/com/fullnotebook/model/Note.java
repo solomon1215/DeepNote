@@ -14,6 +14,7 @@ public class Note {
     private String title;
     private String noteType;
     private String content;
+    private String contentText;
     private Long authorId;
     private String authorName;
     private Boolean isFavorite;

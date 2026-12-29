@@ -67,11 +67,11 @@ public interface NoteMapper {
     """)
     Note findById(Long id);
 
-    @Insert("INSERT INTO notes (title, note_type, content, author_id, created_at, updated_at) VALUES (#{title}, #{noteType}, #{content}, #{authorId}, NOW(), NOW())")
+    @Insert("INSERT INTO notes (title, note_type, content, content_text, author_id, created_at, updated_at) VALUES (#{title}, #{noteType}, #{content}, #{contentText}, #{authorId}, NOW(), NOW())")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Note note);
 
-    @Update("UPDATE notes SET title = #{title}, note_type = #{noteType}, content = #{content}, updated_at = NOW() WHERE id = #{id}")
+    @Update("UPDATE notes SET title = #{title}, note_type = #{noteType}, content = #{content}, content_text = #{contentText}, updated_at = NOW() WHERE id = #{id}")
     int update(Note note);
 
     @Update("UPDATE notes SET is_favorite = NOT is_favorite, updated_at = NOW() WHERE id = #{id}")
@@ -119,30 +119,36 @@ public interface NoteMapper {
     int deleteNoteTags(Long noteId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name,
+        SELECT n.id, n.title, n.note_type, n.content, n.content_text, n.author_id, u.username AS author_name,
                n.is_favorite, n.is_archived, n.created_at, n.updated_at,
-               MATCH(n.title, n.content) AGAINST (#{matchQuery} IN BOOLEAN MODE) AS relevance_score
+               MATCH(n.title, n.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE) AS relevance_score
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
           AND n.is_archived = 0 AND n.is_deleted = 0
-          AND MATCH(n.title, n.content) AGAINST (#{matchQuery} IN BOOLEAN MODE)
+          AND MATCH(n.title, n.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE)
         ORDER BY relevance_score DESC, n.updated_at DESC
         LIMIT #{limit}
     """)
     List<Note> searchByFulltext(@Param("userId") Long userId, @Param("matchQuery") String matchQuery, @Param("limit") int limit);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.content_text, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
           AND n.is_archived = 0 AND n.is_deleted = 0
-          AND (LOCATE(#{keyword}, n.title) > 0 OR LOCATE(#{keyword}, n.content) > 0)
+          AND (LOCATE(#{keyword}, n.title) > 0 OR LOCATE(#{keyword}, n.content_text) > 0)
         ORDER BY (LOCATE(#{keyword}, n.title) > 0) DESC, n.updated_at DESC
         LIMIT #{limit}
     """)
     List<Note> searchByKeyword(@Param("userId") Long userId, @Param("keyword") String keyword, @Param("limit") int limit);
+
+    @Select("<script>" +
+            "SELECT note_id, permission FROM note_collaborators WHERE user_id = #{userId} AND note_id IN " +
+            "<foreach collection='noteIds' item='nid' open='(' separator=',' close=')'>#{nid}</foreach>" +
+            "</script>")
+    List<com.fullnotebook.model.NotePermissionRow> findCollaboratorPermissions(@Param("userId") Long userId, @Param("noteIds") List<Long> noteIds);
 
     @Select("SELECT @@global.ngram_token_size")
     Integer getNgramTokenSize();

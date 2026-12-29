@@ -6,8 +6,11 @@ import com.fullnotebook.mapper.NoteMapper;
 import com.fullnotebook.mapper.TagMapper;
 import com.fullnotebook.mapper.UserMapper;
 import com.fullnotebook.model.Note;
+import com.fullnotebook.model.NotePermissionRow;
+import com.fullnotebook.model.NoteTagRow;
 import com.fullnotebook.model.Tag;
 import com.fullnotebook.model.User;
+import com.fullnotebook.util.PlainTextExtractor;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,8 +19,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -112,23 +117,19 @@ public class NoteService {
     }
 
     public List<NoteDTO> getNotes(Long userId) {
-        List<Note> notes = noteMapper.findByUserId(userId);
-        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
+        return toDTOList(noteMapper.findByUserId(userId), userId);
     }
 
     public List<NoteDTO> getFavoriteNotes(Long userId) {
-        List<Note> notes = noteMapper.findFavoritesByUserId(userId);
-        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
+        return toDTOList(noteMapper.findFavoritesByUserId(userId), userId);
     }
 
     public List<NoteDTO> getCollaboratedNotes(Long userId) {
-        List<Note> notes = noteMapper.findCollaboratedByUserId(userId);
-        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
+        return toDTOList(noteMapper.findCollaboratedByUserId(userId), userId);
     }
 
     public List<NoteDTO> getArchivedNotes(Long userId) {
-        List<Note> notes = noteMapper.findArchivedByUserId(userId);
-        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
+        return toDTOList(noteMapper.findArchivedByUserId(userId), userId);
     }
 
     public NoteDTO getNote(Long noteId, Long userId) {
@@ -142,10 +143,12 @@ public class NoteService {
             throw AppException.notFound("用户不存在");
         }
 
+        String noteType = dto.getNoteType() != null ? dto.getNoteType() : "richtext";
         Note note = Note.builder()
                 .title(dto.getTitle())
-                .noteType(dto.getNoteType() != null ? dto.getNoteType() : "richtext")
+                .noteType(noteType)
                 .content(dto.getContent())
+                .contentText(PlainTextExtractor.extract(noteType, dto.getContent()))
                 .authorId(userId)
                 .build();
 
@@ -167,6 +170,7 @@ public class NoteService {
         note.setTitle(dto.getTitle());
         note.setNoteType(dto.getNoteType() != null ? dto.getNoteType() : note.getNoteType());
         note.setContent(dto.getContent());
+        note.setContentText(PlainTextExtractor.extract(note.getNoteType(), note.getContent()));
         noteMapper.update(note);
 
         if (dto.getTags() != null) {
@@ -186,8 +190,7 @@ public class NoteService {
     }
 
     public List<NoteDTO> getTrashNotes(Long userId) {
-        List<Note> notes = noteMapper.findDeletedByUserId(userId);
-        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
+        return toDTOList(noteMapper.findDeletedByUserId(userId), userId);
     }
 
     public NoteDTO restoreNote(Long noteId, Long userId) {
@@ -241,12 +244,16 @@ public class NoteService {
         }
 
         final String rawKeyword = trimmed;
-        return notes.stream().map(note -> {
-            NoteDTO dto = toDTO(note, userId);
-            dto.setSnippet(buildSnippet(note.getContent(), terms, rawKeyword));
-            dto.setRelevanceScore(note.getRelevanceScore());
-            return dto;
-        }).collect(Collectors.toList());
+        List<NoteDTO> result = toDTOList(notes, userId);
+        for (int i = 0; i < notes.size(); i++) {
+            Note note = notes.get(i);
+            String plainSource = note.getContentText() != null
+                    ? note.getContentText()
+                    : PlainTextExtractor.extract(note.getNoteType(), note.getContent());
+            result.get(i).setSnippet(buildSnippet(plainSource, terms, rawKeyword));
+            result.get(i).setRelevanceScore(note.getRelevanceScore());
+        }
+        return result;
     }
 
     private int resolveNgramTokenSize() {
@@ -286,7 +293,8 @@ public class NoteService {
         }
         String text = html
                 .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
-                .replaceAll("<[^>]+>", " ")
+                .replaceAll("(?i)</?(?:p|div|br|li|ul|ol|h[1-6]|tr|pre|blockquote)[^>]*>", " ")
+                .replaceAll("(?i)</?[a-zA-Z][^>]*>", "")
                 .replace("&nbsp;", " ")
                 .replace("&amp;", "&")
                 .replace("&lt;", "<")
@@ -399,7 +407,7 @@ public class NoteService {
         noteMapper.insertNoteTag(noteId, tag.getId());
     }
 
-    private NoteDTO toDTO(Note note, Long viewerId) {
+    private NoteDTO baseDto(Note note) {
         NoteDTO dto = new NoteDTO();
         dto.setId(note.getId());
         dto.setTitle(note.getTitle());
@@ -409,9 +417,14 @@ public class NoteService {
         dto.setAuthorName(note.getAuthorName());
         dto.setIsFavorite(Boolean.TRUE.equals(note.getIsFavorite()));
         dto.setIsArchived(Boolean.TRUE.equals(note.getIsArchived()));
-        dto.setMyPermission(resolveRole(note, viewerId));
         dto.setCreatedAt(note.getCreatedAt());
         dto.setUpdatedAt(note.getUpdatedAt());
+        return dto;
+    }
+
+    private NoteDTO toDTO(Note note, Long viewerId) {
+        NoteDTO dto = baseDto(note);
+        dto.setMyPermission(resolveRole(note, viewerId));
 
         List<Tag> tags = tagMapper.findByNoteId(note.getId());
         if (tags != null) {
@@ -427,5 +440,53 @@ public class NoteService {
         }
 
         return dto;
+    }
+
+    /**
+     * 列表批量组装：无论多少篇笔记，固定只查 1 次标签 + 1 次协作权限（所有者角色直接内存判定），
+     * 消除逐篇查标签和逐篇查权限的 N+1 SQL。
+     */
+    List<NoteDTO> toDTOList(List<Note> notes, Long viewerId) {
+        List<NoteDTO> empty = new ArrayList<>();
+        if (notes == null || notes.isEmpty()) {
+            return empty;
+        }
+        List<Long> noteIds = notes.stream().map(Note::getId).distinct().collect(Collectors.toList());
+
+        List<NoteTagRow> tagRows = tagMapper.findByNoteIds(noteIds);
+        Map<Long, List<NoteDTO.TagDTO>> tagsByNoteId = new HashMap<>();
+        if (tagRows != null) {
+            for (NoteTagRow row : tagRows) {
+                NoteDTO.TagDTO tagDto = new NoteDTO.TagDTO();
+                tagDto.setId(row.getId());
+                tagDto.setName(row.getName());
+                tagDto.setColor(row.getColor());
+                tagsByNoteId.computeIfAbsent(row.getNoteId(), k -> new ArrayList<>()).add(tagDto);
+            }
+        }
+
+        Map<Long, String> permissionByNoteId = new HashMap<>();
+        if (viewerId != null) {
+            List<NotePermissionRow> permRows = noteMapper.findCollaboratorPermissions(viewerId, noteIds);
+            if (permRows != null) {
+                for (NotePermissionRow row : permRows) {
+                    String perm = row.getPermission();
+                    permissionByNoteId.put(row.getNoteId(), perm == null || perm.isBlank() ? "EDIT" : perm.toUpperCase(Locale.ROOT));
+                }
+            }
+        }
+
+        List<NoteDTO> result = new ArrayList<>(notes.size());
+        for (Note note : notes) {
+            NoteDTO dto = baseDto(note);
+            if (viewerId != null && viewerId.equals(note.getAuthorId())) {
+                dto.setMyPermission("OWNER");
+            } else {
+                dto.setMyPermission(permissionByNoteId.getOrDefault(note.getId(), null));
+            }
+            dto.setTags(tagsByNoteId.getOrDefault(note.getId(), new ArrayList<>()));
+            result.add(dto);
+        }
+        return result;
     }
 }

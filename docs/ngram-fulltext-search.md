@@ -32,3 +32,21 @@
   - `content` 存的是富文本 HTML，全文索引建在原始 HTML 上，标签属性中的英文类名（如 `language-js`）可能被搜到；中文内容不受影响。
   - 未归档过滤沿用原搜索行为；回收站笔记不进入搜索结果。
   - 单字查询走 `LOCATE` 扫描，数据量很大时单字查询相对慢，属预期兜底行为。
+
+## 5. 纯文本索引与 N+1 优化（后续增强，替代早期 `ft_notes_search`）
+为解决第 4 节提到的「HTML 标签 class 名 / 表格 JSON 键名被全文索引命中」问题，并消除列表页 N+1 查询：
+
+1. **纯文本列 `content_text`**：
+   - `notes` 新增 `content_text MEDIUMTEXT`，全文索引改为 `ft_notes_text (title, content_text) WITH PARSER ngram`。
+   - 新全文索引就绪后自动 `DROP INDEX ft_notes_search`，迁移过程不留无索引窗口。
+2. **统一纯文本提取 `PlainTextExtractor`（Java）与 `plainText.js`（协同服务）**：
+   - 富文本：剔除 `script/style`，块级标签转换为空格、行内标签直接移除以保证跨标签词连续（`量<b>子计</b>算` → `量子计算`），解码常见实体与数字实体。
+   - 表格 JSON：提取工作表名、各单元格 `v`（值）与 `f`（公式）拼接成文本，不含 `cellData`/`sheet-001` 等结构字段。
+3. **写入与回填路径全覆盖**：
+   - `SchemaMigrationRunner`：启动自动补列，按 200 篇一批回填 `content_text IS NULL` 存量行（不改 `updated_at`），再建索引、下线旧索引。
+   - REST 新建 / 更新（`NoteService`）、模板生成笔记（`TemplateService`）、协同落盘 `storeState`（同事务写 `notes.content` 与 `content_text`）均同步维护。
+   - 全文检索（`searchByFulltext`）与兜底字面检索（`searchByKeyword`）均改为查 `title + content_text`，摘要基于纯文本生成。
+4. **消除列表 N+1（`toDTOList`）**：
+   - `TagMapper.findByNoteIds`（一次 `IN` 查回全部标签）与 `NoteMapper.findCollaboratorPermissions`（一次 `IN` 查回全部协作角色）；所有者角色直接按 `authorId == viewerId` 内存判定为 `OWNER`。
+   - 所有列表接口（全部/收藏/协作/归档/回收站/搜索）统一走 `toDTOList`；单条 `getNote` 保留原路径。
+   - 效果：32 篇笔记的 `GET /api/notes` 与 `GET /api/notes/search` 固定只产生 **3 条业务 SELECT**（主查询 + 批量标签 + 批量权限），相比原先最多 `1 + 2N`（约 65 条）大幅下降。单测含 `never()).findByNoteId` 回归守卫。
