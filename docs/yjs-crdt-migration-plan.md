@@ -378,3 +378,13 @@ collab-server/
   - 所有者将 B 在线升级 `EDIT` → B 自动重连后恢复可编辑，输入实时同步到 A；再通过 ShareModal 下拉改回 `VIEW` → B 自动变回只读。
   - 拦截浏览器端全部 REST `PUT /api/notes/*` 后，纯 Yjs 编辑仍在约 2~6 秒内由协同服务写进 `notes.content` 的 HTML 与 `note_yjs_states` 二进制。
   - 两个协作者同时首次打开仅有 HTML 的存量笔记，`meta.htmlMigrated` + 错峰保护下两端正文均只出现一次。
+
+## 14. 实施记录追加：笔记历史版本时光机（2026-12-29）
+
+- **存储**：新增 `note_versions` 表（`schema.sql` 启动幂等建表，`note_id` 外键 `ON DELETE CASCADE`），存 HTML 快照、标题、`source`（`MANUAL` / `AUTO` / `PRE_RESTORE`）、备注、创建人、字数、`content_hash`（SHA-256 去重）与递增 `version_number`。
+- **接口**：`/api/notes/{noteId}/versions`（列表不含正文大字段、详情含正文、POST 手动/自动创建、POST `/{vid}/restore` 回滚前自动备份并返回目标快照、DELETE 删除）。
+- **权限**：`assertCanRead` 可看列表与预览（含 VIEW）；`requireWritableNote`（EDIT+）可手动存档与回滚；仅 `OWNER` 可删除版本。
+- **防刷策略**：内容与最新版本 SHA-256 相同则跳过；`AUTO` 自动存档 5 分钟冷却，单篇 AUTO 版本保留上限 50 条自动清理。
+- **实时回滚机制**：后端在回滚前写入 `PRE_RESTORE` 备份（当前内容与目标版本相同时跳过），返回目标 HTML；前端 `restoreHtmlToYDoc` 在**单个 Yjs 事务**内替换 `default` Fragment 并更新 `meta.title`，所有在线协作者通过 CRDT 实时收到回滚内容，Hocuspocus 事务落盘 `note_yjs_states` 与 `notes.content`。
+- **前端入口**：编辑器顶栏「时光机」按钮（VIEW 也可查看），弹窗左列版本列表 + 右列「内容预览（DOMPurify）/ 与当前内容对比（LCS 行级差异高亮）」；`NoteEditorPage` 每分钟检查一次内容变化并按 5 分钟间隔自动触发 AUTO 存档。
+- **验收**：后端 40 项单测全通过、前端 tsc 0 错误；Playwright 多角色真实浏览器 21 项断言全通过（含双账号实时回滚同步、PRE_RESTORE 落库、双表一致性、VIEW/EDIT 越权 403 与 UI 按钮隐藏、级联清理验证）。

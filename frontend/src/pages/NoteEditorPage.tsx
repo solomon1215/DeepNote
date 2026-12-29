@@ -26,7 +26,9 @@ import SpreadsheetEditorPage from './SpreadsheetEditorPage';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
-import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce } from '../collab/yjsHtml';
+import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHtmlToYDoc } from '../collab/yjsHtml';
+import VersionHistoryModal from '../components/version/VersionHistoryModal';
+import { useCreateVersionMutation } from '../store/api/versionsApi';
 import './NoteEditorPage.css';
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
@@ -52,6 +54,10 @@ const NoteEditorPage: React.FC = () => {
   const [showTagInput, setShowTagInput] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [versionModalOpen, setVersionModalOpen] = useState(false);
+  const [createVersionAuto] = useCreateVersionMutation();
+  const lastAutoSnapshotHtmlRef = useRef<string>('');
+  const lastAutoAttemptAtRef = useRef<number>(Date.now());
   const importFileRef = useRef<HTMLInputElement>(null);
 
   const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
@@ -194,6 +200,57 @@ const NoteEditorPage: React.FC = () => {
     };
   }, []);
 
+  // 初始化自动存档基准内容：刚打开的笔记以当前快照为基准，避免一打开就重复存档
+  useEffect(() => {
+    if (note?.id) {
+      lastAutoSnapshotHtmlRef.current = note.content || '';
+      lastAutoAttemptAtRef.current = Date.now();
+    }
+  }, [note?.id]);
+
+  // 定时自动存档：每分钟检查一次，距离上次尝试满 5 分钟且内容有变化时静默提交（服务端二次去重/冷却）
+  useEffect(() => {
+    if (isNew || !noteId || isReadOnly) return;
+    const timer = setInterval(() => {
+      const ed = editorRef.current;
+      if (!ed) return;
+      const now = Date.now();
+      if (now - lastAutoAttemptAtRef.current < 5 * 60 * 1000) return;
+      const html = ed.getHTML();
+      if (!html || html === lastAutoSnapshotHtmlRef.current) return;
+      lastAutoAttemptAtRef.current = now;
+      createVersionAuto({
+        noteId,
+        title: titleRef.current,
+        content: html,
+        source: 'AUTO',
+      }).unwrap().then(res => {
+        if (res.created) lastAutoSnapshotHtmlRef.current = html;
+      }).catch(() => {});
+    }, 60 * 1000);
+    return () => clearInterval(timer);
+  }, [isNew, noteId, isReadOnly, createVersionAuto]);
+
+  const handleRestoreVersionHtml = useCallback((restoredTitle: string, restoredHtml: string) => {
+    if (isReadOnlyRef.current) {
+      message.warning('只读权限不能恢复历史版本');
+      return;
+    }
+    if (ydoc) {
+      restoreHtmlToYDoc(ydoc, restoredTitle, restoredHtml);
+      if (restoredTitle) setTitle(restoredTitle);
+      message.success('已恢复所选版本，正在实时同步给所有在线协作者');
+      debouncedSave();
+    } else if (editorRef.current) {
+      editorRef.current.commands.setContent(restoredHtml);
+      if (restoredTitle) setTitle(restoredTitle);
+      message.success('已恢复所选版本');
+    }
+  }, [ydoc, debouncedSave]);
+
+  const getCurrentHtml = useCallback(() => editorRef.current?.getHTML() || '', []);
+  const getCurrentTitle = useCallback(() => titleRef.current || '', []);
+
   const addTag = async (tagName: string) => {
     const existing = userTags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
     if (existing) {
@@ -259,6 +316,7 @@ const NoteEditorPage: React.FC = () => {
         onSave={save}
         onBack={async () => { if (!isReadOnly) await save(); navigate('/'); }}
         onShare={() => setShareModalOpen(true)}
+        onShowVersions={() => setVersionModalOpen(true)}
         onExportMarkdown={() => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML())}
         onExportHtml={() => editor && exportAsHtml(title || t('home.noTitle'), editor.getHTML())}
         onExportPlainText={() => editor && exportAsPlainText(title || t('home.noTitle'), editor.getHTML())}
@@ -435,6 +493,16 @@ const NoteEditorPage: React.FC = () => {
         noteId={noteId || 0}
         noteAuthorId={note?.authorId || 0}
         myPermission={note?.myPermission}
+      />
+
+      <VersionHistoryModal
+        open={versionModalOpen}
+        onClose={() => setVersionModalOpen(false)}
+        noteId={noteId || 0}
+        myPermission={note?.myPermission}
+        getCurrentContent={getCurrentHtml}
+        getCurrentTitle={getCurrentTitle}
+        onRestoreHtml={handleRestoreVersionHtml}
       />
     </div>
   );

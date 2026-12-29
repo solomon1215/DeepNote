@@ -46,6 +46,19 @@ export function isYDocEmpty(ydoc: Y.Doc, field = 'default'): boolean {
 }
 
 /**
+ * 历史版本回滚：在单个 Yjs 事务内替换正文 Fragment 并更新标题，
+ * 所有在线协作者通过 Yjs 实时收到本次恢复，Hocuspocus 落盘同步双表。
+ */
+export function restoreHtmlToYDoc(ydoc: Y.Doc, title: string, html: string, field = 'default') {
+  ydoc.transact(() => {
+    applyHtmlToYDoc(ydoc, html, field);
+    if (title) {
+      ydoc.getMap<string>('meta').set('title', title);
+    }
+  });
+}
+
+/**
  * 幂等存量懒迁移：在单个 Yjs 事务内原子地检查标记/正文并写入初始 HTML。
  * 一旦某个客户端完成迁移并同步给其他人，后续到达的客户端会看到 htmlMigrated 标记或已有正文而跳过。
  */

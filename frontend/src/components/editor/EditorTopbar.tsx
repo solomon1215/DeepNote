@@ -9,6 +9,7 @@ import {
   FileMarkdownOutlined,
   Html5Outlined,
   FileTextOutlined,
+  HistoryOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { MenuProps } from 'antd';
@@ -29,6 +30,7 @@ interface EditorTopbarProps {
   onSave: () => void;
   onBack: () => void;
   onShare: () => void;
+  onShowVersions?: () => void;
   onExportMarkdown: () => void;
   onExportHtml: () => void;
   onExportPlainText: () => void;
@@ -48,6 +50,7 @@ export default function EditorTopbar({
   onSave,
   onBack,
   onShare,
+  onShowVersions,
   onExportMarkdown,
   onExportHtml,
   onExportPlainText,
@@ -107,6 +110,9 @@ export default function EditorTopbar({
               {saveStatus === 'saved' ? '已保存' : saveStatus === 'saving' ? '保存中...' : '未保存'}
             </span>
           </>
+        )}
+        {onShowVersions && (
+          <Button icon={<HistoryOutlined />} onClick={onShowVersions}>时光机</Button>
         )}
         <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
           <Button icon={<ExportOutlined />}>{t('export.title')}</Button>

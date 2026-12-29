@@ -7,6 +7,7 @@ import { authApi } from './api/authApi';
 import { templatesApi } from './api/templatesApi';
 import { tagsApi } from './api/tagsApi';
 import { aiApi } from './api/aiApi';
+import { versionsApi } from './api/versionsApi';
 
 export const store = configureStore({
   reducer: {
@@ -16,9 +17,10 @@ export const store = configureStore({
     [templatesApi.reducerPath]: templatesApi.reducer,
     [tagsApi.reducerPath]: tagsApi.reducer,
     [aiApi.reducerPath]: aiApi.reducer,
+    [versionsApi.reducerPath]: versionsApi.reducer,
   },
   middleware: (getDefault) =>
-    getDefault().concat(notesApi.middleware, authApi.middleware, templatesApi.middleware, tagsApi.middleware, aiApi.middleware),
+    getDefault().concat(notesApi.middleware, authApi.middleware, templatesApi.middleware, tagsApi.middleware, aiApi.middleware, versionsApi.middleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

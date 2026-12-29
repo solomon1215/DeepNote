@@ -86,3 +86,19 @@ CREATE TABLE IF NOT EXISTS note_yjs_states (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS note_versions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    note_id BIGINT NOT NULL,
+    version_number INT NOT NULL,
+    title VARCHAR(500) DEFAULT '',
+    content LONGTEXT,
+    source VARCHAR(20) NOT NULL DEFAULT 'MANUAL',
+    summary VARCHAR(255) DEFAULT '',
+    creator_name VARCHAR(100) DEFAULT '',
+    char_count INT DEFAULT 0,
+    content_hash CHAR(64) DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_note_version (note_id, version_number DESC),
+    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
