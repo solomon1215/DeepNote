@@ -12,6 +12,7 @@ import {
 import { useEditor, EditorContent } from '@tiptap/react';
 import * as Y from 'yjs';
 import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import Placeholder from '@tiptap/extension-placeholder';
 import CharacterCount from '@tiptap/extension-character-count';
 import { useTranslation } from 'react-i18next';
@@ -57,7 +58,7 @@ const NoteEditorPage: React.FC = () => {
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
-  const { ydoc, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
+  const { ydoc, provider, color, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
@@ -122,13 +123,16 @@ const NoteEditorPage: React.FC = () => {
       }),
       CharacterCount,
       Collaboration.configure({ document: ydoc ?? EMPTY_YDOC }),
+      ...(provider
+        ? [CollaborationCaret.configure({ provider, user: { userId: currentUserId, name: currentUsername, color } })]
+        : []),
     ],
     content: '',
     onUpdate: () => {
       setSaveStatus('unsaved');
       debouncedSave();
     },
-  }, [ydoc]);
+  }, [ydoc, provider, color, currentUserId, currentUsername]);
 
   useEffect(() => {
     if (editor) {

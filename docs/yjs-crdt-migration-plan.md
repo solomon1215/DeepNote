@@ -226,7 +226,7 @@ Node 侧不把 Yjs 转成 HTML（那需要在 Node 复刻与前端一致的 Pros
 
 1. 编辑器在 `ydoc` 就绪后创建，扩展中加入：
    - `Collaboration.configure({ document: ydoc, field: 'default' })`
-   - `CollaborationCursor.configure({ provider, user: { name: currentUsername, color } })`（**实施备注**：npm 上 `@tiptap/extension-collaboration-cursor` 最新仅为 `3.0.0`，其内部使用 `y-prosemirror` 的 `ySyncPluginKey`，与 `@tiptap/extension-collaboration@3.30.2` 使用的 `@tiptap/y-tiptap` 插件键不同，会导致 `y-prosemirror` 抛 `Cannot read properties of undefined (reading 'doc')` 使编辑器白屏；当前实现暂不启用该扩展，在线用户仍由 awareness 提供，待官方发布匹配版本后再补实时光标）
+   - `CollaborationCaret.configure({ provider, user: { userId: currentUserId, name: currentUsername, color } })`（**实施备注**：Tiptap v3 将旧包 `@tiptap/extension-collaboration-cursor` 重命名为 `@tiptap/extension-collaboration-caret`；旧包停在 `3.0.0` 且使用 `y-prosemirror` 的 `ySyncPluginKey`，与 `@tiptap/extension-collaboration@3.30.2` 使用的 `@tiptap/y-tiptap` 插件键不同，会导致白屏。改用同版本 `@tiptap/extension-collaboration-caret@3.30.2` 后光标与选区正常，仅在 `provider` 就绪时挂载；样式类名 `collaboration-carets__caret` / `__label` / `__selection`）
    - `StarterKit.configure({ heading: { levels: [1, 2, 3] }, undoRedo: false })`
    - 创建 `new Y.UndoManager(ydoc.getXmlFragment('default'))` 绑定本地撤销重做（TipTap 3 中 StarterKit 内置扩展名为 `undoRedo`）
 2. 标题放入 `Y.Map('meta')`：`titleMap.set('title', v)` 与 `titleMap.observe(...)`，不再走 STOMP `title` 消息；首入时若 `meta.title` 为空则从 `note.title` 初始化。
@@ -321,7 +321,7 @@ collab-server/
 - [ ] 两个账号在两个浏览器同时编辑同一篇笔记同一段落，双方内容收敛一致、无覆盖
 - [ ] 刷新页面、关闭重开浏览器后内容完整
 - [ ] 断网编辑 + 另一人在线编辑 + 恢复网络，双方内容自动合并
-- [ ] 在线人数与实时光标准确，异常关闭标签页后在线列表及时更新
+- [x] 在线人数与实时光标准确，异常关闭标签页后在线列表及时更新
 - [ ] 非作者且非协作者无法连接协作房间；被移除协作者立即断开
 - [ ] 现有 50 篇笔记、4 用户、26 标签、13 模板打开与搜索正常
 - [ ] AI 应用修改建议、导入 Markdown/HTML 后所有协作者即时看到变化
