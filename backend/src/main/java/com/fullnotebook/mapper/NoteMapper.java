@@ -8,59 +8,103 @@ import java.util.List;
 @Mapper
 public interface NoteMapper {
 
+    // 可见性条件拆为互斥两段：第1段只查本人 author_id 命中索引；第2段用 n.author_id != userId 排除重叠，
+    // 因此两段不会重复，可用 UNION ALL 免去临时表去重；外层只对当页少量 ID 回表查详情。
     @Select("""
-        SELECT COUNT(*)
-        FROM notes n
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 0 AND n.is_deleted = 0
+        SELECT (
+            SELECT COUNT(*)
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 0 AND n1.is_deleted = 0
+        ) + (
+            SELECT COUNT(*)
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 0 AND n2.is_deleted = 0
+        )
     """)
     long countByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
-        FROM notes n
+        FROM (
+            SELECT n1.id, n1.updated_at
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 0 AND n1.is_deleted = 0
+            UNION ALL
+            SELECT n2.id, n2.updated_at
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 0 AND n2.is_deleted = 0
+        ) t
+        INNER JOIN notes n ON n.id = t.id
         LEFT JOIN users u ON n.author_id = u.id
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 0 AND n.is_deleted = 0
-        ORDER BY n.updated_at DESC, n.id DESC
+        ORDER BY t.updated_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
     """)
     List<Note> findByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("""
-        SELECT COUNT(*)
-        FROM notes n
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_favorite = 1 AND n.is_archived = 0 AND n.is_deleted = 0
+        SELECT (
+            SELECT COUNT(*)
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_favorite = 1 AND n1.is_archived = 0 AND n1.is_deleted = 0
+        ) + (
+            SELECT COUNT(*)
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_favorite = 1 AND n2.is_archived = 0 AND n2.is_deleted = 0
+        )
     """)
     long countFavoritesByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
-        FROM notes n
+        FROM (
+            SELECT n1.id, n1.updated_at
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_favorite = 1 AND n1.is_archived = 0 AND n1.is_deleted = 0
+            UNION ALL
+            SELECT n2.id, n2.updated_at
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_favorite = 1 AND n2.is_archived = 0 AND n2.is_deleted = 0
+        ) t
+        INNER JOIN notes n ON n.id = t.id
         LEFT JOIN users u ON n.author_id = u.id
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_favorite = 1 AND n.is_archived = 0 AND n.is_deleted = 0
-        ORDER BY n.updated_at DESC, n.id DESC
+        ORDER BY t.updated_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
     """)
     List<Note> findFavoritesByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("""
         SELECT COUNT(*)
-        FROM notes n
-        WHERE n.author_id != #{userId}
-          AND n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId})
+        FROM note_collaborators nc
+        INNER JOIN notes n ON n.id = nc.note_id
+        WHERE nc.user_id = #{userId}
+          AND n.author_id != #{userId}
           AND n.is_archived = 0 AND n.is_deleted = 0
     """)
     long countCollaboratedByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
-        FROM notes n
+        FROM note_collaborators nc
+        INNER JOIN notes n ON n.id = nc.note_id
         LEFT JOIN users u ON n.author_id = u.id
-        WHERE n.author_id != #{userId}
-          AND n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId})
+        WHERE nc.user_id = #{userId}
+          AND n.author_id != #{userId}
           AND n.is_archived = 0 AND n.is_deleted = 0
         ORDER BY n.updated_at DESC, n.id DESC
         LIMIT #{limit} OFFSET #{offset}
@@ -68,39 +112,79 @@ public interface NoteMapper {
     List<Note> findCollaboratedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("""
-        SELECT COUNT(*)
-        FROM notes n
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 1 AND n.is_deleted = 0
+        SELECT (
+            SELECT COUNT(*)
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 1 AND n1.is_deleted = 0
+        ) + (
+            SELECT COUNT(*)
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 1 AND n2.is_deleted = 0
+        )
     """)
     long countArchivedByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
-        FROM notes n
+        FROM (
+            SELECT n1.id, n1.updated_at
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 1 AND n1.is_deleted = 0
+            UNION ALL
+            SELECT n2.id, n2.updated_at
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 1 AND n2.is_deleted = 0
+        ) t
+        INNER JOIN notes n ON n.id = t.id
         LEFT JOIN users u ON n.author_id = u.id
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 1 AND n.is_deleted = 0
-        ORDER BY n.updated_at DESC, n.id DESC
+        ORDER BY t.updated_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
     """)
     List<Note> findArchivedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("""
-        SELECT COUNT(*)
-        FROM notes n
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_deleted = 1
+        SELECT (
+            SELECT COUNT(*)
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_deleted = 1
+        ) + (
+            SELECT COUNT(*)
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_deleted = 1
+        )
     """)
     long countDeletedByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
-        FROM notes n
+        FROM (
+            SELECT n1.id, n1.deleted_at
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_deleted = 1
+            UNION ALL
+            SELECT n2.id, n2.deleted_at
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_deleted = 1
+        ) t
+        INNER JOIN notes n ON n.id = t.id
         LEFT JOIN users u ON n.author_id = u.id
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_deleted = 1
-        ORDER BY n.deleted_at DESC, n.id DESC
+        ORDER BY t.deleted_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
     """)
     List<Note> findDeletedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
