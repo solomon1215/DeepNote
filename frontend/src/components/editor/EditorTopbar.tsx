@@ -33,6 +33,7 @@ interface EditorTopbarProps {
   onExportHtml: () => void;
   onExportPlainText: () => void;
   importItems?: MenuProps['items'];
+  readOnly?: boolean;
   hideSaveStatus?: boolean;
   titlePlaceholder?: string;
   children?: React.ReactNode;
@@ -51,6 +52,7 @@ export default function EditorTopbar({
   onExportHtml,
   onExportPlainText,
   importItems,
+  readOnly = false,
   hideSaveStatus,
   titlePlaceholder,
   children,
@@ -77,7 +79,7 @@ export default function EditorTopbar({
       label: t('export.plainText'),
       onClick: onExportPlainText,
     },
-    ...(importItems ? [{ type: 'divider' as const }, ...importItems] : []),
+    ...(importItems && importItems.length ? [{ type: 'divider' as const }, ...importItems] : []),
   ];
 
   return (
@@ -91,13 +93,14 @@ export default function EditorTopbar({
       <input
         className="editor-title-input"
         value={title}
+        readOnly={readOnly}
         onChange={(e) => onTitleChange(e.target.value)}
         placeholder={titlePlaceholder || t('editor.titlePlaceholder') || 'Untitled'}
       />
       {children && <div className="editor-tags">{children}</div>}
       <div className="editor-topbar-right">
         {extra}
-        {!hideSaveStatus && (
+        {!hideSaveStatus && !readOnly && (
           <>
             <span className={`save-dot ${saveStatus}`} />
             <span className="save-text">
@@ -109,14 +112,16 @@ export default function EditorTopbar({
           <Button icon={<ExportOutlined />}>{t('export.title')}</Button>
         </Dropdown>
         <Button icon={<ShareAltOutlined />} onClick={onShare}>{t('editor.share')}</Button>
-        <Button
-          type="primary"
-          icon={<SaveOutlined />}
-          onClick={onSave}
-          loading={saving}
-        >
-          {t('editor.save')}
-        </Button>
+        {!readOnly && (
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            onClick={onSave}
+            loading={saving}
+          >
+            {t('editor.save')}
+          </Button>
+        )}
       </div>
     </div>
   );

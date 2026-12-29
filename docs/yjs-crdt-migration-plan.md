@@ -337,3 +337,44 @@ collab-server/
 - `y-prosemirror` 与 TipTap Collaboration 扩展文档
 - 项目内既有文档：`docs/realtime-collaboration.md`（旧 STOMP 实现）、`full-notebook-plan.md`（早期 Yjs 规划）
 - 当前代码基线：`frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/fullnotebook/controller/NoteCollabController.java`、`backend/src/main/java/com/fullnotebook/service/NoteService.java`
+
+---
+
+## 13. 实施记录追加：协作权限分级与双表一致性收尾（2026-12-29）
+
+### 13.1 协作权限分级（VIEW / EDIT / ADMIN）
+
+- 数据层：`note_collaborators` 新增 `permission VARCHAR(20) NOT NULL DEFAULT 'EDIT'`；`schema.sql` 同步更新，并通过后端 `SchemaMigrationRunner`（检查 `information_schema.columns` 后按需 `ALTER TABLE`）自动为存量表补列，存量协作者默认 `EDIT` 保持原行为。
+- 角色语义：
+  - `OWNER`（作者固有）：编辑正文/标签/标题，增删改协作者，可授予/变更/移除 `ADMIN`，删除/收藏/归档。
+  - `ADMIN`：编辑正文与标签，可添加 `VIEW`/`EDIT` 协作者并调整非管理员的权限；不能授予/撤销/移除 `ADMIN`（仅所有者）。
+  - `EDIT`：可协同编辑正文、标签、标题；不可管理协作者，不可删除/收藏/归档。
+  - `VIEW`：只读浏览、接收实时更新、查看光标、导出；REST `PUT /api/notes/{id}` 返回 403，协同连接以只读接入。
+- 接口与 DTO：`NoteDTO.myPermission` 返回当前用户角色（`OWNER/ADMIN/EDIT/VIEW`）；`POST /{id}/collaborators` 支持 `permission`；新增 `PUT /{id}/collaborators/{collaboratorId}` 修改角色；协作者列表项附带 `permission`。
+- 协同服务强制只读：Hocuspocus `onAuthenticate` 查询角色，`VIEW` 时设置 `connectionConfig.readOnly = true`，由 Hocuspocus 在服务端直接拒绝该连接的 `messageYjsUpdate` / `SyncStep2` 写入（客户端无法绕过）。
+
+### 13.2 在线权限变更立即生效
+
+- 发现 Hocuspocus `closeConnections` 只发送协议层 `CLOSE` 消息、不断开底层 WebSocket，Provider 默认收到后停在该房间不重连。
+- 前端 `useYjsCollaboration` 的 `onClose` 回调中主动关闭底层 `websocketProvider.webSocket`，触发标准断线重连 → 重新 `onAuthenticate` → 收到最新 scope（`readonly` / `read-write`）。
+- 后端修改角色、移除协作者均调用 `CollabNotifier.closeNoteConnections(noteId)`，在线用户在 1~3 秒内自动切换只读/可编辑状态，无需手动刷新。
+
+### 13.3 双表一致性（note_yjs_states ↔ notes.content）
+
+- `collab-server/src/persistence.js` 的 `storeState` 改为**单数据库事务**：同一事务内 upsert `note_yjs_states` 二进制状态，并从当前权威 Y.Doc 的 `default` XML Fragment 序列化出 HTML（`htmlSnapshot.js`，支持标题/段落/粗斜体/下划线/删除线/高亮/链接/列表/任务列表/代码块/表格/图片等）回写 `notes.content`，同时同步非空 `meta.title`。
+- 仅 `fragment.length > 0` 时覆盖 `content`（防止懒迁移前空文档覆盖存量 HTML）；`spreadsheet` 类型不写 HTML 覆盖 JSON 快照。
+- 前端原有的 3 秒防抖 `PUT` 继续保留用于标签/即时标题保存，与 Yjs 收敛同源，不再依赖客户端单独写库保证 `notes.content` 新鲜度。
+
+### 13.4 存量懒迁移幂等
+
+- 新增 `migrateLegacyHtmlOnce(ydoc, html)`：在单个 Yjs 事务内检查并设置 `meta.htmlMigrated`、检查 `fragment.length === 0` 后插入，原子完成。
+- 所有者 `0ms` 立即执行；非所有者延迟 `800 + (userId % 5) * 200` ms 错峰，给先到者的迁移结果留出 Yjs 同步窗口；`VIEW` 角色不执行懒迁移。
+
+### 13.5 验收结果
+
+- 后端 `mvn test` 31 项通过（新增 7 项 VIEW/EDIT/ADMIN 权限用例）；前端 `npx tsc --noEmit --skipLibCheck` 通过。
+- 真实浏览器双账号（Playwright Chromium）验收通过：
+  - `VIEW` 只读横幅与 `contenteditable=false`，能实时看到所有者输入；本地键盘输入不进入正文；REST `PUT` 返回 403。
+  - 所有者将 B 在线升级 `EDIT` → B 自动重连后恢复可编辑，输入实时同步到 A；再通过 ShareModal 下拉改回 `VIEW` → B 自动变回只读。
+  - 拦截浏览器端全部 REST `PUT /api/notes/*` 后，纯 Yjs 编辑仍在约 2~6 秒内由协同服务写进 `notes.content` 的 HTML 与 `note_yjs_states` 二进制。
+  - 两个协作者同时首次打开仅有 HTML 的存量笔记，`meta.htmlMigrated` + 错峰保护下两端正文均只出现一次。

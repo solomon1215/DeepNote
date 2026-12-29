@@ -16,4 +16,6 @@ public class User {
     private String avatar;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    /** 在协作者列表查询中由 note_collaborators.permission 映射 */
+    private String permission;
 }

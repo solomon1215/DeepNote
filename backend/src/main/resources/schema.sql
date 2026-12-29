@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS note_tags (
 CREATE TABLE IF NOT EXISTS note_collaborators (
     note_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
+    permission VARCHAR(20) NOT NULL DEFAULT 'EDIT',
     PRIMARY KEY (note_id, user_id),
     FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE

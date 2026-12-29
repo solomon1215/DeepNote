@@ -44,3 +44,23 @@ export function applyHtmlToYDoc(ydoc: Y.Doc, html: string, field = 'default') {
 export function isYDocEmpty(ydoc: Y.Doc, field = 'default'): boolean {
   return ydoc.getXmlFragment(field).length === 0;
 }
+
+/**
+ * 幂等存量懒迁移：在单个 Yjs 事务内原子地检查标记/正文并写入初始 HTML。
+ * 一旦某个客户端完成迁移并同步给其他人，后续到达的客户端会看到 htmlMigrated 标记或已有正文而跳过。
+ */
+export function migrateLegacyHtmlOnce(ydoc: Y.Doc, html: string, field = 'default'): boolean {
+  if (!html) return false;
+  let applied = false;
+  ydoc.transact(() => {
+    const meta = ydoc.getMap('meta');
+    if (meta.get('htmlMigrated')) return;
+    const fragment = ydoc.getXmlFragment(field);
+    meta.set('htmlMigrated', true);
+    if (fragment.length > 0) return;
+    const json = generateJSON(html, HTML_EXTENSIONS);
+    prosemirrorJSONToYXmlFragment(htmlSchema, json, fragment);
+    applied = true;
+  });
+  return applied;
+}

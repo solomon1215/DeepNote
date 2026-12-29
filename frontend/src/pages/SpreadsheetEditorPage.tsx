@@ -36,17 +36,30 @@ export default function SpreadsheetEditorPage() {
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
-  const { ydoc, provider, color, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
+  const {
+    ydoc,
+    provider,
+    color,
+    isConnected,
+    isSynced,
+    onlineUsers,
+    isAuthenticated: isCollabAuthenticated,
+    isReadOnly: isCollabReadOnly,
+  } = useYjsCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
   });
 
+  const isReadOnly = !isNew && (isCollabAuthenticated ? isCollabReadOnly : note?.myPermission === 'VIEW');
+  const isReadOnlyRef = useRef(isReadOnly);
+  isReadOnlyRef.current = isReadOnly;
+
   // 标题通过 Yjs 与富文本笔记一致地同步
   useEffect(() => {
     if (!ydoc || !note) return;
     const meta = ydoc.getMap<string>('meta');
-    if (!meta.has('title') && note.title) {
+    if (!meta.has('title') && note.title && !isReadOnlyRef.current) {
       ydoc.transact(() => meta.set('title', note.title || ''));
     }
     const syncTitle = () => setTitle(meta.get('title') || '');
@@ -84,7 +97,11 @@ export default function SpreadsheetEditorPage() {
 
     univerAPIRef.current = univerAPI;
     univerAPI.createWorkbook(initData);
-    const detach = attachUniverYjsAdapter({ ydoc, univerAPI });
+    const detach = attachUniverYjsAdapter({
+      ydoc,
+      univerAPI,
+      isReadOnly: () => isReadOnlyRef.current,
+    });
     const detachCursors = attachUniverSheetCursors({
       ydoc,
       provider,
@@ -109,7 +126,7 @@ export default function SpreadsheetEditorPage() {
   }, [note]);
 
   const save = useCallback(async () => {
-    if (!univerAPIRef.current) return;
+    if (isReadOnlyRef.current || !univerAPIRef.current) return;
     setSaveStatus('saving');
 
     const workbook = univerAPIRef.current.getActiveWorkbook();
@@ -144,7 +161,7 @@ export default function SpreadsheetEditorPage() {
 
   // 协同变更（本地或远端）后自动把派生 JSON 快照同步到 notes.content，供列表、搜索与 AI 读取
   useEffect(() => {
-    if (!ydoc || !noteId) return;
+    if (!ydoc || !noteId || isReadOnly) return;
     const root = ydoc.getMap('sheet');
     let timer: ReturnType<typeof setTimeout> | null = null;
     const schedule = () => {
@@ -158,13 +175,15 @@ export default function SpreadsheetEditorPage() {
       if (timer) clearTimeout(timer);
       root.unobserveDeep(schedule);
     };
-  }, [ydoc, noteId]);
+  }, [ydoc, noteId, isReadOnly]);
 
   return (
     <div className="spreadsheet-layout">
       <EditorTopbar
         title={title}
+        readOnly={isReadOnly}
         onTitleChange={(v) => {
+          if (isReadOnly) return;
           setTitle(v);
           setSaveStatus('unsaved');
           if (ydoc) ydoc.getMap<string>('meta').set('title', v);
@@ -189,6 +208,25 @@ export default function SpreadsheetEditorPage() {
             {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
           </div>
         )}
+        {isReadOnly && (
+          <div style={{
+            position: 'absolute',
+            top: 52,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 30,
+            background: '#fffbe6',
+            color: '#ad6800',
+            border: '1px solid #ffe58f',
+            borderRadius: 6,
+            padding: '4px 12px',
+            fontSize: 12,
+            pointerEvents: 'none',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+          }}>
+            🔒 只读模式：你当前不能修改此表格
+          </div>
+        )}
       </div>
 
       {noteId && (
@@ -196,7 +234,8 @@ export default function SpreadsheetEditorPage() {
           open={shareModalOpen}
           onClose={() => setShareModalOpen(false)}
           noteId={noteId}
-          noteAuthorId={currentUserId}
+          noteAuthorId={note?.authorId || 0}
+          myPermission={note?.myPermission}
         />
       )}
     </div>

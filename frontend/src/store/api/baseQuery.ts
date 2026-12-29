@@ -31,6 +31,10 @@ export const baseQueryWithResult = async (args: any, api: any, extraOptions: any
     if (result.error.status === 401) {
       handleUnauthorized();
     }
+    const body = result.error.data as Result<any> | undefined;
+    if (body && typeof body.msg === 'string') {
+      return { error: { status: result.error.status, data: body.msg } };
+    }
     return result;
   }
   const res = result.data as Result<any>;

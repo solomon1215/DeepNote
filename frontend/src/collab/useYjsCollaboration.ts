@@ -31,6 +31,8 @@ export function useYjsCollaboration({ noteId, userId, username }: UseYjsCollabor
   const [session, setSession] = useState<CollabSession | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [isSynced, setIsSynced] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isReadOnly, setIsReadOnly] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<CollabUser[]>([]);
 
   useEffect(() => {
@@ -49,6 +51,16 @@ export function useYjsCollaboration({ noteId, userId, username }: UseYjsCollabor
       document: ydoc,
       onStatus: ({ status }) => setIsConnected(status === 'connected'),
       onSynced: () => setIsSynced(true),
+      onClose: () => {
+        // 服务端 closeConnections（如权限变更/移除协作者）只发协议层 CLOSE 消息，
+        // 底层 WebSocket 仍处于打开状态；主动关闭底层 socket 以触发自动重连和按最新权限重新鉴权。
+        const wsProvider = provider.configuration.websocketProvider;
+        wsProvider.webSocket?.close(1000, 'reauth');
+      },
+      onAuthenticated: ({ scope }) => {
+        setIsAuthenticated(true);
+        setIsReadOnly(scope === 'readonly');
+      },
       onAwarenessChange: (data) => {
         const users: CollabUser[] = [];
         data.states.forEach((state) => {
@@ -77,6 +89,8 @@ export function useYjsCollaboration({ noteId, userId, username }: UseYjsCollabor
       setSession(null);
       setIsConnected(false);
       setIsSynced(false);
+      setIsAuthenticated(false);
+      setIsReadOnly(false);
       setOnlineUsers([]);
     };
   }, [noteId, userId, username]);
@@ -87,6 +101,8 @@ export function useYjsCollaboration({ noteId, userId, username }: UseYjsCollabor
     color: CURSOR_COLORS[userId % CURSOR_COLORS.length],
     isConnected,
     isSynced,
+    isAuthenticated,
+    isReadOnly,
     onlineUsers,
   };
 }

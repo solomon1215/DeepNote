@@ -26,7 +26,7 @@ import SpreadsheetEditorPage from './SpreadsheetEditorPage';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
-import { applyHtmlToYDoc, createBaseExtensions, isYDocEmpty } from '../collab/yjsHtml';
+import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce } from '../collab/yjsHtml';
 import './NoteEditorPage.css';
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
@@ -59,11 +59,25 @@ const NoteEditorPage: React.FC = () => {
   const currentUsername = currentUser.username || 'User';
 
   // 电子表格页会自行建立 Yjs 会话，避免同一页面出现两条连接导致在线人数重复
-  const { ydoc, provider, color, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
+  const {
+    ydoc,
+    provider,
+    color,
+    isConnected,
+    isSynced,
+    onlineUsers,
+    isAuthenticated: isCollabAuthenticated,
+    isReadOnly: isCollabReadOnly,
+  } = useYjsCollaboration({
     noteId: note?.noteType === 'spreadsheet' ? 0 : (noteId || 0),
     userId: currentUserId,
     username: currentUsername,
   });
+
+  // 优先以协同服务握手返回的授权范围判定只读；握手前用 REST 返回的 myPermission 兜底
+  const isReadOnly = !isNew && (isCollabAuthenticated ? isCollabReadOnly : note?.myPermission === 'VIEW');
+  const isReadOnlyRef = useRef(isReadOnly);
+  isReadOnlyRef.current = isReadOnly;
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<any>(null);
   const titleRef = useRef(title);
@@ -77,6 +91,7 @@ const NoteEditorPage: React.FC = () => {
   const { registerSave } = useEditorSave();
 
   const save = useCallback(async () => {
+    if (isReadOnlyRef.current) return;
     const currentTitle = titleRef.current;
     const currentNoteId = noteIdRef.current;
     const currentIsNew = isNewRef.current;
@@ -92,9 +107,10 @@ const NoteEditorPage: React.FC = () => {
         await updateNote({ id: currentNoteId, data: { title: currentTitle, content: html, tags: tagsData } }).unwrap();
       }
       setSaveStatus('saved');
-    } catch {
+    } catch (err: any) {
       setSaveStatus('unsaved');
-      message.error(t('editor.saveError') || '保存失败');
+      const msg = typeof err?.data === 'string' ? err.data : (t('editor.saveError') || '保存失败');
+      message.error(msg);
     }
   }, [saving, isNew, noteId, createNote, updateNote, t, noteTags]);
 
@@ -130,6 +146,7 @@ const NoteEditorPage: React.FC = () => {
     ],
     content: '',
     onUpdate: () => {
+      if (isReadOnlyRef.current) return;
       setSaveStatus('unsaved');
       debouncedSave();
     },
@@ -138,14 +155,15 @@ const NoteEditorPage: React.FC = () => {
   useEffect(() => {
     if (editor) {
       editorRef.current = editor;
+      editor.setEditable(!isReadOnly);
     }
-  }, [editor]);
+  }, [editor, isReadOnly]);
 
   // 标题存入 Y.Map('meta')，与正文一样由 CRDT 同步
   useEffect(() => {
     if (!ydoc || !note) return;
     const meta = ydoc.getMap<string>('meta');
-    if (!meta.has('title') && note.title) {
+    if (!meta.has('title') && note.title && !isReadOnlyRef.current) {
       ydoc.transact(() => meta.set('title', note.title || ''));
     }
     const syncTitle = () => setTitle(meta.get('title') || '');
@@ -158,13 +176,17 @@ const NoteEditorPage: React.FC = () => {
     if (note) setNoteTags(note.tags || []);
   }, [note]);
 
-  // 存量笔记懒迁移：服务端 Yjs 文档为空时，从 notes.content 的 HTML 快照初始化
+  // 存量笔记懒迁移：在 meta.htmlMigrated 事务保护下幂等写入；
+  // 所有者立即执行，非所有者短暂错峰等待对方迁移结果同步过来，避免多人同时首次打开重复插入快照。
   useEffect(() => {
-    if (!ydoc || !isSynced || !note || isNew) return;
-    if (isYDocEmpty(ydoc) && note.content) {
-      applyHtmlToYDoc(ydoc, note.content);
-    }
-  }, [ydoc, isSynced, note?.id]);
+    if (!ydoc || !isSynced || !note || isNew || isReadOnly || !note.content) return;
+    const isOwner = note.authorId === currentUserId;
+    const delay = isOwner ? 0 : 800 + (currentUserId % 5) * 200;
+    const timer = setTimeout(() => {
+      migrateLegacyHtmlOnce(ydoc, note.content || '');
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [ydoc, isSynced, note?.id, note?.authorId, isReadOnly, currentUserId]);
 
   useEffect(() => {
     return () => {
@@ -224,7 +246,9 @@ const NoteEditorPage: React.FC = () => {
     <div className="note-editor-page">
       <EditorTopbar
         title={title}
+        readOnly={isReadOnly}
         onTitleChange={(v) => {
+          if (isReadOnly) return;
           setTitle(v);
           setSaveStatus('unsaved');
           if (ydoc) ydoc.getMap<string>('meta').set('title', v);
@@ -233,13 +257,13 @@ const NoteEditorPage: React.FC = () => {
         saveStatus={saveStatus}
         saving={saving}
         onSave={save}
-        onBack={async () => { await save(); navigate('/'); }}
+        onBack={async () => { if (!isReadOnly) await save(); navigate('/'); }}
         onShare={() => setShareModalOpen(true)}
         onExportMarkdown={() => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML())}
         onExportHtml={() => editor && exportAsHtml(title || t('home.noTitle'), editor.getHTML())}
         onExportPlainText={() => editor && exportAsPlainText(title || t('home.noTitle'), editor.getHTML())}
         hideSaveStatus
-        importItems={[
+        importItems={isReadOnly ? [] : [
           {
             key: 'import-md',
             icon: <ImportOutlined />,
@@ -278,14 +302,14 @@ const NoteEditorPage: React.FC = () => {
           <Tag
             key={tag.id}
             color={tag.color}
-            closable
-            onClose={() => removeTag(tag.id)}
+            closable={!isReadOnly}
+            onClose={() => { if (!isReadOnly) removeTag(tag.id); }}
             style={{ margin: '2px 4px' }}
           >
             {tag.name}
           </Tag>
         ))}
-        {showTagInput ? (
+        {isReadOnly ? null : showTagInput ? (
           <div className="tag-input-wrapper">
             <Input
               size="small"
@@ -335,7 +359,19 @@ const NoteEditorPage: React.FC = () => {
         )}
       </EditorTopbar>
 
-      {editor && <EditorToolbar editor={editor} />}
+      {isReadOnly && (
+        <div className="readonly-banner" style={{
+          padding: '8px 24px',
+          background: 'rgba(255, 152, 0, 0.08)',
+          color: '#ad6800',
+          fontSize: 13,
+          borderBottom: '1px solid rgba(255, 152, 0, 0.2)',
+        }}>
+          🔒 你当前以只读权限查看此笔记，可实时浏览他人协作与导出，不能修改内容
+        </div>
+      )}
+
+      {editor && !isReadOnly && <EditorToolbar editor={editor} />}
 
       <div className="editor-content-wrapper">
         <EditorContent editor={editor} className="editor-content" />
@@ -363,6 +399,7 @@ const NoteEditorPage: React.FC = () => {
         type="file"
         style={{ display: 'none' }}
         onChange={async (e) => {
+          if (isReadOnly) return;
           const file = e.target.files?.[0];
           if (!file || !editor) return;
           try {
@@ -397,6 +434,7 @@ const NoteEditorPage: React.FC = () => {
         onClose={() => setShareModalOpen(false)}
         noteId={noteId || 0}
         noteAuthorId={note?.authorId || 0}
+        myPermission={note?.myPermission}
       />
     </div>
   );

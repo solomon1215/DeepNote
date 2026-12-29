@@ -117,12 +117,12 @@ public class NoteController {
     }
 
     @PostMapping("/{id}/collaborators")
-    @Operation(summary = "添加协作者")
+    @Operation(summary = "添加协作者（可指定 VIEW/EDIT/ADMIN，默认 EDIT）")
     public Result<NoteDTO> addCollaborator(
             @PathVariable Long id,
             @RequestAttribute Long userId,
             @RequestBody CollaboratorRequest request) {
-        return Result.ok(noteService.addCollaborator(id, request.getEmail(), userId));
+        return Result.ok(noteService.addCollaborator(id, request.getEmail(), request.getPermission(), userId));
     }
 
     @GetMapping("/{id}/collaborators")
@@ -131,6 +131,17 @@ public class NoteController {
             @PathVariable Long id,
             @RequestAttribute Long userId) {
         return Result.ok(noteService.getCollaborators(id, userId));
+    }
+
+    @PutMapping("/{id}/collaborators/{collaboratorId}")
+    @Operation(summary = "修改协作者权限（VIEW/EDIT/ADMIN）")
+    public Result<Void> updateCollaboratorPermission(
+            @PathVariable Long id,
+            @PathVariable Long collaboratorId,
+            @RequestAttribute Long userId,
+            @RequestBody CollaboratorRequest request) {
+        noteService.updateCollaboratorPermission(id, collaboratorId, request.getPermission(), userId);
+        return Result.ok();
     }
 
     @DeleteMapping("/{id}/collaborators/{collaboratorId}")
@@ -146,5 +157,6 @@ public class NoteController {
     @lombok.Data
     public static class CollaboratorRequest {
         private String email;
+        private String permission;
     }
 }

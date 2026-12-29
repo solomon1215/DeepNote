@@ -265,7 +265,15 @@ function diffOrderedIds(local: string[], target: string[]) {
 }
 
 /** 挂载双向同步，返回销毁函数。调用前需保证 Univer workbook 已创建且 Yjs 已同步完成。 */
-export function attachUniverYjsAdapter({ ydoc, univerAPI }: { ydoc: Y.Doc; univerAPI: any }): () => void {
+export function attachUniverYjsAdapter({
+  ydoc,
+  univerAPI,
+  isReadOnly,
+}: {
+  ydoc: Y.Doc;
+  univerAPI: any;
+  isReadOnly?: () => boolean;
+}): () => void {
   const { rows, cols, cells } = getSheetMaps(ydoc);
   let applyingRemote = false;
   let remoteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -422,6 +430,11 @@ export function attachUniverYjsAdapter({ ydoc, univerAPI }: { ydoc: Y.Doc; unive
 
   const onCommandExecuted = (event: any) => {
     if (applyingRemote || event.options?.fromCollab || event.options?.onlyLocal) return;
+    if (isReadOnly?.()) {
+      // 只读用户本地误操作：不写入 Y.Doc，并用当前 Yjs 真值回弹覆盖本地视图
+      scheduleRemoteApply({ origin: 'readonly-revert' } as unknown as Y.Transaction);
+      return;
+    }
     const target = getTarget();
     if (!target) return;
     const params = event.params || {};

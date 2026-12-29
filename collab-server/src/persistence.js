@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { serializeDocToHtml } from './htmlSnapshot.js';
 
 export function createPersistence(pool) {
   return {
@@ -13,15 +14,51 @@ export function createPersistence(pool) {
       return new Uint8Array(rows[0].state);
     },
 
+    /**
+     * 落盘 CRDT 二进制状态，并在同一数据库事务内回写派生的 notes.content HTML 快照与标题，
+     * 保证 note_yjs_states 与 notes.content 由同一版本 Y.Doc 产出，避免两端各自写入造成长期不一致。
+     * 电子表格（spreadsheet）的 notes.content 为 JSON 工作簿快照，此处只写 note_yjs_states。
+     */
     async storeState(documentName, document) {
       const noteId = Number(documentName);
       if (!Number.isInteger(noteId) || noteId <= 0) return;
       const update = Y.encodeStateAsUpdate(document);
-      await pool.execute(
-        `INSERT INTO note_yjs_states (note_id, state) VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE state = VALUES(state), updated_at = NOW()`,
-        [noteId, Buffer.from(update)]
-      );
+      const fragment = document.getXmlFragment('default');
+      const metaTitle = document.getMap('meta').get('title');
+
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.execute(
+          `INSERT INTO note_yjs_states (note_id, state) VALUES (?, ?)
+           ON DUPLICATE KEY UPDATE state = VALUES(state), updated_at = NOW()`,
+          [noteId, Buffer.from(update)]
+        );
+
+        const [rows] = await conn.execute('SELECT note_type FROM notes WHERE id = ? LIMIT 1', [noteId]);
+        if (rows.length && rows[0].note_type !== 'spreadsheet') {
+          const hasContent = fragment.length > 0;
+          const html = hasContent ? serializeDocToHtml(document, 'default') : null;
+          const title = typeof metaTitle === 'string' && metaTitle.trim() ? metaTitle : null;
+          if (html !== null || title !== null) {
+            await conn.execute(
+              `UPDATE notes SET
+                 content = IF(? IS NOT NULL, ?, content),
+                 title = IF(? IS NOT NULL, ?, title),
+                 updated_at = NOW()
+               WHERE id = ?`,
+              [html, html, title, title, noteId]
+            );
+          }
+        }
+
+        await conn.commit();
+      } catch (err) {
+        await conn.rollback();
+        throw err;
+      } finally {
+        conn.release();
+      }
     },
   };
 }

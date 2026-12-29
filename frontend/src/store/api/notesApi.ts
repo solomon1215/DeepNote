@@ -13,6 +13,7 @@ export interface Note {
   createdAt: string;
   updatedAt: string;
   tags: { id: number; name: string; color: string }[];
+  myPermission?: 'OWNER' | 'ADMIN' | 'EDIT' | 'VIEW' | null;
 }
 
 export interface Collaborator {
@@ -20,6 +21,7 @@ export interface Collaborator {
   username: string;
   email: string;
   avatar: string | null;
+  permission?: 'VIEW' | 'EDIT' | 'ADMIN';
 }
 
 export const notesApi = createApi({
@@ -75,11 +77,19 @@ export const notesApi = createApi({
       query: (noteId) => `/notes/${noteId}/collaborators`,
       providesTags: ['Notes'],
     }),
-    addCollaborator: builder.mutation<Note, { noteId: number; email: string }>({
-      query: ({ noteId, email }) => ({
+    addCollaborator: builder.mutation<Note, { noteId: number; email: string; permission?: string }>({
+      query: ({ noteId, email, permission }) => ({
         url: `/notes/${noteId}/collaborators`,
         method: 'POST',
-        body: { email },
+        body: { email, permission },
+      }),
+      invalidatesTags: ['Notes'],
+    }),
+    updateCollaboratorPermission: builder.mutation<void, { noteId: number; collaboratorId: number; permission: string }>({
+      query: ({ noteId, collaboratorId, permission }) => ({
+        url: `/notes/${noteId}/collaborators/${collaboratorId}`,
+        method: 'PUT',
+        body: { permission },
       }),
       invalidatesTags: ['Notes'],
     }),
@@ -119,6 +129,7 @@ export const {
   useSearchNotesQuery,
   useGetCollaboratorsQuery,
   useAddCollaboratorMutation,
+  useUpdateCollaboratorPermissionMutation,
   useRemoveCollaboratorMutation,
   useGetTrashNotesQuery,
   useRestoreNoteMutation,

@@ -89,8 +89,14 @@ public interface NoteMapper {
     @Delete("DELETE FROM notes WHERE id = #{id}")
     int permanentDeleteById(Long id);
 
-    @Insert("INSERT INTO note_collaborators (note_id, user_id) VALUES (#{noteId}, #{userId})")
-    int insertCollaborator(@Param("noteId") Long noteId, @Param("userId") Long userId);
+    @Insert("INSERT INTO note_collaborators (note_id, user_id, permission) VALUES (#{noteId}, #{userId}, #{permission})")
+    int insertCollaborator(@Param("noteId") Long noteId, @Param("userId") Long userId, @Param("permission") String permission);
+
+    @Update("UPDATE note_collaborators SET permission = #{permission} WHERE note_id = #{noteId} AND user_id = #{userId}")
+    int updateCollaboratorPermission(@Param("noteId") Long noteId, @Param("userId") Long userId, @Param("permission") String permission);
+
+    @Select("SELECT permission FROM note_collaborators WHERE note_id = #{noteId} AND user_id = #{userId}")
+    String findCollaboratorPermission(@Param("noteId") Long noteId, @Param("userId") Long userId);
 
     @Delete("DELETE FROM note_collaborators WHERE note_id = #{noteId} AND user_id = #{userId}")
     int removeCollaborator(@Param("noteId") Long noteId, @Param("userId") Long userId);
@@ -99,7 +105,7 @@ public interface NoteMapper {
     int isCollaborator(@Param("noteId") Long noteId, @Param("userId") Long userId);
 
     @Select("""
-        SELECT u.id, u.username, u.email, u.avatar
+        SELECT u.id, u.username, u.email, u.avatar, nc.permission
         FROM users u
         JOIN note_collaborators nc ON u.id = nc.user_id
         WHERE nc.note_id = #{noteId}

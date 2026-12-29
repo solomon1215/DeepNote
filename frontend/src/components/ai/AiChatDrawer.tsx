@@ -224,6 +224,10 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
   };
 
   const handleApplyProposal = async (msgId: string, proposal: NonNullable<ChatMessage['pendingUpdate']>) => {
+    if (currentNoteData?.id === proposal.noteId && currentNoteData.myPermission === 'VIEW') {
+      message.warning('你是该笔记的只读协作者，无法应用修改');
+      return;
+    }
     try {
       const ydoc = getActiveYjsSession(proposal.noteId);
       if (ydoc) {

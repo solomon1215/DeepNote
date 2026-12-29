@@ -37,6 +37,9 @@ public class NoteDTO {
     @Schema(description = "是否归档")
     private Boolean isArchived;
 
+    @Schema(description = "当前用户对该笔记的权限", example = "OWNER", allowableValues = {"OWNER", "ADMIN", "EDIT", "VIEW"})
+    private String myPermission;
+
     @Schema(description = "创建时间")
     private LocalDateTime createdAt;
 

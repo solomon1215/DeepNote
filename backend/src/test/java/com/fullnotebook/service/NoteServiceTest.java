@@ -222,4 +222,93 @@ class NoteServiceTest {
         assertNotNull(result);
         verify(noteMapper).insertNoteTag(eq(2L), eq(1L));
     }
+
+    @Test
+    void updateNote_viewCollaborator_shouldThrowForbidden() {
+        NoteDTO inputDto = new NoteDTO();
+        inputDto.setTitle("Changed by VIEW");
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.findCollaboratorPermission(1L, 2L)).thenReturn("VIEW");
+
+        AppException ex = assertThrows(AppException.class, () -> noteService.updateNote(1L, 2L, inputDto));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(noteMapper, never()).update(any(Note.class));
+    }
+
+    @Test
+    void updateNote_editCollaborator_shouldSucceed() {
+        NoteDTO inputDto = new NoteDTO();
+        inputDto.setTitle("Changed by EDIT");
+        inputDto.setContent("Content");
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.findCollaboratorPermission(1L, 2L)).thenReturn("EDIT");
+        when(noteMapper.isCollaborator(1L, 2L)).thenReturn(1);
+        when(noteMapper.update(any(Note.class))).thenReturn(1);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        NoteDTO result = noteService.updateNote(1L, 2L, inputDto);
+        assertNotNull(result);
+        verify(noteMapper).update(any(Note.class));
+    }
+
+    @Test
+    void addCollaborator_withViewPermission_shouldInsertView() {
+        User target = User.builder().id(3L).email("viewer@example.com").build();
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(userMapper.findByEmail("viewer@example.com")).thenReturn(target);
+        when(noteMapper.isCollaborator(1L, 3L)).thenReturn(0);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        noteService.addCollaborator(1L, "viewer@example.com", "view", 1L);
+
+        verify(noteMapper).insertCollaborator(1L, 3L, "VIEW");
+    }
+
+    @Test
+    void updateCollaboratorPermission_ownerDowngradeToView_shouldCloseConnections() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.findCollaboratorPermission(1L, 2L)).thenReturn("EDIT");
+
+        noteService.updateCollaboratorPermission(1L, 2L, "VIEW", 1L);
+
+        verify(noteMapper).updateCollaboratorPermission(1L, 2L, "VIEW");
+        verify(collabNotifier).closeNoteConnections(1L);
+    }
+
+    @Test
+    void updateCollaboratorPermission_editRoleCannotManage_shouldThrowForbidden() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.findCollaboratorPermission(1L, 2L)).thenReturn("EDIT");
+
+        AppException ex = assertThrows(AppException.class,
+                () -> noteService.updateCollaboratorPermission(1L, 3L, "VIEW", 2L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(noteMapper, never()).updateCollaboratorPermission(anyLong(), anyLong(), anyString());
+    }
+
+    @Test
+    void updateCollaboratorPermission_adminCannotGrantAdmin_shouldThrowForbidden() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.findCollaboratorPermission(1L, 2L)).thenReturn("ADMIN");
+        when(noteMapper.findCollaboratorPermission(1L, 3L)).thenReturn("EDIT");
+
+        AppException ex = assertThrows(AppException.class,
+                () -> noteService.updateCollaboratorPermission(1L, 3L, "ADMIN", 2L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+    }
+
+    @Test
+    void addCollaborator_adminManagerCanAddViewCollaborator() {
+        User target = User.builder().id(4L).email("newviewer@example.com").build();
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.findCollaboratorPermission(1L, 2L)).thenReturn("ADMIN");
+        when(userMapper.findByEmail("newviewer@example.com")).thenReturn(target);
+        when(noteMapper.isCollaborator(1L, 4L)).thenReturn(0);
+        when(noteMapper.isCollaborator(1L, 2L)).thenReturn(1);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        noteService.addCollaborator(1L, "newviewer@example.com", "VIEW", 2L);
+
+        verify(noteMapper).insertCollaborator(1L, 4L, "VIEW");
+    }
 }

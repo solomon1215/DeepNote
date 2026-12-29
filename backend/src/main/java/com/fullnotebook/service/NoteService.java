@@ -48,6 +48,51 @@ public class NoteService {
         requireReadableNote(noteId, userId);
     }
 
+    /** 返回用户在指定笔记上的角色：OWNER / ADMIN / EDIT / VIEW / null（无权） */
+    public String resolveRole(Note note, Long userId) {
+        if (userId != null && note.getAuthorId().equals(userId)) {
+            return "OWNER";
+        }
+        String role = noteMapper.findCollaboratorPermission(note.getId(), userId);
+        if (role != null && !role.isBlank()) {
+            return role.toUpperCase();
+        }
+        // 兼容历史存量行 permission 为空的情况
+        if (noteMapper.isCollaborator(note.getId(), userId) > 0) {
+            return "EDIT";
+        }
+        return null;
+    }
+
+    public Note requireWritableNote(Long noteId, Long userId) {
+        Note note = requireNote(noteId);
+        String role = resolveRole(note, userId);
+        if (role == null) {
+            throw AppException.forbidden("无权访问该笔记");
+        }
+        if ("VIEW".equals(role)) {
+            throw AppException.forbidden("只读协作者无权修改笔记");
+        }
+        return note;
+    }
+
+    private Note requireCollaboratorManager(Long noteId, Long userId) {
+        Note note = requireNote(noteId);
+        String role = resolveRole(note, userId);
+        if (!"OWNER".equals(role) && !"ADMIN".equals(role)) {
+            throw AppException.forbidden("只有所有者或管理员可管理协作者");
+        }
+        return note;
+    }
+
+    private String normalizePermission(String permission) {
+        String value = (permission == null || permission.isBlank()) ? "EDIT" : permission.trim().toUpperCase();
+        if (!List.of("VIEW", "EDIT", "ADMIN").contains(value)) {
+            throw AppException.badRequest("无效的权限类型，仅支持 VIEW/EDIT/ADMIN");
+        }
+        return value;
+    }
+
     public void assertIsOwner(Long noteId, Long userId) {
         Note note = requireNote(noteId);
         if (!note.getAuthorId().equals(userId)) {
@@ -57,26 +102,26 @@ public class NoteService {
 
     public List<NoteDTO> getNotes(Long userId) {
         List<Note> notes = noteMapper.findByUserId(userId);
-        return notes.stream().map(this::toDTO).collect(Collectors.toList());
+        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
     }
 
     public List<NoteDTO> getFavoriteNotes(Long userId) {
         List<Note> notes = noteMapper.findFavoritesByUserId(userId);
-        return notes.stream().map(this::toDTO).collect(Collectors.toList());
+        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
     }
 
     public List<NoteDTO> getCollaboratedNotes(Long userId) {
         List<Note> notes = noteMapper.findCollaboratedByUserId(userId);
-        return notes.stream().map(this::toDTO).collect(Collectors.toList());
+        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
     }
 
     public List<NoteDTO> getArchivedNotes(Long userId) {
         List<Note> notes = noteMapper.findArchivedByUserId(userId);
-        return notes.stream().map(this::toDTO).collect(Collectors.toList());
+        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
     }
 
     public NoteDTO getNote(Long noteId, Long userId) {
-        return toDTO(requireReadableNote(noteId, userId));
+        return toDTO(requireReadableNote(noteId, userId), userId);
     }
 
     @Transactional
@@ -106,7 +151,7 @@ public class NoteService {
 
     @Transactional
     public NoteDTO updateNote(Long noteId, Long userId, NoteDTO dto) {
-        Note note = requireReadableNote(noteId, userId);
+        Note note = requireWritableNote(noteId, userId);
 
         note.setTitle(dto.getTitle());
         note.setNoteType(dto.getNoteType() != null ? dto.getNoteType() : note.getNoteType());
@@ -131,7 +176,7 @@ public class NoteService {
 
     public List<NoteDTO> getTrashNotes(Long userId) {
         List<Note> notes = noteMapper.findDeletedByUserId(userId);
-        return notes.stream().map(this::toDTO).collect(Collectors.toList());
+        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
     }
 
     public NoteDTO restoreNote(Long noteId, Long userId) {
@@ -161,13 +206,17 @@ public class NoteService {
 
     public List<NoteDTO> searchNotes(Long userId, String keyword) {
         List<Note> notes = noteMapper.searchByKeyword(userId, keyword);
-        return notes.stream().map(this::toDTO).collect(Collectors.toList());
+        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
     }
 
     @Transactional
-    public NoteDTO addCollaborator(Long noteId, String email, Long requesterId) {
-        assertIsOwner(noteId, requesterId);
-        Note note = requireNote(noteId);
+    public NoteDTO addCollaborator(Long noteId, String email, String permission, Long requesterId) {
+        Note note = requireCollaboratorManager(noteId, requesterId);
+        String operatorRole = resolveRole(note, requesterId);
+        String normalized = normalizePermission(permission);
+        if ("ADMIN".equals(normalized) && !"OWNER".equals(operatorRole)) {
+            throw AppException.forbidden("只有所有者可以授予管理员权限");
+        }
         User user = userMapper.findByEmail(email);
         if (user == null) {
             throw AppException.badRequest("用户不存在");
@@ -178,8 +227,28 @@ public class NoteService {
         if (noteMapper.isCollaborator(noteId, user.getId()) > 0) {
             throw AppException.badRequest("用户已是协作者");
         }
-        noteMapper.insertCollaborator(noteId, user.getId());
+        noteMapper.insertCollaborator(noteId, user.getId(), normalized);
         return getNote(noteId, requesterId);
+    }
+
+    @Transactional
+    public void updateCollaboratorPermission(Long noteId, Long collaboratorId, String permission, Long operatorId) {
+        Note note = requireCollaboratorManager(noteId, operatorId);
+        String operatorRole = resolveRole(note, operatorId);
+        String normalized = normalizePermission(permission);
+        if (note.getAuthorId().equals(collaboratorId)) {
+            throw AppException.badRequest("不能修改所有者的权限");
+        }
+        String currentRole = noteMapper.findCollaboratorPermission(noteId, collaboratorId);
+        if (currentRole == null || currentRole.isBlank()) {
+            throw AppException.badRequest("该用户不是协作者");
+        }
+        if (("ADMIN".equals(normalized) || "ADMIN".equalsIgnoreCase(currentRole)) && !"OWNER".equals(operatorRole)) {
+            throw AppException.forbidden("只有所有者可以变更管理员权限");
+        }
+        noteMapper.updateCollaboratorPermission(noteId, collaboratorId, normalized);
+        // 断开在线连接，使客户端按最新权限重新握手（如降级为 VIEW 立即只读）
+        collabNotifier.closeNoteConnections(noteId);
     }
 
     public List<User> getCollaborators(Long noteId, Long userId) {
@@ -189,7 +258,12 @@ public class NoteService {
 
     @Transactional
     public void removeCollaborator(Long noteId, Long collaboratorId, Long userId) {
-        assertIsOwner(noteId, userId);
+        Note note = requireCollaboratorManager(noteId, userId);
+        String operatorRole = resolveRole(note, userId);
+        String targetRole = noteMapper.findCollaboratorPermission(noteId, collaboratorId);
+        if ("ADMIN".equalsIgnoreCase(targetRole) && !"OWNER".equals(operatorRole)) {
+            throw AppException.forbidden("只有所有者可以移除管理员");
+        }
         noteMapper.removeCollaborator(noteId, collaboratorId);
         collabNotifier.closeNoteConnections(noteId);
     }
@@ -214,7 +288,7 @@ public class NoteService {
         noteMapper.insertNoteTag(noteId, tag.getId());
     }
 
-    private NoteDTO toDTO(Note note) {
+    private NoteDTO toDTO(Note note, Long viewerId) {
         NoteDTO dto = new NoteDTO();
         dto.setId(note.getId());
         dto.setTitle(note.getTitle());
@@ -224,6 +298,7 @@ public class NoteService {
         dto.setAuthorName(note.getAuthorName());
         dto.setIsFavorite(Boolean.TRUE.equals(note.getIsFavorite()));
         dto.setIsArchived(Boolean.TRUE.equals(note.getIsArchived()));
+        dto.setMyPermission(resolveRole(note, viewerId));
         dto.setCreatedAt(note.getCreatedAt());
         dto.setUpdatedAt(note.getUpdatedAt());
 
