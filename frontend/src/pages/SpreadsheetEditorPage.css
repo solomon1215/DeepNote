@@ -17,6 +17,38 @@
   overflow: hidden;
 }
 
+.sheet-cursors-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sheet-remote-cursor {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid;
+  border-radius: 2px;
+  transition: left 80ms ease, top 80ms ease, width 80ms ease, height 80ms ease;
+}
+
+.sheet-remote-cursor__label {
+  position: absolute;
+  top: -18px;
+  left: -2px;
+  max-width: 140px;
+  padding: 1px 5px;
+  border-radius: 3px 3px 3px 0;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
 .spreadsheet-collab-badge {
   position: absolute;
   top: 10px;

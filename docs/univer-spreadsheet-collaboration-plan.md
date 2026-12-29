@@ -220,16 +220,25 @@ const status = collab.getCollaborationStatus(unitId);
 - **远端 → Univer**：`rows`/`cols`/`cells` 的 `observeDeep` 触发增量回放；用公共前缀/后缀 diff 定位增删行列位置（避开 Univer 权限检查的 anchorRow 越界），再用 `executeCommand(..., { fromCollab: true })` 一次性回放单元格差异，本地命令监听器跳过 `fromCollab` 以避免回环。
 - **派生快照**：适配层监听 Yjs 变更，3 秒防抖后把 `workbook.getSnapshot()` 写回 `notes.content`（JSON），供列表预览、搜索、AI 与导出使用。
 
-### 9.4 能力边界
+### 9.4 实时协同光标/选区
 
-- 支持：单元格值/公式/样式、插入与删除行列、在线人数、多人并发编辑与自动合并、存量快照幂等迁移、权限复用。
-- 降级：Univer 开源核心不含完整公式引擎（复杂 Excel 函数不支持）；协同撤销栈只撤销本地操作；并发撤销与富文本光标不在表格范围内；两人同时在同一位置插行/列以 ID 顺序收敛但不保证「谁的行在上」的业务语义。
+新增 `frontend/src/collab/yjsSheetCursors.ts`，与富文本笔记共用同一个 awareness 通道（`sheetCursor` 字段，不落库）：
 
-### 9.5 验收结果（真实双浏览器）
+- **本地 → awareness**：监听 `sheet.operation.set-selections` 命令，把选区起止行列转成稳定 `rowId`/`colId`，连同姓名与颜色写入 awareness，因此插入行列后对方的选区仍锚定在原单元格。
+- **远端 → 覆盖层**：读取 awareness 中其他客户端的 `sheetCursor`，按 ID 反查本地行列下标，再用 Univer 引擎主 canvas（相对覆盖层偏移）+ `viewMain` 视口位置 + 骨架累积行列高度/宽度 + 当前滚动偏移换算屏幕坐标，渲染彩色边框与姓名标签；滚动、骨架重建、行列变化、窗口 resize 时自动重绘。
+- 覆盖层 `pointer-events: none`，不影响单元格点击与选中。
+
+### 9.5 能力边界
+
+- 支持：单元格值/公式/样式、插入与删除行列、在线人数、实时协同光标与选区、多人并发编辑与自动合并、存量快照幂等迁移、权限复用。
+- 降级：Univer 开源核心不含完整公式引擎（复杂 Excel 函数不支持）；协同撤销栈只撤销本地操作；两人同时在同一位置插行/列以 ID 顺序收敛但不保证「谁的行在上」的业务语义。
+
+### 9.6 验收结果（真实双浏览器）
 
 - 两人打开同一表格，右上角「2 人协作中」；A 写 A5、B 写 B5、双方并发写 C5/D5，两端均显示全部 4 个单元格，无 `pageerror`。
 - A 在第 5 行上方插入一行，B 端无权限弹窗，B 端已有内容自动下移到第 6 行，与 A 端一致。
 - `note_yjs_states` 二进制与 `notes.content` 快照均包含双方全部写入，刷新与重开后数据完整。
+- A 选中 A3、B 选中 D7：B 端看到 A 的彩色边框与「表格光标A…」姓名标签精确落在 A3，A 端看到 B 的标签落在 D7；B 插入行后 A 端光标覆盖层实时重绘，无新增页面错误。
 
 ## 参考
 

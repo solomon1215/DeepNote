@@ -4,6 +4,7 @@ import { message } from 'antd';
 import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
 import { attachUniverYjsAdapter, createWorkbookDataFromYjs } from '../collab/yjsSheet';
+import { attachUniverSheetCursors } from '../collab/yjsSheetCursors';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
@@ -28,13 +29,14 @@ export default function SpreadsheetEditorPage() {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const cursorOverlayRef = useRef<HTMLDivElement>(null);
   const univerAPIRef = useRef<any>(null);
 
   const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
-  const { ydoc, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
+  const { ydoc, provider, color, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
@@ -83,14 +85,22 @@ export default function SpreadsheetEditorPage() {
     univerAPIRef.current = univerAPI;
     univerAPI.createWorkbook(initData);
     const detach = attachUniverYjsAdapter({ ydoc, univerAPI });
+    const detachCursors = attachUniverSheetCursors({
+      ydoc,
+      provider,
+      univerAPI,
+      overlay: cursorOverlayRef.current!,
+      user: { userId: currentUserId, name: currentUsername, color },
+    });
 
     return () => {
+      detachCursors();
       detach();
       const workbook = univerAPI.getActiveWorkbook?.();
       if (workbook) univerAPI.disposeUnit?.(workbook.getId());
       univerAPIRef.current = null;
     };
-  }, [ydoc, isSynced, isNew, note?.id]);
+  }, [ydoc, provider, isSynced, isNew, note?.id, currentUserId, currentUsername, color]);
 
   useEffect(() => {
     if (note) {
@@ -172,6 +182,7 @@ export default function SpreadsheetEditorPage() {
 
       <div className="spreadsheet-body">
         <div className="spreadsheet-container" ref={containerRef} />
+        <div className="sheet-cursors-overlay" ref={cursorOverlayRef} />
         {noteId && (
           <div className="spreadsheet-collab-badge">
             <span className={`collab-dot ${isConnected ? 'online' : ''}`} />

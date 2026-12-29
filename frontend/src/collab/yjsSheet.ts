@@ -46,7 +46,7 @@ function fnv1a(input: string): string {
   return (hash >>> 0).toString(36);
 }
 
-function getSheetMaps(ydoc: Y.Doc): SheetMaps {
+export function getSheetMaps(ydoc: Y.Doc): SheetMaps {
   const root = ydoc.getMap<any>('sheet');
   if (!root.get('rows') || !root.get('cols') || !root.get('cells')) {
     ydoc.transact(() => {
@@ -62,7 +62,7 @@ function getSheetMaps(ydoc: Y.Doc): SheetMaps {
   };
 }
 
-function orderedIds(orderMap: Y.Map<number>): string[] {
+export function orderedIds(orderMap: Y.Map<number>): string[] {
   return Array.from(orderMap.entries())
     .sort((a, b) => (a[1] - b[1]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     .map(([id]) => id);
