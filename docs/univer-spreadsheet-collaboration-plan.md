@@ -1,8 +1,12 @@
 # Full Notebook 电子表格（Univer）多人协同改造方案
 
-> 状态：方案设计（未实施）  
-> 基线分支：`feat/yjs-crdt-collaboration`（HEAD `4a546a2`）  
+> 状态：**已实施无授权路线（第 9 节）**；原「方案 A：Univer Pro 协同服务」仅作商业授权备选保留  
+> 基线分支：`feat/yjs-crdt-collaboration`  
 > 适用版本：前端 `@univerjs/presets@0.25.1` / `@univerjs/preset-sheets-core@0.25.1`
+
+---
+
+> **最终落地结论（2026-12-29）**：不采购 Univer Pro 授权。保留 Univer 开源核心（Apache-2.0）做渲染与编辑，新增 `frontend/src/collab/yjsSheet.ts` 适配层，把单元格/行列映射为 Yjs 共享类型，直接复用现有 Hocuspocus 协同服务与 `note_yjs_states` 表。详见第 9 节。
 
 ---
 
@@ -189,6 +193,43 @@ const status = collab.getCollaborationStatus(unitId);
 3. **本机内存**：无页面文件且提交内存紧张，启动 univer-server 前需释放内存或开启虚拟内存。
 4. `enableSingleActiveInstanceLock` 默认开启，需确认业务是否允许同一账号多标签同时编辑。
 5. AI 应用建议、Markdown/HTML 导入若涉及表格笔记，不能直接写 `notes.content`，必须改走 Univer 服务端 Unit API，否则会被协同 revision 覆盖。
+
+## 9. 已实施：Univer 开源核心 + Yjs 适配层（无商业授权）
+
+### 9.1 分层与数据流
+
+| 层 | 责任 | 代码 |
+|---|---|---|
+| 表格层 | Univer 开源核心渲染格子、处理输入与工具栏 | `frontend/src/pages/SpreadsheetEditorPage.tsx` |
+| 适配层 | Univer 命令 ↔ Yjs 共享类型双向映射、存量快照迁移 | `frontend/src/collab/yjsSheet.ts` |
+| 协同层（复用） | JWT 鉴权、作者/协作者权限、房间广播、awareness、二进制落盘 | `collab-server/` + `useYjsCollaboration.ts` + `note_yjs_states` |
+
+两层只通过「读单元格 / 写单元格」对接，后续替换表格库无需改动协同层与后端。
+
+### 9.2 Yjs 数据模型
+
+挂在同一个 `Y.Doc` 的 `sheet` 根 map 下（与富文本笔记的 `default` XML 片段互不干扰）：
+
+- `rows` / `cols`：`Y.Map<number>`，`稳定 ID → 分数 order`。插入行/列时取相邻 order 的中点，空间不足时整体重排；并发插入相同中点时按 ID 字典序稳定排序，不丢不重复。
+- `cells`：`Y.Map<Y.Map<any>>`，key 为 `${rowId}:${colId}`，字段 `v`（值）/ `f`（公式）/ `s`（inline 样式 JSON）。
+- `initHash`：存量快照内容指纹，迁移时由快照内容生成确定性 ID（`r-${hash}-${i}` / `c-${hash}-${j}`），多人同时首次打开一篇老笔记时两边写入相同 key 与相同值，Yjs 合并幂等，不会重复插入。
+
+### 9.3 双向同步机制
+
+- **本地 → Yjs**：监听 `univerAPI.Event.CommandExecuted`，处理 `sheet.command.set-range-values`、`sheet.command.set-style`、插入/删除行列命令，以 `LOCAL_ORIGIN` 写入 Yjs。
+- **远端 → Univer**：`rows`/`cols`/`cells` 的 `observeDeep` 触发增量回放；用公共前缀/后缀 diff 定位增删行列位置（避开 Univer 权限检查的 anchorRow 越界），再用 `executeCommand(..., { fromCollab: true })` 一次性回放单元格差异，本地命令监听器跳过 `fromCollab` 以避免回环。
+- **派生快照**：适配层监听 Yjs 变更，3 秒防抖后把 `workbook.getSnapshot()` 写回 `notes.content`（JSON），供列表预览、搜索、AI 与导出使用。
+
+### 9.4 能力边界
+
+- 支持：单元格值/公式/样式、插入与删除行列、在线人数、多人并发编辑与自动合并、存量快照幂等迁移、权限复用。
+- 降级：Univer 开源核心不含完整公式引擎（复杂 Excel 函数不支持）；协同撤销栈只撤销本地操作；并发撤销与富文本光标不在表格范围内；两人同时在同一位置插行/列以 ID 顺序收敛但不保证「谁的行在上」的业务语义。
+
+### 9.5 验收结果（真实双浏览器）
+
+- 两人打开同一表格，右上角「2 人协作中」；A 写 A5、B 写 B5、双方并发写 C5/D5，两端均显示全部 4 个单元格，无 `pageerror`。
+- A 在第 5 行上方插入一行，B 端无权限弹窗，B 端已有内容自动下移到第 6 行，与 A 端一致。
+- `note_yjs_states` 二进制与 `notes.content` 快照均包含双方全部写入，刷新与重开后数据完整。
 
 ## 参考
 

@@ -58,8 +58,9 @@ const NoteEditorPage: React.FC = () => {
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
+  // 电子表格页会自行建立 Yjs 会话，避免同一页面出现两条连接导致在线人数重复
   const { ydoc, provider, color, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
-    noteId: noteId || 0,
+    noteId: note?.noteType === 'spreadsheet' ? 0 : (noteId || 0),
     userId: currentUserId,
     username: currentUsername,
   });

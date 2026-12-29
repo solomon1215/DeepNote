@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { message } from 'antd';
 import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
+import { attachUniverYjsAdapter, createWorkbookDataFromYjs } from '../collab/yjsSheet';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
@@ -28,19 +29,18 @@ export default function SpreadsheetEditorPage() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const univerAPIRef = useRef<any>(null);
-  const dataLoadedRef = useRef(false);
 
   const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
-  const { ydoc } = useYjsCollaboration({
+  const { ydoc, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
   });
 
-  // 电子表格单元格协同暂不支持，但标题通过 Yjs 与富文本笔记一致地同步
+  // 标题通过 Yjs 与富文本笔记一致地同步
   useEffect(() => {
     if (!ydoc || !note) return;
     const meta = ydoc.getMap<string>('meta');
@@ -54,20 +54,20 @@ export default function SpreadsheetEditorPage() {
   }, [ydoc, note?.id]);
 
   useEffect(() => {
-    if (dataLoadedRef.current) return;
-    if (!containerRef.current) return;
+    if (!ydoc || !isSynced || !containerRef.current) return;
     if (!isNew && note === undefined) return;
 
-    let initData: any = {};
-    if (note?.content) {
+    const getFallbackWorkbookData = () => {
+      if (!note?.content) return {};
       try {
         const raw = note.content.replace(/<[^>]+>/g, '').trim();
-        initData = JSON.parse(raw);
+        return JSON.parse(raw) || {};
       } catch {
-        initData = {};
+        return {};
       }
-    }
+    };
 
+    const initData = createWorkbookDataFromYjs(ydoc, getFallbackWorkbookData);
     const { univerAPI } = createUniver({
       locale: LocaleType.ZH_CN,
       locales: {
@@ -82,8 +82,15 @@ export default function SpreadsheetEditorPage() {
 
     univerAPIRef.current = univerAPI;
     univerAPI.createWorkbook(initData);
-    dataLoadedRef.current = true;
-  }, [note, isNew]);
+    const detach = attachUniverYjsAdapter({ ydoc, univerAPI });
+
+    return () => {
+      detach();
+      const workbook = univerAPI.getActiveWorkbook?.();
+      if (workbook) univerAPI.disposeUnit?.(workbook.getId());
+      univerAPIRef.current = null;
+    };
+  }, [ydoc, isSynced, isNew, note?.id]);
 
   useEffect(() => {
     if (note) {
@@ -122,6 +129,27 @@ export default function SpreadsheetEditorPage() {
     }
   }, [title, isNew, noteId, createNote, updateNote, note]);
 
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  // 协同变更（本地或远端）后自动把派生 JSON 快照同步到 notes.content，供列表、搜索与 AI 读取
+  useEffect(() => {
+    if (!ydoc || !noteId) return;
+    const root = ydoc.getMap('sheet');
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void saveRef.current();
+      }, 3000);
+    };
+    root.observeDeep(schedule);
+    return () => {
+      if (timer) clearTimeout(timer);
+      root.unobserveDeep(schedule);
+    };
+  }, [ydoc, noteId]);
+
   return (
     <div className="spreadsheet-layout">
       <EditorTopbar
@@ -142,7 +170,15 @@ export default function SpreadsheetEditorPage() {
         titlePlaceholder="无标题表格"
       />
 
-      <div className="spreadsheet-container" ref={containerRef} />
+      <div className="spreadsheet-body">
+        <div className="spreadsheet-container" ref={containerRef} />
+        {noteId && (
+          <div className="spreadsheet-collab-badge">
+            <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
+            {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
+          </div>
+        )}
+      </div>
 
       {noteId && (
         <ShareModal
