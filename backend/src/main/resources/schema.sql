@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS notes (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_author_id (author_id),
+    FULLTEXT INDEX ft_notes_search (title, content) WITH PARSER ngram,
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

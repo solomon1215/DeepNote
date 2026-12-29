@@ -46,6 +46,12 @@ public class NoteDTO {
     @Schema(description = "更新时间")
     private LocalDateTime updatedAt;
 
+    @Schema(description = "搜索结果正文摘要（已剥离 HTML）")
+    private String snippet;
+
+    @Schema(description = "全文检索相关度得分")
+    private Double relevanceScore;
+
     @Data
     @Schema(description = "标签信息")
     public static class TagDTO {

@@ -23,4 +23,5 @@ public class Note {
     private List<Tag> tags;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Double relevanceScore;
 }

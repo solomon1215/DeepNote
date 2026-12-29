@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { toggleSidebar, setLanguage, setTheme } from '../../store/slices/appSlice';
 import { useSearchNotesQuery } from '../../store/api/notesApi';
+import HighlightText from '../common/HighlightText';
 import './CollapsibleSidebar.css';
 
 const CollapsibleSidebar: React.FC = () => {
@@ -37,18 +38,22 @@ const CollapsibleSidebar: React.FC = () => {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [activeSearchIndex, setActiveSearchIndex] = useState(-1);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   const { data: searchResults = [], isFetching: searching } = useSearchNotesQuery(debouncedKeyword, {
     skip: debouncedKeyword.length < 1,
   });
+  const visibleResults = searchResults.slice(0, 8);
 
   useEffect(() => {
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     searchTimerRef.current = setTimeout(() => {
-      setDebouncedKeyword(searchKeyword);
-      setShowSearchResults(searchKeyword.length > 0);
+      const trimmed = searchKeyword.trim();
+      setDebouncedKeyword(trimmed);
+      setShowSearchResults(trimmed.length > 0);
+      setActiveSearchIndex(-1);
     }, 300);
     return () => {
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
@@ -68,7 +73,28 @@ const CollapsibleSidebar: React.FC = () => {
   const handleSearchSelect = (noteId: number) => {
     setShowSearchResults(false);
     setSearchKeyword('');
+    setDebouncedKeyword('');
+    setActiveSearchIndex(-1);
     navigate(`/editor/${noteId}`);
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showSearchResults) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSearchIndex((prev) => (visibleResults.length === 0 ? -1 : (prev + 1) % visibleResults.length));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSearchIndex((prev) => (visibleResults.length === 0 ? -1 : (prev <= 0 ? visibleResults.length - 1 : prev - 1)));
+    } else if (e.key === 'Enter') {
+      const target = visibleResults[activeSearchIndex >= 0 ? activeSearchIndex : 0];
+      if (target) {
+        e.preventDefault();
+        handleSearchSelect(target.id);
+      }
+    } else if (e.key === 'Escape') {
+      setShowSearchResults(false);
+    }
   };
 
   useEffect(() => {
@@ -143,7 +169,8 @@ const CollapsibleSidebar: React.FC = () => {
             placeholder={t('sidebar.search')}
             value={searchKeyword}
             onChange={(e) => setSearchKeyword(e.target.value)}
-            onFocus={() => searchKeyword && setShowSearchResults(true)}
+            onFocus={() => searchKeyword.trim() && setShowSearchResults(true)}
+            onKeyDown={handleSearchKeyDown}
           />
           {showSearchResults && (
             <div className="search-results-dropdown">
@@ -152,14 +179,24 @@ const CollapsibleSidebar: React.FC = () => {
               ) : searchResults.length === 0 ? (
                 <div className="search-results-empty">{t('sidebar.noResults')}</div>
               ) : (
-                searchResults.slice(0, 8).map(note => (
+                visibleResults.map((note, idx) => (
                   <div
                     key={note.id}
-                    className="search-result-item"
+                    className={`search-result-item ${idx === activeSearchIndex ? 'active' : ''}`}
                     onClick={() => handleSearchSelect(note.id)}
+                    onMouseEnter={() => setActiveSearchIndex(idx)}
                   >
-                    <FileTextOutlined style={{ color: '#718096', marginRight: 8 }} />
-                    <span className="search-result-title">{note.title || t('home.noTitle')}</span>
+                    <div className="search-result-main">
+                      <FileTextOutlined style={{ color: '#718096', marginRight: 8, flexShrink: 0 }} />
+                      <span className="search-result-title">
+                        <HighlightText text={note.title || t('home.noTitle')} keyword={debouncedKeyword} />
+                      </span>
+                    </div>
+                    {note.snippet && (
+                      <div className="search-result-snippet">
+                        <HighlightText text={note.snippet} keyword={debouncedKeyword} />
+                      </div>
+                    )}
                   </div>
                 ))
               )}

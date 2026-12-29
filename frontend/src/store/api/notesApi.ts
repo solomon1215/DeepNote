@@ -14,6 +14,8 @@ export interface Note {
   updatedAt: string;
   tags: { id: number; name: string; color: string }[];
   myPermission?: 'OWNER' | 'ADMIN' | 'EDIT' | 'VIEW' | null;
+  snippet?: string;
+  relevanceScore?: number;
 }
 
 export interface Collaborator {

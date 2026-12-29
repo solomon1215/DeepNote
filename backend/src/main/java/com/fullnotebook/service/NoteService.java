@@ -9,24 +9,35 @@ import com.fullnotebook.model.Note;
 import com.fullnotebook.model.Tag;
 import com.fullnotebook.model.User;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class NoteService {
 
+    private static final Logger log = LoggerFactory.getLogger(NoteService.class);
+
     private static final String[] DEFAULT_TAG_COLORS =
             {"#1E3A5F", "#FF6B35", "#4CAF50", "#2196F3", "#9C27B0", "#E53E3E", "#00BCD4", "#FF9800"};
+    private static final int SEARCH_LIMIT = 50;
+    private static final int MAX_KEYWORD_LENGTH = 100;
+    private static final int MAX_MATCH_TERMS = 12;
 
     private final NoteMapper noteMapper;
     private final TagMapper tagMapper;
     private final UserMapper userMapper;
     private final CollabNotifier collabNotifier;
+
+    private volatile int ngramTokenSize = -1;
 
     public Note requireNote(Long noteId) {
         Note note = noteMapper.findById(noteId);
@@ -205,8 +216,108 @@ public class NoteService {
     }
 
     public List<NoteDTO> searchNotes(Long userId, String keyword) {
-        List<Note> notes = noteMapper.searchByKeyword(userId, keyword);
-        return notes.stream().map(note -> toDTO(note, userId)).collect(Collectors.toList());
+        if (keyword == null || keyword.isBlank()) {
+            return List.of();
+        }
+        String trimmed = keyword.trim();
+        if (trimmed.length() > MAX_KEYWORD_LENGTH) {
+            trimmed = trimmed.substring(0, MAX_KEYWORD_LENGTH);
+        }
+
+        int tokenSize = resolveNgramTokenSize();
+        List<String> terms = extractSearchTerms(trimmed, tokenSize);
+
+        List<Note> notes;
+        if (!terms.isEmpty()) {
+            String matchQuery = terms.stream().map(t -> "+" + t).collect(Collectors.joining(" "));
+            try {
+                notes = noteMapper.searchByFulltext(userId, matchQuery, SEARCH_LIMIT);
+            } catch (DataAccessException ex) {
+                log.warn("ngram 全文检索失败，降级为 LIKE 搜索: {}", ex.getMessage());
+                notes = noteMapper.searchByKeyword(userId, trimmed, SEARCH_LIMIT);
+            }
+        } else {
+            notes = noteMapper.searchByKeyword(userId, trimmed, SEARCH_LIMIT);
+        }
+
+        final String rawKeyword = trimmed;
+        return notes.stream().map(note -> {
+            NoteDTO dto = toDTO(note, userId);
+            dto.setSnippet(buildSnippet(note.getContent(), terms, rawKeyword));
+            dto.setRelevanceScore(note.getRelevanceScore());
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
+    private int resolveNgramTokenSize() {
+        if (ngramTokenSize < 1) {
+            try {
+                Integer size = noteMapper.getNgramTokenSize();
+                ngramTokenSize = (size == null || size < 1) ? 2 : size;
+            } catch (DataAccessException ex) {
+                ngramTokenSize = 2;
+            }
+        }
+        return ngramTokenSize;
+    }
+
+    /** 拆分并剔除布尔运算符等特殊字符，仅保留长度达到 ngram_token_size 的词元（小写、去重、最多 12 个） */
+    static List<String> extractSearchTerms(String keyword, int tokenSize) {
+        String[] parts = keyword.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+");
+        List<String> terms = new ArrayList<>();
+        for (String part : parts) {
+            if (part.isEmpty() || part.codePointCount(0, part.length()) < tokenSize) {
+                continue;
+            }
+            if (!terms.contains(part)) {
+                terms.add(part);
+            }
+            if (terms.size() >= MAX_MATCH_TERMS) {
+                break;
+            }
+        }
+        return terms;
+    }
+
+    /** 剥离 HTML 标签与常见实体后，围绕首个命中词截取摘要窗口 */
+    static String buildSnippet(String html, List<String> terms, String fallbackKeyword) {
+        if (html == null || html.isBlank()) {
+            return "";
+        }
+        String text = html
+                .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
+                .replaceAll("<[^>]+>", " ")
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (text.isEmpty()) {
+            return "";
+        }
+
+        String lower = text.toLowerCase(Locale.ROOT);
+        int matchPos = -1;
+        for (String term : terms) {
+            int idx = lower.indexOf(term);
+            if (idx >= 0 && (matchPos < 0 || idx < matchPos)) {
+                matchPos = idx;
+            }
+        }
+        if (matchPos < 0 && fallbackKeyword != null && !fallbackKeyword.isBlank()) {
+            matchPos = lower.indexOf(fallbackKeyword.toLowerCase(Locale.ROOT));
+        }
+
+        if (matchPos < 0 || text.length() <= 100) {
+            return text.length() <= 100 ? text : text.substring(0, 100) + "…";
+        }
+        int start = Math.max(0, matchPos - 30);
+        int end = Math.min(text.length(), start + 100);
+        start = Math.max(0, end - 100);
+        return (start > 0 ? "…" : "") + text.substring(start, end) + (end < text.length() ? "…" : "");
     }
 
     @Transactional

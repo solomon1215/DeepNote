@@ -94,8 +94,13 @@
   box-shadow: var(--shadow-lg);
 }
 
-[data-theme="dark"] .search-result-item:hover {
+[data-theme="dark"] .search-result-item:hover,
+[data-theme="dark"] .search-result-item.active {
   background: var(--bg-tertiary);
+}
+
+[data-theme="dark"] .search-result-snippet {
+  color: var(--text-secondary, #a0aec0);
 }
 
 [data-theme="dark"] .search-result-item:not(:last-child) {

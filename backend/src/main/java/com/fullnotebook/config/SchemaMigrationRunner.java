@@ -37,5 +37,36 @@ public class SchemaMigrationRunner implements ApplicationRunner {
             );
             log.info("已为 note_collaborators 增加 permission 列（存量协作者默认 EDIT）");
         }
+
+        ensureFulltextIndex();
+    }
+
+    private void ensureFulltextIndex() {
+        List<String> indexes = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' " +
+                        "AND index_name = 'ft_notes_search' AND index_type = 'FULLTEXT'",
+                String.class
+        );
+        if (!indexes.isEmpty()) {
+            return;
+        }
+        List<String> plugins = jdbcTemplate.queryForList(
+                "SELECT plugin_name FROM information_schema.plugins " +
+                        "WHERE plugin_name = 'ngram' AND plugin_status = 'ACTIVE'",
+                String.class
+        );
+        if (plugins.isEmpty()) {
+            log.warn("未检测到 ACTIVE 状态的 ngram 插件，跳过 ft_notes_search 全文索引（搜索将使用 LIKE 兜底）");
+            return;
+        }
+        try {
+            jdbcTemplate.execute(
+                    "ALTER TABLE notes ADD FULLTEXT INDEX ft_notes_search (title, content) WITH PARSER ngram"
+            );
+            log.info("已为 notes(title, content) 建立 ngram 全文索引 ft_notes_search");
+        } catch (Exception e) {
+            log.warn("创建 ngram 全文索引失败，搜索将降级使用 LIKE：{}", e.getMessage());
+        }
     }
 }

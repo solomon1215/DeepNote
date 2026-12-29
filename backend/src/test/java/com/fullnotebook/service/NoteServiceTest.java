@@ -182,13 +182,85 @@ class NoteServiceTest {
 
     @Test
     void searchNotes_shouldReturnMatchingNotes() {
-        when(noteMapper.searchByKeyword(1L, "Test")).thenReturn(List.of(testNote));
+        testNote.setContent("<p>这是一段包含 Test 关键词的正文内容，用于验证摘要生成。</p>");
+        when(noteMapper.getNgramTokenSize()).thenReturn(2);
+        when(noteMapper.searchByFulltext(1L, "+test", 50)).thenReturn(List.of(testNote));
         when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
 
         List<NoteDTO> results = noteService.searchNotes(1L, "Test");
 
-        assertNotNull(results);
         assertEquals(1, results.size());
+        assertTrue(results.get(0).getSnippet().contains("Test"));
+        assertFalse(results.get(0).getSnippet().contains("<p>"));
+        verify(noteMapper, never()).searchByKeyword(anyLong(), anyString(), anyInt());
+    }
+
+    @Test
+    void searchNotes_multiTermKeyword_buildsBooleanAndQuery() {
+        when(noteMapper.getNgramTokenSize()).thenReturn(2);
+        when(noteMapper.searchByFulltext(eq(1L), anyString(), eq(50))).thenReturn(Collections.emptyList());
+
+        noteService.searchNotes(1L, "人工智能 + Spring \"框架\"");
+
+        verify(noteMapper).searchByFulltext(1L, "+人工智能 +spring +框架", 50);
+    }
+
+    @Test
+    void searchNotes_singleCharKeyword_fallsBackToLike() {
+        when(noteMapper.getNgramTokenSize()).thenReturn(2);
+        when(noteMapper.searchByKeyword(1L, "春", 50)).thenReturn(List.of(testNote));
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        List<NoteDTO> results = noteService.searchNotes(1L, " 春 ");
+
+        assertEquals(1, results.size());
+        verify(noteMapper, never()).searchByFulltext(anyLong(), anyString(), anyInt());
+    }
+
+    @Test
+    void searchNotes_specialCharsOnly_fallsBackToLikeWithoutThrowing() {
+        when(noteMapper.getNgramTokenSize()).thenReturn(2);
+        when(noteMapper.searchByKeyword(1L, "\"()+-*~", 50)).thenReturn(Collections.emptyList());
+
+        List<NoteDTO> results = noteService.searchNotes(1L, "\"()+-*~");
+
+        assertTrue(results.isEmpty());
+        verify(noteMapper, never()).searchByFulltext(anyLong(), anyString(), anyInt());
+    }
+
+    @Test
+    void searchNotes_fulltextError_fallsBackToLike() {
+        when(noteMapper.getNgramTokenSize()).thenReturn(2);
+        when(noteMapper.searchByFulltext(1L, "+全文搜索", 50))
+                .thenThrow(new org.springframework.jdbc.BadSqlGrammarException("test", "sql", new java.sql.SQLException("no ft index")));
+        when(noteMapper.searchByKeyword(1L, "全文搜索", 50)).thenReturn(List.of(testNote));
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        List<NoteDTO> results = noteService.searchNotes(1L, "全文搜索");
+
+        assertEquals(1, results.size());
+        verify(noteMapper).searchByKeyword(1L, "全文搜索", 50);
+    }
+
+    @Test
+    void searchNotes_blankKeyword_returnsEmptyWithoutQuery() {
+        assertTrue(noteService.searchNotes(1L, "   ").isEmpty());
+        assertTrue(noteService.searchNotes(1L, null).isEmpty());
+        verifyNoInteractions(noteMapper);
+    }
+
+    @Test
+    void buildSnippet_centersWindowOnKeywordAndStripsHtml() {
+        String html = "<p>开头</p>" + "<p>这里是中间铺垫文字，用来拉开距离。</p>".repeat(5)
+                + "<p>核心关键词量子计算出现在正文深处&nbsp;&amp;带实体</p>" + "<p>后续补充说明文字</p>".repeat(12);
+
+        String snippet = NoteService.buildSnippet(html, List.of("量子计算"), "量子计算");
+
+        assertTrue(snippet.contains("量子计算"));
+        assertFalse(snippet.contains("<p>"));
+        assertTrue(snippet.contains("&带实体"));
+        assertTrue(snippet.startsWith("…") && snippet.endsWith("…"));
+        assertTrue(snippet.length() <= 104);
     }
 
     @Test

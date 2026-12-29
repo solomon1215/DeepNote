@@ -119,13 +119,31 @@ public interface NoteMapper {
     int deleteNoteTags(Long noteId);
 
     @Select("""
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name,
+               n.is_favorite, n.is_archived, n.created_at, n.updated_at,
+               MATCH(n.title, n.content) AGAINST (#{matchQuery} IN BOOLEAN MODE) AS relevance_score
+        FROM notes n
+        LEFT JOIN users u ON n.author_id = u.id
+        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
+          AND n.is_archived = 0 AND n.is_deleted = 0
+          AND MATCH(n.title, n.content) AGAINST (#{matchQuery} IN BOOLEAN MODE)
+        ORDER BY relevance_score DESC, n.updated_at DESC
+        LIMIT #{limit}
+    """)
+    List<Note> searchByFulltext(@Param("userId") Long userId, @Param("matchQuery") String matchQuery, @Param("limit") int limit);
+
+    @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
           AND n.is_archived = 0 AND n.is_deleted = 0
-          AND (n.title LIKE CONCAT('%', #{keyword}, '%') OR n.content LIKE CONCAT('%', #{keyword}, '%'))
-        ORDER BY n.updated_at DESC
+          AND (LOCATE(#{keyword}, n.title) > 0 OR LOCATE(#{keyword}, n.content) > 0)
+        ORDER BY (LOCATE(#{keyword}, n.title) > 0) DESC, n.updated_at DESC
+        LIMIT #{limit}
     """)
-    List<Note> searchByKeyword(@Param("userId") Long userId, @Param("keyword") String keyword);
+    List<Note> searchByKeyword(@Param("userId") Long userId, @Param("keyword") String keyword, @Param("limit") int limit);
+
+    @Select("SELECT @@global.ngram_token_size")
+    Integer getNgramTokenSize();
 }
