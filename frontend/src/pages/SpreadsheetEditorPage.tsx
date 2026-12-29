@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { message } from 'antd';
 import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
-import { useNoteCollaboration } from '../hooks/useNoteCollaboration';
+import { useYjsCollaboration } from '../collab/useYjsCollaboration';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
@@ -34,21 +34,24 @@ export default function SpreadsheetEditorPage() {
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
-  const handleRemoteContentChange = useCallback((_content: string) => {
-    // Spreadsheet real-time sync not supported yet
-  }, []);
-
-  const handleRemoteTitleChange = useCallback((remoteTitle: string) => {
-    setTitle(remoteTitle);
-  }, []);
-
-  useNoteCollaboration({
+  const { ydoc } = useYjsCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
-    onRemoteContentChange: handleRemoteContentChange,
-    onRemoteTitleChange: handleRemoteTitleChange,
   });
+
+  // 电子表格单元格协同暂不支持，但标题通过 Yjs 与富文本笔记一致地同步
+  useEffect(() => {
+    if (!ydoc || !note) return;
+    const meta = ydoc.getMap<string>('meta');
+    if (!meta.has('title') && note.title) {
+      ydoc.transact(() => meta.set('title', note.title || ''));
+    }
+    const syncTitle = () => setTitle(meta.get('title') || '');
+    syncTitle();
+    meta.observe(syncTitle);
+    return () => meta.unobserve(syncTitle);
+  }, [ydoc, note?.id]);
 
   useEffect(() => {
     if (dataLoadedRef.current) return;
@@ -123,7 +126,11 @@ export default function SpreadsheetEditorPage() {
     <div className="spreadsheet-layout">
       <EditorTopbar
         title={title}
-        onTitleChange={(v) => { setTitle(v); setSaveStatus('unsaved'); }}
+        onTitleChange={(v) => {
+          setTitle(v);
+          setSaveStatus('unsaved');
+          if (ydoc) ydoc.getMap<string>('meta').set('title', v);
+        }}
         saveStatus={saveStatus}
         saving={saving}
         onSave={save}

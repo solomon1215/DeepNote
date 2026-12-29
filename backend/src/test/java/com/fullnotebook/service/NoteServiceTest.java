@@ -35,6 +35,9 @@ class NoteServiceTest {
     @Mock
     private UserMapper userMapper;
 
+    @Mock
+    private CollabNotifier collabNotifier;
+
     @InjectMocks
     private NoteService noteService;
 

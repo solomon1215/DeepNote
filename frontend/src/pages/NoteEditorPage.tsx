@@ -10,13 +10,10 @@ import {
   ImportOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
+import * as Y from 'yjs';
+import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
 import Placeholder from '@tiptap/extension-placeholder';
-import TaskList from '@tiptap/extension-task-list';
-import TaskItem from '@tiptap/extension-task-item';
-import Link from '@tiptap/extension-link';
-import Highlight from '@tiptap/extension-highlight';
-import Typography from '@tiptap/extension-typography';
 import CharacterCount from '@tiptap/extension-character-count';
 import { useTranslation } from 'react-i18next';
 import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
@@ -28,10 +25,12 @@ import ShareModal from '../components/share/ShareModal';
 import SpreadsheetEditorPage from './SpreadsheetEditorPage';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
-import { useNoteCollaboration } from '../hooks/useNoteCollaboration';
+import { useYjsCollaboration } from '../collab/useYjsCollaboration';
+import { applyHtmlToYDoc, createBaseExtensions, isYDocEmpty } from '../collab/yjsHtml';
 import './NoteEditorPage.css';
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
+const EMPTY_YDOC = new Y.Doc();
 
 const NoteEditorPage: React.FC = () => {
   const { t } = useTranslation();
@@ -59,27 +58,11 @@ const NoteEditorPage: React.FC = () => {
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
-  const handleRemoteContentChange = useCallback((content: string) => {
-    if (editorRef.current) {
-      editorRef.current.commands.setContent(content, false);
-    }
-  }, []);
-
-  const handleRemoteTitleChange = useCallback((remoteTitle: string) => {
-    setTitle(remoteTitle);
-  }, []);
-
-  const { broadcastContentChange, broadcastTitleChange, isConnected, onlineUsers } = useNoteCollaboration({
+  const { ydoc, provider, color, isConnected, isSynced, onlineUsers } = useYjsCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
-    onRemoteContentChange: handleRemoteContentChange,
-    onRemoteTitleChange: handleRemoteTitleChange,
   });
-  const broadcastRef = useRef(broadcastContentChange);
-  broadcastRef.current = broadcastContentChange;
-  const broadcastTitleRef = useRef(broadcastTitleChange);
-  broadcastTitleRef.current = broadcastTitleChange;
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<any>(null);
   const titleRef = useRef(title);
@@ -134,28 +117,22 @@ const NoteEditorPage: React.FC = () => {
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
-      }),
+      ...createBaseExtensions(true),
       Placeholder.configure({
         placeholder: t('editor.placeholder') || '开始输入...',
       }),
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      Link.configure({ openOnClick: false }),
-      Highlight,
-      Typography,
       CharacterCount,
+      Collaboration.configure({ document: ydoc ?? EMPTY_YDOC }),
+      ...(provider
+        ? [CollaborationCursor.configure({ provider, user: { name: currentUsername, color } })]
+        : []),
     ],
     content: '',
     onUpdate: () => {
       setSaveStatus('unsaved');
       debouncedSave();
-      if (editorRef.current) {
-        broadcastRef.current(editorRef.current.getHTML(), titleRef.current);
-      }
     },
-  });
+  }, [ydoc, provider]);
 
   useEffect(() => {
     if (editor) {
@@ -163,16 +140,30 @@ const NoteEditorPage: React.FC = () => {
     }
   }, [editor]);
 
+  // 标题存入 Y.Map('meta')，与正文一样由 CRDT 同步
   useEffect(() => {
-    if (note && editor) {
-      setTitle(note.title || '');
-      setNoteTags(note.tags || []);
-      const currentContent = editor.getHTML();
-      if (currentContent !== note.content) {
-        editor.commands.setContent(note.content || '');
-      }
+    if (!ydoc || !note) return;
+    const meta = ydoc.getMap<string>('meta');
+    if (!meta.has('title') && note.title) {
+      ydoc.transact(() => meta.set('title', note.title || ''));
     }
-  }, [note, editor]);
+    const syncTitle = () => setTitle(meta.get('title') || '');
+    syncTitle();
+    meta.observe(syncTitle);
+    return () => meta.unobserve(syncTitle);
+  }, [ydoc, note?.id]);
+
+  useEffect(() => {
+    if (note) setNoteTags(note.tags || []);
+  }, [note]);
+
+  // 存量笔记懒迁移：服务端 Yjs 文档为空时，从 notes.content 的 HTML 快照初始化
+  useEffect(() => {
+    if (!ydoc || !isSynced || !note || isNew) return;
+    if (isYDocEmpty(ydoc) && note.content) {
+      applyHtmlToYDoc(ydoc, note.content);
+    }
+  }, [ydoc, isSynced, note?.id]);
 
   useEffect(() => {
     return () => {
@@ -232,7 +223,12 @@ const NoteEditorPage: React.FC = () => {
     <div className="note-editor-page">
       <EditorTopbar
         title={title}
-        onTitleChange={(v) => { setTitle(v); setSaveStatus('unsaved'); broadcastTitleRef.current(v); }}
+        onTitleChange={(v) => {
+          setTitle(v);
+          setSaveStatus('unsaved');
+          if (ydoc) ydoc.getMap<string>('meta').set('title', v);
+          debouncedSave();
+        }}
         saveStatus={saveStatus}
         saving={saving}
         onSave={save}
@@ -265,7 +261,7 @@ const NoteEditorPage: React.FC = () => {
             <div className="collab-avatars">
               {onlineUsers.map((user, index) => (
                 <img
-                  key={user.userId}
+                  key={user.username}
                   src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`}
                   alt={user.username}
                   className="collab-avatar-stacked"
@@ -379,8 +375,14 @@ const NoteEditorPage: React.FC = () => {
               return;
             }
             setTitle(result.title);
-            editor.commands.setContent(result.content);
+            if (ydoc) {
+              applyHtmlToYDoc(ydoc, result.content);
+              ydoc.getMap<string>('meta').set('title', result.title);
+            } else {
+              editor.commands.setContent(result.content);
+            }
             setSaveStatus('unsaved');
+            debouncedSave();
             message.success(t('import.success'));
           } catch {
             message.error(t('import.error'));

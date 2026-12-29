@@ -26,6 +26,7 @@ public class NoteService {
     private final NoteMapper noteMapper;
     private final TagMapper tagMapper;
     private final UserMapper userMapper;
+    private final CollabNotifier collabNotifier;
 
     public Note requireNote(Long noteId) {
         Note note = noteMapper.findById(noteId);
@@ -190,6 +191,7 @@ public class NoteService {
     public void removeCollaborator(Long noteId, Long collaboratorId, Long userId) {
         assertIsOwner(noteId, userId);
         noteMapper.removeCollaborator(noteId, collaboratorId);
+        collabNotifier.closeNoteConnections(noteId);
     }
 
     private void attachTag(Long noteId, Long userId, NoteDTO.TagDTO tagDto) {

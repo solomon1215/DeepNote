@@ -78,3 +78,10 @@ INSERT IGNORE INTO templates (id, name, description, content, category, icon, is
 (8, '读书笔记', '阅读笔记与感想', '<h2>书籍信息</h2><p>书名：...</p><p>作者：...</p><h2>核心内容</h2><p>...</p><h2>精彩摘录</h2><p>...</p><h2>个人感想</h2><p>...</p>', '个人管理', '📚', 1),
 (9, '笔记', '空白笔记模板', '<p>开始记录...</p>', '基础模板', '📄', 1),
 (10, '待办事项', '简单待办列表', '<h2>待办</h2><ul><li>[ ] 任务1</li><li>[ ] 任务2</li></ul>', '基础模板', '📋', 1);
+
+CREATE TABLE IF NOT EXISTS note_yjs_states (
+    note_id BIGINT NOT NULL PRIMARY KEY,
+    state LONGBLOB NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
