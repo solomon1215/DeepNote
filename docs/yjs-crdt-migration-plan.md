@@ -76,8 +76,9 @@ OT 需要中心服务器理解每种富文本操作的语义并做 `transform`�
   "yjs": "^13.6",
   "@hocuspocus/provider": "^2.15",
   "y-prosemirror": "^1.2",
-  "@tiptap/extension-collaboration": "^3.30.2",
-  "@tiptap/extension-collaboration-cursor": "^3.30.2"
+  "@tiptap/extension-collaboration": "3.30.2",
+  "@tiptap/y-tiptap": "^3.0.7",
+  "@tiptap/html": "3.30.2"
 }
 ```
 
@@ -225,7 +226,7 @@ Node 侧不把 Yjs 转成 HTML（那需要在 Node 复刻与前端一致的 Pros
 
 1. 编辑器在 `ydoc` 就绪后创建，扩展中加入：
    - `Collaboration.configure({ document: ydoc, field: 'default' })`
-   - `CollaborationCursor.configure({ provider, user: { name: currentUsername, color } })`
+   - `CollaborationCursor.configure({ provider, user: { name: currentUsername, color } })`（**实施备注**：npm 上 `@tiptap/extension-collaboration-cursor` 最新仅为 `3.0.0`，其内部使用 `y-prosemirror` 的 `ySyncPluginKey`，与 `@tiptap/extension-collaboration@3.30.2` 使用的 `@tiptap/y-tiptap` 插件键不同，会导致 `y-prosemirror` 抛 `Cannot read properties of undefined (reading 'doc')` 使编辑器白屏；当前实现暂不启用该扩展，在线用户仍由 awareness 提供，待官方发布匹配版本后再补实时光标）
    - `StarterKit.configure({ heading: { levels: [1, 2, 3] }, undoRedo: false })`
    - 创建 `new Y.UndoManager(ydoc.getXmlFragment('default'))` 绑定本地撤销重做（TipTap 3 中 StarterKit 内置扩展名为 `undoRedo`）
 2. 标题放入 `Y.Map('meta')`：`titleMap.set('title', v)` 与 `titleMap.observe(...)`，不再走 STOMP `title` 消息；首入时若 `meta.title` 为空则从 `note.title` 初始化。
