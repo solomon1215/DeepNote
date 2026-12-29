@@ -38,6 +38,9 @@ class NoteServiceTest {
     @Mock
     private CollabNotifier collabNotifier;
 
+    @Mock
+    private FileAssetService fileAssetService;
+
     @InjectMocks
     private NoteService noteService;
 

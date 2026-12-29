@@ -24,6 +24,7 @@ import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
 import SpreadsheetEditorPage from './SpreadsheetEditorPage';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
+import { uploadImageFile } from '../utils/imageUpload';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
 import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHtmlToYDoc } from '../collab/yjsHtml';
@@ -92,6 +93,8 @@ const NoteEditorPage: React.FC = () => {
   noteTagsRef.current = noteTags;
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
+  // 新建笔记首次落库后 history.replaceState 不会触发路由重挂载，用 ref 记录真实 ID 供图片归属使用
+  const createdNoteIdRef = useRef<number | null>(null);
   const isNewRef = useRef(isNew);
   isNewRef.current = isNew;
   const { registerSave } = useEditorSave();
@@ -108,6 +111,7 @@ const NoteEditorPage: React.FC = () => {
     try {
       if (currentIsNew || !currentNoteId) {
         const created = await createNote({ title: currentTitle, content: html, tags: tagsData }).unwrap();
+        createdNoteIdRef.current = created.id;
         window.history.replaceState(null, '', `/editor/${created.id}`);
       } else {
         await updateNote({ id: currentNoteId, data: { title: currentTitle, content: html, tags: tagsData } }).unwrap();
@@ -138,6 +142,47 @@ const NoteEditorPage: React.FC = () => {
     });
   }, [registerSave]);
 
+  // 上传一批图片并一次性插入编辑器（顺序上传保持文件顺序，避免 Yjs 里残留占位节点）
+  const imageFilesHandlerRef = useRef<(files: File[], insertPos?: number | null) => void>(() => {});
+  imageFilesHandlerRef.current = (files: File[], insertPos?: number | null) => {
+    if (isReadOnlyRef.current || files.length === 0) return;
+    const batch = files.slice(0, 5);
+    if (files.length > 5) {
+      message.info('单次最多上传 5 张图片');
+    }
+    message.loading({ content: '图片上传中...', key: 'note-image-upload', duration: 0 });
+    (async () => {
+      const targetNoteId = noteIdRef.current ?? createdNoteIdRef.current ?? undefined;
+      const nodes: { type: 'image'; attrs: { src: string; alt: string } }[] = [];
+      let firstError = '';
+      for (const file of batch) {
+        try {
+          const url = await uploadImageFile(file, targetNoteId);
+          nodes.push({ type: 'image', attrs: { src: url, alt: file.name } });
+        } catch (err: any) {
+          if (!firstError) firstError = err?.message || '图片上传失败';
+        }
+      }
+      const ed = editorRef.current;
+      if (ed && nodes.length > 0) {
+        if (insertPos != null) {
+          ed.chain().focus().insertContentAt(insertPos, nodes).run();
+        } else {
+          ed.chain().focus().insertContent(nodes).run();
+        }
+      }
+      if (firstError) {
+        message.error({ content: firstError, key: 'note-image-upload' });
+      } else {
+        message.success({ content: '图片已插入', key: 'note-image-upload' });
+      }
+    })();
+  };
+
+  const handleToolbarImageUpload = useCallback((file: File) => {
+    return uploadImageFile(file, noteIdRef.current ?? createdNoteIdRef.current ?? undefined);
+  }, []);
+
   const editor = useEditor({
     extensions: [
       ...createBaseExtensions(true),
@@ -151,6 +196,33 @@ const NoteEditorPage: React.FC = () => {
         : []),
     ],
     content: '',
+    editorProps: {
+      handlePaste: (view, event) => {
+        if (isReadOnlyRef.current || !view.editable) return false;
+        const dt = event.clipboardData;
+        if (!dt) return false;
+        let files = Array.from(dt.files || []).filter(f => f.type.startsWith('image/'));
+        if (files.length === 0) {
+          files = Array.from(dt.items || [])
+            .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
+            .map(i => i.getAsFile())
+            .filter((f): f is File => !!f);
+        }
+        if (files.length === 0) return false;
+        event.preventDefault();
+        imageFilesHandlerRef.current(files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved || isReadOnlyRef.current || !view.editable) return false;
+        const files = Array.from(event.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
+        if (files.length === 0) return false;
+        event.preventDefault();
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null;
+        imageFilesHandlerRef.current(files, pos);
+        return true;
+      },
+    },
     onUpdate: () => {
       if (isReadOnlyRef.current) return;
       setSaveStatus('unsaved');
@@ -429,7 +501,7 @@ const NoteEditorPage: React.FC = () => {
         </div>
       )}
 
-      {editor && !isReadOnly && <EditorToolbar editor={editor} />}
+      {editor && !isReadOnly && <EditorToolbar editor={editor} onUploadImage={handleToolbarImageUpload} />}
 
       <div className="editor-content-wrapper">
         <EditorContent editor={editor} className="editor-content" />

@@ -52,6 +52,9 @@ services:
       APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-http://localhost:3000}
       COLLAB_ADMIN_URL: http://collab:1235
       COLLAB_INTERNAL_TOKEN: ${COLLAB_INTERNAL_TOKEN:-}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_data:/app/uploads
     networks:
       - fullnotebook
 
@@ -81,6 +84,7 @@ services:
 volumes:
   mysql_data:
   redis_data:
+  uploads_data:
 
 networks:
   fullnotebook:

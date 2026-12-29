@@ -114,6 +114,7 @@ const CollapsibleSidebar: React.FC = () => {
   };
 
   const handleLogout = () => {
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {});
     localStorage.removeItem('notebook-token');
     localStorage.removeItem('notebook-user');
     navigate('/login');

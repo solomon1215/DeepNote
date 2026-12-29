@@ -19,19 +19,38 @@ public class AuthController {
 
     private final AuthService authService;
     private final LoginRateLimiter loginRateLimiter;
+    private final com.fullnotebook.security.AuthCookieSupport authCookieSupport;
 
     @PostMapping("/login")
     @Operation(summary = "用户登录")
     public Result<AuthDTO.AuthResponse> login(
             @Valid @RequestBody AuthDTO.LoginRequest request,
-            HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest,
+            jakarta.servlet.http.HttpServletResponse response) {
         loginRateLimiter.check(httpRequest.getRemoteAddr() + ":" + request.getEmail());
-        return Result.ok(authService.login(request));
+        AuthDTO.AuthResponse result = authService.login(request);
+        writeCookie(response, authCookieSupport.buildLoginCookie(result.getToken()));
+        return Result.ok(result);
     }
 
     @PostMapping("/register")
     @Operation(summary = "用户注册")
-    public Result<AuthDTO.AuthResponse> register(@Valid @RequestBody AuthDTO.RegisterRequest request) {
-        return Result.ok(authService.register(request));
+    public Result<AuthDTO.AuthResponse> register(
+            @Valid @RequestBody AuthDTO.RegisterRequest request,
+            jakarta.servlet.http.HttpServletResponse response) {
+        AuthDTO.AuthResponse result = authService.register(request);
+        writeCookie(response, authCookieSupport.buildLoginCookie(result.getToken()));
+        return Result.ok(result);
+    }
+
+    @PostMapping("/logout")
+    @Operation(summary = "退出登录并清除图片读取 Cookie")
+    public Result<Void> logout(jakarta.servlet.http.HttpServletResponse response) {
+        writeCookie(response, authCookieSupport.buildClearCookie());
+        return Result.ok();
+    }
+
+    private void writeCookie(jakarta.servlet.http.HttpServletResponse response, String setCookieValue) {
+        response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, setCookieValue);
     }
 }

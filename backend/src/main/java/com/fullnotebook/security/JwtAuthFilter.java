@@ -24,6 +24,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final JwtProvider jwtProvider;
+    private final AuthCookieSupport authCookieSupport;
 
     public static void writeErrorResponse(HttpServletResponse response, HttpStatus status, String message)
             throws IOException {
@@ -44,18 +45,28 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);
             if (jwtProvider.validateToken(token)) {
-                Long userId = jwtProvider.getUserIdFromToken(token);
-                request.setAttribute("userId", userId);
-                UsernamePasswordAuthenticationToken auth =
-                        new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList());
-                SecurityContextHolder.getContext().setAuthentication(auth);
+                authenticate(request, token);
             } else if (isProtectedApi(request)) {
                 writeErrorResponse(response, HttpStatus.UNAUTHORIZED, "登录已过期，请重新登录");
                 return;
             }
+        } else {
+            // 浏览器原生 <img> 请求无法携带 Authorization 头，回退读取 HttpOnly Cookie
+            String cookieToken = authCookieSupport.extractTokenFromRequest(request);
+            if (cookieToken != null && jwtProvider.validateToken(cookieToken)) {
+                authenticate(request, cookieToken);
+            }
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void authenticate(jakarta.servlet.http.HttpServletRequest request, String token) {
+        Long userId = jwtProvider.getUserIdFromToken(token);
+        request.setAttribute("userId", userId);
+        UsernamePasswordAuthenticationToken auth =
+                new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList());
+        SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
     private boolean isProtectedApi(HttpServletRequest request) {

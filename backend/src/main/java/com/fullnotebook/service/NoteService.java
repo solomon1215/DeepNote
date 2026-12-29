@@ -44,6 +44,7 @@ public class NoteService {
     private final TagMapper tagMapper;
     private final UserMapper userMapper;
     private final CollabNotifier collabNotifier;
+    private final FileAssetService fileAssetService;
 
     private volatile int ngramTokenSize = -1;
 
@@ -185,6 +186,7 @@ public class NoteService {
                 .build();
 
         noteMapper.insert(note);
+        fileAssetService.claimUnboundImages(userId, note.getId(), note.getContent());
 
         if (dto.getTags() != null) {
             for (NoteDTO.TagDTO tagDto : dto.getTags()) {
@@ -204,6 +206,7 @@ public class NoteService {
         note.setContent(dto.getContent());
         note.setContentText(PlainTextExtractor.extract(note.getNoteType(), note.getContent()));
         noteMapper.update(note);
+        fileAssetService.claimUnboundImages(userId, noteId, note.getContent());
 
         if (dto.getTags() != null) {
             noteMapper.deleteNoteTags(noteId);

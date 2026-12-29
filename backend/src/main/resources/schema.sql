@@ -38,6 +38,21 @@ CREATE TABLE IF NOT EXISTS notes (
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS file_assets (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    file_name VARCHAR(80) NOT NULL,
+    note_id BIGINT DEFAULT NULL,
+    uploader_id BIGINT NOT NULL,
+    mime_type VARCHAR(50) NOT NULL,
+    file_size BIGINT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_file_name (file_name),
+    INDEX idx_note_id (note_id),
+    INDEX idx_uploader_id (uploader_id),
+    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
+    FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS note_tags (
     note_id BIGINT NOT NULL,
     tag_id BIGINT NOT NULL,

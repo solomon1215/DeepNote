@@ -7,6 +7,7 @@ import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import Highlight from '@tiptap/extension-highlight';
 import Typography from '@tiptap/extension-typography';
+import Image from '@tiptap/extension-image';
 
 /** 与 NoteEditorPage 共用的基础扩展，保证 HTML 快照与 Yjs 文档 schema 一致 */
 export function createBaseExtensions(collaborative = false) {
@@ -20,6 +21,7 @@ export function createBaseExtensions(collaborative = false) {
     TaskItem.configure({ nested: true }),
     Highlight,
     Typography,
+    Image.configure({ inline: false, allowBase64: false }),
   ];
 }
 
