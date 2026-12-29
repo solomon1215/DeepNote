@@ -41,9 +41,9 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
 
   // 仅所有者可以授予 ADMIN；ADMIN 管理者只能授予 VIEW / EDIT
   const roleOptions = [
-    { label: '只读（仅查看）', value: 'VIEW' },
-    { label: '可编辑', value: 'EDIT' },
-    { label: isOwner ? '管理员（可管理协作者）' : '管理员（仅所有者可授予）', value: 'ADMIN', disabled: !isOwner },
+    { label: '只读（仅查看）', shortLabel: '只读', value: 'VIEW' },
+    { label: '可编辑', shortLabel: '可编辑', value: 'EDIT' },
+    { label: isOwner ? '管理员（可管理协作者）' : '管理员（仅所有者可授予）', shortLabel: '管理员', value: 'ADMIN', disabled: !isOwner },
   ];
 
   const handleAdd = async () => {
@@ -110,10 +110,13 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
               onPressEnter={handleAdd}
             />
             <Select
-              style={{ width: 130 }}
+              style={{ width: 124 }}
               value={addRole}
               onChange={(v) => setAddRole(v as RoleValue)}
               options={roleOptions}
+              optionRender={(opt) => opt.data.label}
+              labelRender={(p) => roleOptions.find(o => o.value === p.value)?.shortLabel ?? p.label}
+              popupMatchSelectWidth={220}
             />
             <Button
               type="primary"
@@ -155,11 +158,14 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
                     {canManage ? (
                       <Select
                         size="small"
-                        style={{ width: 112 }}
+                        style={{ width: 96 }}
                         value={(user.permission || 'EDIT') as RoleValue}
                         onChange={(v) => handleRoleChange(user.id, v as RoleValue)}
                         disabled={updatingRole || (!isOwner && user.permission === 'ADMIN')}
                         options={roleOptions}
+                        optionRender={(opt) => opt.data.label}
+                        labelRender={(p) => roleOptions.find(o => o.value === p.value)?.shortLabel ?? p.label}
+                        popupMatchSelectWidth={200}
                       />
                     ) : (
                       <Tag>{ROLE_LABELS[(user.permission || 'EDIT') as RoleValue]}</Tag>
