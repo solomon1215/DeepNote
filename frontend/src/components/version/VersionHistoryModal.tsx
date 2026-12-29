@@ -24,9 +24,11 @@ interface VersionHistoryModalProps {
   onClose: () => void;
   noteId: number;
   myPermission?: string | null;
+  noteType?: string;
   getCurrentContent: () => string;
   getCurrentTitle: () => string;
-  onRestoreHtml: (title: string, html: string) => void;
+  /** 富文本传 HTML，表格传工作簿 JSON 快照 */
+  onRestoreHtml: (title: string, content: string) => void;
 }
 
 type DiffRow = { type: 'same' | 'added' | 'removed'; text: string };
@@ -42,10 +44,96 @@ function extractPlainLines(html: string): string[] {
   return (doc.body.textContent || '').split('\n').map(s => s.trim()).filter(Boolean);
 }
 
+function columnLetter(c: number): string {
+  let s = '';
+  let n = c + 1;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+interface SheetGrid {
+  rows: number;
+  cols: number;
+  cells: Record<number, Record<number, string>>;
+  nonEmptyCount: number;
+  truncated: boolean;
+}
+
+function extractFirstSheet(json: string | null | undefined): any | null {
+  if (!json) return null;
+  try {
+    const data = JSON.parse(json);
+    const sheets = data?.sheets || {};
+    const sheetId = (Array.isArray(data?.sheetOrder) && data.sheetOrder.find((id: string) => sheets[id])) || Object.keys(sheets)[0];
+    return sheets[sheetId] || null;
+  } catch {
+    return null;
+  }
+}
+
+function cellDisplayText(cell: any): string {
+  if (!cell || typeof cell !== 'object') return '';
+  if (typeof cell.f === 'string' && cell.f) return cell.f;
+  if (cell.v !== null && cell.v !== undefined && cell.v !== '') return String(cell.v);
+  return '';
+}
+
+function forEachSheetCell(json: string | null | undefined, visit: (r: number, c: number, text: string) => void) {
+  const sheet = extractFirstSheet(json);
+  const raw = sheet?.cellData || {};
+  if (Array.isArray(raw)) {
+    raw.forEach((rowObj: any, r: number) => {
+      if (!rowObj) return;
+      Object.entries(rowObj).forEach(([cStr, cell]) => {
+        const text = cellDisplayText(cell);
+        if (text) visit(r, Number(cStr), text);
+      });
+    });
+    return;
+  }
+  Object.entries(raw).forEach(([rStr, rowObj]: [string, any]) => {
+    if (!rowObj || typeof rowObj !== 'object') return;
+    Object.entries(rowObj).forEach(([cStr, cell]) => {
+      const text = cellDisplayText(cell);
+      if (text) visit(Number(rStr), Number(cStr), text);
+    });
+  });
+}
+
+function parseSheetGrid(json: string | null | undefined): SheetGrid {
+  const cells: Record<number, Record<number, string>> = {};
+  let maxR = -1;
+  let maxC = -1;
+  let nonEmptyCount = 0;
+  forEachSheetCell(json, (r, c, text) => {
+    nonEmptyCount += 1;
+    maxR = Math.max(maxR, r);
+    maxC = Math.max(maxC, c);
+    if (r < 40 && c < 16) {
+      if (!cells[r]) cells[r] = {};
+      cells[r][c] = text;
+    }
+  });
+  const rowCount = maxR >= 0 ? Math.min(maxR + 1, 40) : 0;
+  const colCount = maxC >= 0 ? Math.min(maxC + 1, 16) : 0;
+  return { rows: rowCount, cols: colCount, cells, nonEmptyCount, truncated: maxR + 1 > rowCount || maxC + 1 > colCount };
+}
+
+function extractSheetCellLines(json: string | null | undefined): string[] {
+  const items: Array<{ r: number; c: number; line: string }> = [];
+  forEachSheetCell(json, (r, c, text) => items.push({ r, c, line: `${columnLetter(c)}${r + 1} | ${text}` }));
+  items.sort((a, b) => a.r - b.r || a.c - b.c);
+  return items.slice(0, 1500).map(i => i.line);
+}
+
 /** 基于 LCS 的行级文本对比：removed 仅旧版本有，added 当前文档新增 */
-function computeLineDiff(oldHtml: string, newHtml: string): DiffRow[] {
-  const a = extractPlainLines(oldHtml).slice(0, 400);
-  const b = extractPlainLines(newHtml).slice(0, 400);
+function lcsDiff(rawA: string[], rawB: string[]): DiffRow[] {
+  const a = rawA.slice(0, 600);
+  const b = rawB.slice(0, 600);
   const m = a.length;
   const n = b.length;
   const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
@@ -75,6 +163,10 @@ function computeLineDiff(oldHtml: string, newHtml: string): DiffRow[] {
   return rows;
 }
 
+function computeLineDiff(oldHtml: string, newHtml: string): DiffRow[] {
+  return lcsDiff(extractPlainLines(oldHtml), extractPlainLines(newHtml));
+}
+
 const SOURCE_META: Record<VersionSource, { color?: string; label: string }> = {
   MANUAL: { color: 'blue', label: '手动存档' },
   AUTO: { label: '自动存档' },
@@ -94,10 +186,12 @@ export default function VersionHistoryModal({
   onClose,
   noteId,
   myPermission,
+  noteType,
   getCurrentContent,
   getCurrentTitle,
   onRestoreHtml,
 }: VersionHistoryModalProps) {
+  const isSheet = noteType === 'spreadsheet';
   const canWrite = myPermission !== 'VIEW';
   const isOwner = myPermission === 'OWNER';
 
@@ -137,10 +231,18 @@ export default function VersionHistoryModal({
     [detail?.content],
   );
 
+  const sheetGrid = useMemo(
+    () => (isSheet && detail?.content ? parseSheetGrid(detail.content) : null),
+    [isSheet, detail?.content],
+  );
+
   const diffRows = useMemo(() => {
     if (tab !== 'diff' || !detail) return [];
+    if (isSheet) {
+      return lcsDiff(extractSheetCellLines(detail.content), extractSheetCellLines(getCurrentContent()));
+    }
     return computeLineDiff(detail.content || '', getCurrentContent());
-  }, [tab, detail, getCurrentContent]);
+  }, [tab, detail, isSheet, getCurrentContent]);
 
   const handleSaveManual = async () => {
     try {
@@ -271,7 +373,11 @@ export default function VersionHistoryModal({
               <div className="version-detail-header">
                 <div className="version-detail-title-wrap">
                   <span className="version-detail-title">{detail?.title || '加载中...'}</span>
-                  {detail && <span className="version-detail-count">{detail.charCount} 字</span>}
+                  {detail && (
+                    <span className="version-detail-count">
+                      {isSheet ? `${sheetGrid?.nonEmptyCount ?? 0} 个非空单元格` : `${detail.charCount} 字`}
+                    </span>
+                  )}
                 </div>
                 {canWrite && detail && (
                   <div className="version-detail-actions">
@@ -315,7 +421,39 @@ export default function VersionHistoryModal({
                 {detailLoading && !detail ? (
                   <div className="version-loading"><Spin size="small" /></div>
                 ) : tab === 'preview' ? (
-                  <div className="version-prose" dangerouslySetInnerHTML={{ __html: safePreviewHtml }} />
+                  isSheet ? (
+                    sheetGrid && sheetGrid.rows > 0 ? (
+                      <div>
+                        <table className="version-sheet-table">
+                          <thead>
+                            <tr>
+                              <th className="sheet-corner" />
+                              {Array.from({ length: sheetGrid.cols }, (_, c) => (
+                                <th key={c}>{columnLetter(c)}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {Array.from({ length: sheetGrid.rows }, (_, r) => (
+                              <tr key={r}>
+                                <th>{r + 1}</th>
+                                {Array.from({ length: sheetGrid.cols }, (_, c) => (
+                                  <td key={c}>{sheetGrid.cells[r]?.[c] || ''}</td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {sheetGrid.truncated && (
+                          <div className="version-sheet-note">内容较多，预览仅展示前 40 行 × 16 列</div>
+                        )}
+                      </div>
+                    ) : (
+                      <Empty description="该版本暂无单元格内容" style={{ marginTop: 60 }} />
+                    )
+                  ) : (
+                    <div className="version-prose" dangerouslySetInnerHTML={{ __html: safePreviewHtml }} />
+                  )
                 ) : (
                   <div className="version-diff-view">
                     <div className="version-diff-legend">

@@ -1,12 +1,19 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { message } from 'antd';
-import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
+import { useGetNoteQuery, useCreateNoteMutation } from '../store/api/notesApi';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
-import { attachUniverYjsAdapter, createWorkbookDataFromYjs } from '../collab/yjsSheet';
+import {
+  attachUniverYjsAdapter,
+  createWorkbookDataFromYjs,
+  getSheetSnapshotJson,
+  restoreSheetSnapshotToYDoc,
+} from '../collab/yjsSheet';
 import { attachUniverSheetCursors } from '../collab/yjsSheetCursors';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
+import VersionHistoryModal from '../components/version/VersionHistoryModal';
+import { useCreateVersionMutation } from '../store/api/versionsApi';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
@@ -22,11 +29,14 @@ export default function SpreadsheetEditorPage() {
 
   const { data: note, isLoading: loadingNote } = useGetNoteQuery(noteId!, { skip: isNew || !noteId });
   const [createNote] = useCreateNoteMutation();
-  const [updateNote, { isLoading: saving }] = useUpdateNoteMutation();
 
   const [title, setTitle] = useState('');
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [versionModalOpen, setVersionModalOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
+  const [createVersionAuto] = useCreateVersionMutation();
+  const lastAutoAttemptAtRef = useRef(Date.now());
+  const lastAutoSnapshotRef = useRef('');
 
   const containerRef = useRef<HTMLDivElement>(null);
   const cursorOverlayRef = useRef<HTMLDivElement>(null);
@@ -125,14 +135,12 @@ export default function SpreadsheetEditorPage() {
     }
   }, [note]);
 
+  // 已有笔记的 Y.Doc、note_yjs_states 与 notes.content 由协同服务同事务落盘；
+  // 前端不再周期性用 REST PUT 覆盖 content，避免旧快照覆盖新快照。
   const save = useCallback(async () => {
-    if (isReadOnlyRef.current || !univerAPIRef.current) return;
+    if (isReadOnlyRef.current) return;
     setSaveStatus('saving');
-
-    const workbook = univerAPIRef.current.getActiveWorkbook();
-    if (!workbook) return;
-    const snapshot = workbook.getSnapshot();
-    const content = JSON.stringify(snapshot);
+    const content = ydoc ? getSheetSnapshotJson(ydoc) : '';
 
     try {
       if (isNew || !noteId) {
@@ -143,32 +151,22 @@ export default function SpreadsheetEditorPage() {
           tags: [],
         }).unwrap();
         window.history.replaceState(null, '', `/editor/${created.id}`);
-      } else {
-        await updateNote({
-          id: noteId,
-          data: { title, content, noteType: 'spreadsheet', tags: note?.tags || [] },
-        }).unwrap();
       }
-      setSaveStatus('saved');
+      setTimeout(() => setSaveStatus('saved'), 1200);
     } catch {
       setSaveStatus('unsaved');
       message.error('保存失败');
     }
-  }, [title, isNew, noteId, createNote, updateNote, note]);
+  }, [title, isNew, noteId, createNote, ydoc]);
 
-  const saveRef = useRef(save);
-  saveRef.current = save;
-
-  // 协同变更（本地或远端）后自动把派生 JSON 快照同步到 notes.content，供列表、搜索与 AI 读取
   useEffect(() => {
     if (!ydoc || !noteId || isReadOnly) return;
     const root = ydoc.getMap('sheet');
     let timer: ReturnType<typeof setTimeout> | null = null;
     const schedule = () => {
+      setSaveStatus('saving');
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        void saveRef.current();
-      }, 3000);
+      timer = setTimeout(() => setSaveStatus('saved'), 2500);
     };
     root.observeDeep(schedule);
     return () => {
@@ -176,6 +174,51 @@ export default function SpreadsheetEditorPage() {
       root.unobserveDeep(schedule);
     };
   }, [ydoc, noteId, isReadOnly]);
+
+  // 定时自动存档：满 5 分钟且内容变化时提交，服务端做 SHA-256 去重与冷却
+  useEffect(() => {
+    if (isNew || !noteId || isReadOnly || !ydoc) return;
+    lastAutoAttemptAtRef.current = Date.now();
+    lastAutoSnapshotRef.current = getSheetSnapshotJson(ydoc);
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (now - lastAutoAttemptAtRef.current < 5 * 60 * 1000) return;
+      const snapshot = getSheetSnapshotJson(ydoc);
+      if (!snapshot || snapshot === lastAutoSnapshotRef.current) return;
+      lastAutoAttemptAtRef.current = now;
+      createVersionAuto({
+        noteId,
+        title: (ydoc.getMap('meta').get('title') as string) || title || '无标题表格',
+        content: snapshot,
+        source: 'AUTO',
+      }).unwrap().then((res) => {
+        if (res.created) lastAutoSnapshotRef.current = snapshot;
+      }).catch(() => {});
+    }, 60 * 1000);
+    return () => clearInterval(timer);
+  }, [isNew, noteId, isReadOnly, ydoc, createVersionAuto, title]);
+
+  const getCurrentSheetJson = useCallback(() => (ydoc ? getSheetSnapshotJson(ydoc) : ''), [ydoc]);
+  const getCurrentSheetTitle = useCallback(
+    () => (ydoc ? ((ydoc.getMap('meta').get('title') as string) || title || '') : (title || '')),
+    [ydoc, title],
+  );
+
+  const handleRestoreVersion = useCallback((restoredTitle: string, contentJson: string) => {
+    if (isReadOnlyRef.current) {
+      message.warning('只读权限不能恢复历史版本');
+      return;
+    }
+    if (!ydoc) return;
+    try {
+      restoreSheetSnapshotToYDoc(ydoc, contentJson, restoredTitle);
+      if (restoredTitle) setTitle(restoredTitle);
+      setSaveStatus('saving');
+      message.success('已恢复所选版本，正在实时同步给所有在线协作者');
+    } catch {
+      message.error('该版本快照格式无法解析，未执行恢复');
+    }
+  }, [ydoc]);
 
   return (
     <div className="spreadsheet-layout">
@@ -189,10 +232,11 @@ export default function SpreadsheetEditorPage() {
           if (ydoc) ydoc.getMap<string>('meta').set('title', v);
         }}
         saveStatus={saveStatus}
-        saving={saving}
+        saving={false}
         onSave={save}
         onBack={() => navigate('/')}
         onShare={() => setShareModalOpen(true)}
+        onShowVersions={noteId ? () => setVersionModalOpen(true) : undefined}
         onExportMarkdown={() => exportAsMarkdown(title || '无标题表格', '')}
         onExportHtml={() => exportAsHtml(title || '无标题表格', '')}
         onExportPlainText={() => exportAsPlainText(title || '无标题表格', '')}
@@ -236,6 +280,18 @@ export default function SpreadsheetEditorPage() {
           noteId={noteId}
           noteAuthorId={note?.authorId || 0}
           myPermission={note?.myPermission}
+        />
+      )}
+      {noteId && (
+        <VersionHistoryModal
+          open={versionModalOpen}
+          onClose={() => setVersionModalOpen(false)}
+          noteId={noteId}
+          myPermission={note?.myPermission}
+          noteType="spreadsheet"
+          getCurrentContent={getCurrentSheetJson}
+          getCurrentTitle={getCurrentSheetTitle}
+          onRestoreHtml={handleRestoreVersion}
         />
       )}
     </div>

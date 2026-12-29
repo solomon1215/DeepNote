@@ -39,6 +39,19 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         }
 
         ensureFulltextIndex();
+        ensureNotesContentMediumtext();
+    }
+
+    private void ensureNotesContentMediumtext() {
+        List<String> types = jdbcTemplate.queryForList(
+                "SELECT data_type FROM information_schema.columns " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND column_name = 'content'",
+                String.class
+        );
+        if (!types.isEmpty() && "text".equalsIgnoreCase(types.get(0))) {
+            jdbcTemplate.execute("ALTER TABLE notes MODIFY COLUMN content MEDIUMTEXT");
+            log.info("已将 notes.content 从 TEXT 扩容为 MEDIUMTEXT（容纳表格 JSON 与大文档）");
+        }
     }
 
     private void ensureFulltextIndex() {

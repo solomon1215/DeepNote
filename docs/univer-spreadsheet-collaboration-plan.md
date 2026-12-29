@@ -240,6 +240,26 @@ const status = collab.getCollaborationStatus(unitId);
 - `note_yjs_states` 二进制与 `notes.content` 快照均包含双方全部写入，刷新与重开后数据完整。
 - A 选中 A3、B 选中 D7：B 端看到 A 的彩色边框与「表格光标A…」姓名标签精确落在 A3，A 端看到 B 的标签落在 D7；B 插入行后 A 端光标覆盖层实时重绘，无新增页面错误。
 
+### 9.7 表格时光机与快照一致性（2026-12-29 新增）
+
+- **权威落盘收口**：`collab-server/src/sheetSnapshot.js` 的 `serializeSheetToJson` 直接从权威 Y.Doc 的 `sheet` 映射生成规范化工作簿 JSON（行列按分数排序、`s` 样式 JSON 还原为对象、保留公式 `f`、字段与键顺序固定）。`persistence.js` 在写 `note_yjs_states` 的同一数据库事务内把该 JSON 写回 `notes.content` 并同步 `meta.title`（未初始化行列的 Y.Doc 不覆盖既有 content），同时打印 `storeState` 失败原因避免静默回滚。前端移除了既有表格笔记 3 秒防抖 `REST PUT` 覆盖 `content` 的旧逻辑，保存状态直接反映协同落盘节奏；新建表格首次入库仍写入初始 JSON。
+- **字段容量**：`notes.content` 从 `TEXT`（64KB）升级为 `MEDIUMTEXT`（16MB），由 `schema.sql` 与 `SchemaMigrationRunner` 自动无损迁移，全文索引 `ft_notes_search` 保留。
+- **公式 `f` 全链路补齐**：修复 `yjsSheet.ts` 中 `cellFromMap`、`serializableCell`、`applyRemote` 漏读/漏比 `f` 的问题；尤其修复 `updateCellMap` 的「空单元格删除」条件原先只看 `v` 与 `s`，会把刚输入尚未算出缓存值 `v` 的公式单元格（`v=null, f='=...'`）立即删掉的缺陷。
+- **表格时光机**：
+  - 复用 `/api/notes/{id}/versions`（SHA-256 去重、手动备注存档、5 分钟自动存档冷却、`PRE_RESTORE` 回滚前备份、按角色权限控制）。前端与协同端序列化规则一致，保证哈希去重准确。
+  - 新增只读 `getSheetSnapshotJson(ydoc)`（不改写 Y.Doc）与 `restoreSheetSnapshotToYDoc(ydoc, json, title)`：复用现有行列稳定 `rowId`/`colId` 按位置对齐，仅增删/修改差异项，在单 Yjs 事务（origin `'version-restore'`）内替换行/列/单元格并更新 `meta.title`；本地与远端 `attachUniverYjsAdapter` 监听者都会触发 `applyRemote` 回放至 Univer 网格。
+  - `VersionHistoryModal` 新增 `noteType="spreadsheet"` 模式：用 React `<table>` 渲染带 A/B/C 列标与行号的网格预览（显示公式或值，超过 40×16 截断提示），差异视图按 `坐标 | 值/公式` 行做 LCS 对比；VIEW 用户可预览但无保存/恢复入口。
+
+### 9.8 本轮验收结果
+
+- `mvn test` 46 项通过；`node --test`（`collab-server/test/sheetSnapshot.test.mjs`）3 项通过；前端 `tsc --noEmit` 通过。
+- Playwright 双账号（OWNER + EDIT）全程**拦截对笔记的 REST PUT** 验证：
+  - 协同服务将含公式 `=B2*5` 的规范化 JSON 与 `note_yjs_states` 一致写入 MySQL；
+  - 手动存档 #1 网格预览正确；修改 `B2` 与新增 `D3` 后差异视图准确标出 `-B2 | 10`、`+B2 | 20`、`+D3`；
+  - 回滚 #1 自动生成 `PRE_RESTORE` 备份，另一客户端无操作实时同步回滚（与 #1 零差异），`notes.content` 同步回滚且公式 `f` 保留；
+  - 编辑后立刻关闭全部客户端页面，协同服务仍在服务端把最新快照写入 `notes.content`；
+  - VIEW 用户预览正常、存档与恢复按钮数为 0，无 `pageerror`。
+
 ## 参考
 
 - Univer 0.25 文档：https://dream-num.github.io/documentation/v0.25/zh-CN/guides/pro

@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 import { serializeDocToHtml } from './htmlSnapshot.js';
+import { serializeSheetToJson } from './sheetSnapshot.js';
 
 export function createPersistence(pool) {
   return {
@@ -17,7 +18,8 @@ export function createPersistence(pool) {
     /**
      * 落盘 CRDT 二进制状态，并在同一数据库事务内回写派生的 notes.content HTML 快照与标题，
      * 保证 note_yjs_states 与 notes.content 由同一版本 Y.Doc 产出，避免两端各自写入造成长期不一致。
-     * 电子表格（spreadsheet）的 notes.content 为 JSON 工作簿快照，此处只写 note_yjs_states。
+     * 电子表格（spreadsheet）的 notes.content 为从权威 Y.Doc 派生的规范化工作簿 JSON，
+     * 与 note_yjs_states 在同一事务写入；未初始化 Yjs 行列的表格不覆盖既有 content。
      */
     async storeState(documentName, document) {
       const noteId = Number(documentName);
@@ -36,7 +38,20 @@ export function createPersistence(pool) {
         );
 
         const [rows] = await conn.execute('SELECT note_type FROM notes WHERE id = ? LIMIT 1', [noteId]);
-        if (rows.length && rows[0].note_type !== 'spreadsheet') {
+        if (rows.length && rows[0].note_type === 'spreadsheet') {
+          const sheetJson = serializeSheetToJson(document);
+          const title = typeof metaTitle === 'string' && metaTitle.trim() ? metaTitle : null;
+          if (sheetJson !== null || title !== null) {
+            await conn.execute(
+              `UPDATE notes SET
+                 content = IF(? IS NOT NULL, ?, content),
+                 title = IF(? IS NOT NULL, ?, title),
+                 updated_at = NOW()
+               WHERE id = ?`,
+              [sheetJson, sheetJson, title, title, noteId]
+            );
+          }
+        } else if (rows.length) {
           const hasContent = fragment.length > 0;
           const html = hasContent ? serializeDocToHtml(document, 'default') : null;
           const title = typeof metaTitle === 'string' && metaTitle.trim() ? metaTitle : null;
@@ -55,6 +70,7 @@ export function createPersistence(pool) {
         await conn.commit();
       } catch (err) {
         await conn.rollback();
+        console.error(`[CollabStore] storeState 失败 note=${noteId}:`, err.message);
         throw err;
       } finally {
         conn.release();

@@ -104,17 +104,22 @@ function writeCellFields(cellMap: Y.Map<any>, cell: any, workbookStyles: Record<
   else cellMap.delete('s');
 }
 
-function cellFromMap(cellMap: Y.Map<any> | undefined): { v: any; s: any } {
-  if (!cellMap) return { v: null, s: null };
+function cellFromMap(cellMap: Y.Map<any> | undefined): { v: any; f: any; s: any } {
+  if (!cellMap) return { v: null, f: null, s: null };
   const sRaw = cellMap.get('s');
+  let s: any = null;
+  if (typeof sRaw === 'string' && sRaw) {
+    try { s = JSON.parse(sRaw); } catch { s = null; }
+  }
   return {
     v: cellMap.get('v') ?? null,
-    s: sRaw ? JSON.parse(sRaw) : null,
+    f: cellMap.get('f') ?? null,
+    s,
   };
 }
 
 function serializableCell(cell: any): string {
-  return JSON.stringify({ v: cell?.v ?? null, s: cell?.s ?? null });
+  return JSON.stringify({ v: cell?.v ?? null, f: cell?.f ?? null, s: cell?.s ?? null });
 }
 
 function getFirstSheetId(workbookData: any): string {
@@ -151,6 +156,9 @@ export function createWorkbookDataFromYjs(ydoc: Y.Doc, getFallbackWorkbookData: 
         });
       });
       ydoc.getMap<any>('sheet').set('initHash', hash);
+      if (!ydoc.getMap<any>('sheet').get('sheetName')) {
+        ydoc.getMap<any>('sheet').set('sheetName', sheet.name || 'Sheet1');
+      }
     }, MIGRATION_ORIGIN);
 
     return fallback;
@@ -168,28 +176,172 @@ export function createWorkbookDataFromYjs(ydoc: Y.Doc, getFallbackWorkbookData: 
     const c = colIndex.get(colId);
     if (r === undefined || c === undefined) return;
     const cell = cellFromMap(cellMap);
-    if (cell.v === null && cell.s === null) return;
+    if (cell.v === null && cell.s === null && cell.f === null) return;
     const entry: any = {};
     if (cell.v !== null) entry.v = cell.v;
+    if (cell.f !== null) entry.f = cell.f;
     if (cell.s !== null) entry.s = cell.s;
     if (!cellData[r]) cellData[r] = {};
     cellData[r][c] = entry;
   });
 
   const sheetId = 'sheet-001';
+  const sheetName = (ydoc.getMap<any>('sheet').get('sheetName') as string) || 'Sheet1';
   return {
     styles: {},
     sheetOrder: [sheetId],
     sheets: {
       [sheetId]: {
         id: sheetId,
-        name: 'Sheet1',
+        name: sheetName,
         rowCount: rowIds.length,
         columnCount: colIds.length,
         cellData,
       },
     },
   };
+}
+
+/** 只读导出规范化工作簿 JSON（与协同服务 sheetSnapshot.js 输出保持一致，不修改 Y.Doc） */
+export function getSheetSnapshotJson(ydoc: Y.Doc): string {
+  const root = ydoc.getMap('sheet');
+  const rows = root.get('rows') as Y.Map<number> | undefined;
+  const cols = root.get('cols') as Y.Map<number> | undefined;
+  const cells = root.get('cells') as Y.Map<Y.Map<any>> | undefined;
+  if (!rows || !cols || !cells || rows.size === 0) return '';
+
+  const rowIds = orderedIds(rows);
+  const colIds = orderedIds(cols);
+  const rowIndex = new Map(rowIds.map((id, i) => [id, i]));
+  const colIndex = new Map(colIds.map((id, i) => [id, i]));
+  const cellData: Record<number, Record<number, any>> = {};
+
+  const entries = Array.from(cells.entries()).sort((a, b) => {
+    const [ra, ca] = a[0].split(':');
+    const [rb, cb] = b[0].split(':');
+    return ((rowIndex.get(ra) ?? 1e9) - (rowIndex.get(rb) ?? 1e9)) ||
+           ((colIndex.get(ca) ?? 1e9) - (colIndex.get(cb) ?? 1e9));
+  });
+  for (const [key, cellMap] of entries) {
+    const sep = key.indexOf(':');
+    if (sep < 0) continue;
+    const r = rowIndex.get(key.slice(0, sep));
+    const c = colIndex.get(key.slice(sep + 1));
+    if (r === undefined || c === undefined) continue;
+    const cell = cellFromMap(cellMap);
+    if (cell.v === null && cell.f === null && cell.s === null) continue;
+    const entry: any = {};
+    if (cell.v !== null) entry.v = cell.v;
+    if (cell.f !== null) entry.f = cell.f;
+    if (cell.s !== null) entry.s = cell.s;
+    if (!cellData[r]) cellData[r] = {};
+    cellData[r][c] = entry;
+  }
+
+  const sheetId = 'sheet-001';
+  return JSON.stringify({
+    styles: {},
+    sheetOrder: [sheetId],
+    sheets: {
+      [sheetId]: {
+        id: sheetId,
+        name: (root.get('sheetName') as string) || 'Sheet1',
+        rowCount: rowIds.length,
+        columnCount: colIds.length,
+        cellData,
+      },
+    },
+  });
+}
+
+/** 用历史版本的工作簿 JSON 在单 Yjs 事务内替换表格内容，实时广播给所有协作者（含本地视图回放） */
+export function restoreSheetSnapshotToYDoc(ydoc: Y.Doc, snapshotJson: string, title?: string): void {
+  const parsed = JSON.parse(snapshotJson);
+  if (!parsed || typeof parsed !== 'object' || !parsed.sheets) {
+    throw new Error('版本内容不是有效的表格快照');
+  }
+  const order: string[] = Array.isArray(parsed.sheetOrder) ? parsed.sheetOrder : [];
+  const firstSheetId = (order.find(id => parsed.sheets[id]) || Object.keys(parsed.sheets)[0]) as string;
+  const sheet = parsed.sheets[firstSheetId] || {};
+  const workbookStyles = parsed.styles || {};
+
+  const flatCells: Array<{ r: number; c: number; cell: any }> = [];
+  const rawCellData = sheet.cellData || {};
+  if (Array.isArray(rawCellData)) {
+    rawCellData.forEach((rowObj: any, r: number) => {
+      if (!rowObj) return;
+      Object.entries(rowObj).forEach(([cStr, cell]) => {
+        const c = Number(cStr);
+        if (Number.isInteger(c)) flatCells.push({ r, c, cell });
+      });
+    });
+  } else {
+    Object.entries(rawCellData).forEach(([rStr, rowObj]) => {
+      if (!rowObj || typeof rowObj !== 'object') return;
+      Object.entries(rowObj as any).forEach(([cStr, cell]) => {
+        const r = Number(rStr);
+        const c = Number(cStr);
+        if (Number.isInteger(r) && Number.isInteger(c)) flatCells.push({ r, c, cell });
+      });
+    });
+  }
+
+  let maxR = 0;
+  let maxC = 0;
+  const normalizedCells = flatCells.map(({ r, c, cell }) => {
+    const v = cell?.v ?? null;
+    const f = cell?.f ?? null;
+    const s = resolveStyle(cell?.s, workbookStyles);
+    maxR = Math.max(maxR, r);
+    maxC = Math.max(maxC, c);
+    return { r, c, v, f, s };
+  }).filter(c => c.r >= 0 && c.c >= 0 && (c.v !== null || c.f !== null || c.s !== null));
+
+  const targetRowCount = Math.max(1, Math.min(100000, Math.max(Number(sheet.rowCount) || 0, maxR + 1)));
+  const targetColCount = Math.max(1, Math.min(10000, Math.max(Number(sheet.columnCount) || 0, maxC + 1)));
+
+  const { rows, cols, cells } = getSheetMaps(ydoc);
+  const oldRowIds = orderedIds(rows);
+  const oldColIds = orderedIds(cols);
+  const nextRowIds = Array.from({ length: targetRowCount }, (_, i) => i < oldRowIds.length ? oldRowIds[i] : uid('r'));
+  const nextColIds = Array.from({ length: targetColCount }, (_, i) => i < oldColIds.length ? oldColIds[i] : uid('c'));
+
+  ydoc.transact(() => {
+    nextRowIds.forEach((id, i) => {
+      if (rows.get(id) !== (i + 1) * ORDER_STEP) rows.set(id, (i + 1) * ORDER_STEP);
+    });
+    oldRowIds.slice(targetRowCount).forEach(id => rows.delete(id));
+
+    nextColIds.forEach((id, i) => {
+      if (cols.get(id) !== (i + 1) * ORDER_STEP) cols.set(id, (i + 1) * ORDER_STEP);
+    });
+    oldColIds.slice(targetColCount).forEach(id => cols.delete(id));
+
+    const desired = new Map<string, any>();
+    normalizedCells.forEach(({ r, c, v, f, s }) => {
+      const rowId = nextRowIds[r];
+      const colId = nextColIds[c];
+      if (!rowId || !colId) return;
+      desired.set(`${rowId}:${colId}`, { v, f, s });
+    });
+
+    Array.from(cells.keys()).forEach((key) => {
+      if (!desired.has(key)) cells.delete(key);
+    });
+    desired.forEach((cell, key) => {
+      let cellMap = cells.get(key);
+      if (!cellMap) {
+        cellMap = new Y.Map<any>();
+        cells.set(key, cellMap);
+      }
+      writeCellFields(cellMap, cell, {});
+    });
+
+    const sheetName = sheet.name || 'Sheet1';
+    const root = ydoc.getMap('sheet');
+    if (root.get('sheetName') !== sheetName) root.set('sheetName', sheetName);
+    if (title !== undefined) ydoc.getMap('meta').set('title', title);
+  }, 'version-restore');
 }
 
 function normalizeSetRangeValues(params: any): Array<{ r: number; c: number; cell: any }> {
@@ -243,7 +395,7 @@ function updateCellMap(
     }
     updater(cellMap);
     const normalized = cellFromMap(cellMap);
-    if (normalized.v === null && normalized.s === null) cells.delete(key);
+    if (normalized.v === null && normalized.f === null && normalized.s === null) cells.delete(key);
   }, LOCAL_ORIGIN);
 }
 
@@ -374,14 +526,14 @@ export function attachUniverYjsAdapter({
 
       const rowIndex = new Map(rowIds.map((id, i) => [id, i]));
       const colIndex = new Map(colIds.map((id, i) => [id, i]));
-      const expected = new Map<string, { v: any; s: any }>();
+      const expected = new Map<string, { v: any; f: any; s: any }>();
       cells.forEach((cellMap, key) => {
         const [rowId, colId] = key.split(':');
         const r = rowIndex.get(rowId);
         const c = colIndex.get(colId);
         if (r === undefined || c === undefined) return;
         const cell = cellFromMap(cellMap);
-        if (cell.v !== null || cell.s !== null) expected.set(`${r}:${c}`, cell);
+        if (cell.v !== null || cell.f !== null || cell.s !== null) expected.set(`${r}:${c}`, cell);
       });
 
       const workbookSnapshot = target.workbook.getSnapshot();
@@ -400,11 +552,11 @@ export function attachUniverYjsAdapter({
         const c = Number(cStr);
         if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0) return;
         const curRaw = currentCellData[r]?.[c] || {};
-        const current = { v: curRaw.v ?? null, s: resolveStyle(curRaw.s, styles) };
-        const want = expected.get(key) || { v: null, s: null };
+        const current = { v: curRaw.v ?? null, f: curRaw.f ?? null, s: resolveStyle(curRaw.s, styles) };
+        const want = expected.get(key) || { v: null, f: null, s: null };
         if (serializableCell(current) !== serializableCell(want)) {
           if (!diff[r]) diff[r] = {};
-          diff[r][c] = { v: want.v, s: want.s };
+          diff[r][c] = { v: want.v, f: want.f, s: want.s };
         }
       });
 
