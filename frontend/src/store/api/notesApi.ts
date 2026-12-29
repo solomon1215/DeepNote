@@ -71,16 +71,25 @@ export const notesApi = createApi({
       query: (id) => ({ url: `/notes/${id}/favorite`, method: 'PUT' }),
       invalidatesTags: ['Notes'],
     }),
-    getFavoriteNotes: builder.query<Note[], void>({
-      query: () => '/notes/favorites',
+    getFavoriteNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes/favorites',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
-    getCollaboratedNotes: builder.query<Note[], void>({
-      query: () => '/notes/collaborated',
+    getCollaboratedNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes/collaborated',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
-    getArchivedNotes: builder.query<Note[], void>({
-      query: () => '/notes/archived',
+    getArchivedNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes/archived',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
     toggleArchive: builder.mutation<Note, number>({
@@ -118,8 +127,11 @@ export const notesApi = createApi({
       }),
       invalidatesTags: ['Notes'],
     }),
-    getTrashNotes: builder.query<Note[], void>({
-      query: () => '/notes/trash',
+    getTrashNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes/trash',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
     restoreNote: builder.mutation<Note, number>({

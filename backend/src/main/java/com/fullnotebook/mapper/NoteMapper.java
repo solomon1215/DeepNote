@@ -9,16 +9,6 @@ import java.util.List;
 public interface NoteMapper {
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
-        FROM notes n
-        LEFT JOIN users u ON n.author_id = u.id
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 0 AND n.is_deleted = 0
-        ORDER BY n.updated_at DESC
-    """)
-    List<Note> findByUserId(Long userId);
-
-    @Select("""
         SELECT COUNT(*)
         FROM notes n
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
@@ -38,14 +28,32 @@ public interface NoteMapper {
     List<Note> findByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("""
+        SELECT COUNT(*)
+        FROM notes n
+        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
+          AND n.is_favorite = 1 AND n.is_archived = 0 AND n.is_deleted = 0
+    """)
+    long countFavoritesByUserId(Long userId);
+
+    @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
           AND n.is_favorite = 1 AND n.is_archived = 0 AND n.is_deleted = 0
-        ORDER BY n.updated_at DESC
+        ORDER BY n.updated_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
     """)
-    List<Note> findFavoritesByUserId(Long userId);
+    List<Note> findFavoritesByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("""
+        SELECT COUNT(*)
+        FROM notes n
+        WHERE n.author_id != #{userId}
+          AND n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId})
+          AND n.is_archived = 0 AND n.is_deleted = 0
+    """)
+    long countCollaboratedByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
@@ -54,9 +62,18 @@ public interface NoteMapper {
         WHERE n.author_id != #{userId}
           AND n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId})
           AND n.is_archived = 0 AND n.is_deleted = 0
-        ORDER BY n.updated_at DESC
+        ORDER BY n.updated_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
     """)
-    List<Note> findCollaboratedByUserId(Long userId);
+    List<Note> findCollaboratedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("""
+        SELECT COUNT(*)
+        FROM notes n
+        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
+          AND n.is_archived = 1 AND n.is_deleted = 0
+    """)
+    long countArchivedByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
@@ -64,9 +81,18 @@ public interface NoteMapper {
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
           AND n.is_archived = 1 AND n.is_deleted = 0
-        ORDER BY n.updated_at DESC
+        ORDER BY n.updated_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
     """)
-    List<Note> findArchivedByUserId(Long userId);
+    List<Note> findArchivedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("""
+        SELECT COUNT(*)
+        FROM notes n
+        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
+          AND n.is_deleted = 1
+    """)
+    long countDeletedByUserId(Long userId);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
@@ -74,9 +100,10 @@ public interface NoteMapper {
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
           AND n.is_deleted = 1
-        ORDER BY n.deleted_at DESC
+        ORDER BY n.deleted_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
     """)
-    List<Note> findDeletedByUserId(Long userId);
+    List<Note> findDeletedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at

@@ -39,25 +39,33 @@ const DashboardPage: React.FC = () => {
   const skipAll = isFavoritesPage || isCollaboratePage || isArchivePage || isTrashPage;
   const [page, setPage] = React.useState(1);
   const { data: allNotesPage, isLoading: loadingAll } = useGetNotesQuery({ page, size: PAGE_SIZE }, { skip: skipAll });
-  const allNotes = allNotesPage?.items ?? [];
-  const allNotesTotal = allNotesPage?.total ?? 0;
+  const { data: favoritePage, isLoading: loadingFav } = useGetFavoriteNotesQuery({ page, size: PAGE_SIZE }, { skip: !isFavoritesPage });
+  const { data: collabPage, isLoading: loadingCollab } = useGetCollaboratedNotesQuery({ page, size: PAGE_SIZE }, { skip: !isCollaboratePage });
+  const { data: archivePage, isLoading: loadingArchive } = useGetArchivedNotesQuery({ page, size: PAGE_SIZE }, { skip: !isArchivePage });
+  const { data: trashPage, isLoading: loadingTrash } = useGetTrashNotesQuery({ page, size: PAGE_SIZE }, { skip: !isTrashPage });
+
+  const activePageData = isFavoritesPage ? favoritePage
+    : isCollaboratePage ? collabPage
+    : isArchivePage ? archivePage
+    : isTrashPage ? trashPage
+    : allNotesPage;
+  const notes = activePageData?.items ?? [];
+  const notesTotal = activePageData?.total ?? 0;
+  const isLoading = isFavoritesPage ? loadingFav
+    : isCollaboratePage ? loadingCollab
+    : isArchivePage ? loadingArchive
+    : isTrashPage ? loadingTrash
+    : loadingAll;
 
   React.useEffect(() => {
     setPage(1);
   }, [location.pathname]);
 
   React.useEffect(() => {
-    if (allNotesPage && allNotesPage.items.length === 0 && page > 1) {
+    if (activePageData && activePageData.items.length === 0 && page > 1) {
       setPage(page - 1);
     }
-  }, [allNotesPage, page]);
-  const { data: favoriteNotes = [], isLoading: loadingFav } = useGetFavoriteNotesQuery(undefined, { skip: !isFavoritesPage });
-  const { data: collabNotes = [], isLoading: loadingCollab } = useGetCollaboratedNotesQuery(undefined, { skip: !isCollaboratePage });
-  const { data: archiveNotes = [], isLoading: loadingArchive } = useGetArchivedNotesQuery(undefined, { skip: !isArchivePage });
-  const { data: trashNotes = [], isLoading: loadingTrash } = useGetTrashNotesQuery(undefined, { skip: !isTrashPage });
-
-  const notes = isFavoritesPage ? favoriteNotes : isCollaboratePage ? collabNotes : isArchivePage ? archiveNotes : isTrashPage ? trashNotes : allNotes;
-  const isLoading = isFavoritesPage ? loadingFav : isCollaboratePage ? loadingCollab : isArchivePage ? loadingArchive : isTrashPage ? loadingTrash : loadingAll;
+  }, [activePageData, page]);
 
   const [createNote] = useCreateNoteMutation();
   const [deleteNote] = useDeleteNoteMutation();
@@ -322,12 +330,12 @@ const DashboardPage: React.FC = () => {
             ))
           )}
         </div>
-        {!skipAll && allNotesTotal > PAGE_SIZE && (
+        {notesTotal > PAGE_SIZE && (
           <div className="dashboard-pagination" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
             <Pagination
               current={page}
               pageSize={PAGE_SIZE}
-              total={allNotesTotal}
+              total={notesTotal}
               showSizeChanger={false}
               showTotal={(total) => `共 ${total} 篇`}
               onChange={(nextPage) => setPage(nextPage)}

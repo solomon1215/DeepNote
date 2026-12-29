@@ -2,6 +2,7 @@ package com.fullnotebook.controller;
 
 import com.fullnotebook.common.Result;
 import com.fullnotebook.dto.NoteDTO;
+import com.fullnotebook.dto.PageResult;
 import com.fullnotebook.model.User;
 import com.fullnotebook.service.NoteService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +22,7 @@ public class NoteController {
 
     @GetMapping
     @Operation(summary = "分页获取笔记列表")
-    public Result<com.fullnotebook.dto.PageResult<NoteDTO>> getNotes(
+    public Result<PageResult<NoteDTO>> getNotes(
             @RequestAttribute Long userId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -29,21 +30,30 @@ public class NoteController {
     }
 
     @GetMapping("/favorites")
-    @Operation(summary = "获取收藏笔记列表")
-    public Result<List<NoteDTO>> getFavoriteNotes(@RequestAttribute Long userId) {
-        return Result.ok(noteService.getFavoriteNotes(userId));
+    @Operation(summary = "分页获取收藏笔记列表")
+    public Result<PageResult<NoteDTO>> getFavoriteNotes(
+            @RequestAttribute Long userId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(noteService.getFavoriteNotesPage(userId, page, size));
     }
 
     @GetMapping("/collaborated")
-    @Operation(summary = "获取协作笔记列表")
-    public Result<List<NoteDTO>> getCollaboratedNotes(@RequestAttribute Long userId) {
-        return Result.ok(noteService.getCollaboratedNotes(userId));
+    @Operation(summary = "分页获取协作笔记列表")
+    public Result<PageResult<NoteDTO>> getCollaboratedNotes(
+            @RequestAttribute Long userId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(noteService.getCollaboratedNotesPage(userId, page, size));
     }
 
     @GetMapping("/archived")
-    @Operation(summary = "获取归档笔记列表")
-    public Result<List<NoteDTO>> getArchivedNotes(@RequestAttribute Long userId) {
-        return Result.ok(noteService.getArchivedNotes(userId));
+    @Operation(summary = "分页获取归档笔记列表")
+    public Result<PageResult<NoteDTO>> getArchivedNotes(
+            @RequestAttribute Long userId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(noteService.getArchivedNotesPage(userId, page, size));
     }
 
     @GetMapping("/search")
@@ -87,9 +97,12 @@ public class NoteController {
     }
 
     @GetMapping("/trash")
-    @Operation(summary = "获取回收站笔记")
-    public Result<List<NoteDTO>> getTrashNotes(@RequestAttribute Long userId) {
-        return Result.ok(noteService.getTrashNotes(userId));
+    @Operation(summary = "分页获取回收站笔记")
+    public Result<PageResult<NoteDTO>> getTrashNotes(
+            @RequestAttribute Long userId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(noteService.getTrashNotesPage(userId, page, size));
     }
 
     @PutMapping("/{id}/restore")

@@ -46,6 +46,21 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         ensureNotesContentMediumtext();
         ensureContentTextColumnAndBackfill();
         ensureFulltextIndex();
+        ensureNotesListIndex();
+    }
+
+    private void ensureNotesListIndex() {
+        List<String> indexes = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND index_name = 'idx_author_list'",
+                String.class
+        );
+        if (indexes.isEmpty()) {
+            jdbcTemplate.execute(
+                    "CREATE INDEX idx_author_list ON notes (author_id, is_deleted, is_archived, is_favorite)"
+            );
+            log.info("已为 notes 增加列表分页联合索引 idx_author_list(author_id, is_deleted, is_archived, is_favorite)");
+        }
     }
 
     private void ensureNotesContentMediumtext() {

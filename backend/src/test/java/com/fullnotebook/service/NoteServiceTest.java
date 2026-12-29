@@ -103,6 +103,84 @@ class NoteServiceTest {
     }
 
     @Test
+    void favoritePage_shouldPaginateAndAssembleTagsInSingleBatch() {
+        Note n1 = Note.builder().id(10L).title("收藏A").authorId(1L).build();
+        Note n2 = Note.builder().id(11L).title("收藏B").authorId(1L).build();
+        when(noteMapper.countFavoritesByUserId(1L)).thenReturn(25L);
+        when(noteMapper.findFavoritesByUserIdPage(1L, 20, 20)).thenReturn(List.of(n1, n2));
+        when(tagMapper.findByNoteIds(List.of(10L, 11L))).thenReturn(Collections.emptyList());
+        when(noteMapper.findCollaboratorPermissions(eq(1L), anyList())).thenReturn(Collections.emptyList());
+
+        com.fullnotebook.dto.PageResult<NoteDTO> result = noteService.getFavoriteNotesPage(1L, 2, 20);
+
+        assertEquals(25L, result.getTotal());
+        assertEquals(2, result.getPage());
+        assertEquals(2L, result.getTotalPages());
+        assertEquals(2, result.getItems().size());
+        verify(tagMapper, times(1)).findByNoteIds(anyList());
+        verify(tagMapper, never()).findByNoteId(anyLong());
+        verify(noteMapper, times(1)).findCollaboratorPermissions(eq(1L), anyList());
+    }
+
+    @Test
+    void collaboratedPage_shouldClampSizeAndResolveBatchPermission() {
+        Note shared = Note.builder().id(30L).title("协作笔记").authorId(99L).build();
+        com.fullnotebook.model.NotePermissionRow perm = new com.fullnotebook.model.NotePermissionRow();
+        perm.setNoteId(30L);
+        perm.setPermission("VIEW");
+        when(noteMapper.countCollaboratedByUserId(2L)).thenReturn(250L);
+        when(noteMapper.findCollaboratedByUserIdPage(2L, 200, 100)).thenReturn(List.of(shared));
+        when(tagMapper.findByNoteIds(List.of(30L))).thenReturn(Collections.emptyList());
+        when(noteMapper.findCollaboratorPermissions(2L, List.of(30L))).thenReturn(List.of(perm));
+
+        com.fullnotebook.dto.PageResult<NoteDTO> result = noteService.getCollaboratedNotesPage(2L, 3, 999);
+
+        assertEquals(100, result.getSize());
+        assertEquals(3L, result.getTotalPages());
+        assertEquals("VIEW", result.getItems().get(0).getMyPermission());
+        verify(noteMapper).findCollaboratedByUserIdPage(2L, 200, 100);
+        verify(tagMapper, times(1)).findByNoteIds(anyList());
+    }
+
+    @Test
+    void archivedAndTrashPages_outOfRangeSkipDetailAndTagQueries() {
+        when(noteMapper.countArchivedByUserId(1L)).thenReturn(25L);
+        when(noteMapper.countDeletedByUserId(1L)).thenReturn(25L);
+
+        com.fullnotebook.dto.PageResult<NoteDTO> archived = noteService.getArchivedNotesPage(1L, 99, 20);
+        com.fullnotebook.dto.PageResult<NoteDTO> trash = noteService.getTrashNotesPage(1L, 99, 20);
+
+        assertEquals(25L, archived.getTotal());
+        assertTrue(archived.getItems().isEmpty());
+        assertEquals(25L, trash.getTotal());
+        assertTrue(trash.getItems().isEmpty());
+        verify(noteMapper, never()).findArchivedByUserIdPage(anyLong(), anyInt(), anyInt());
+        verify(noteMapper, never()).findDeletedByUserIdPage(anyLong(), anyInt(), anyInt());
+        verify(tagMapper, never()).findByNoteIds(anyList());
+        verify(noteMapper, never()).findCollaboratorPermissions(anyLong(), anyList());
+    }
+
+    @Test
+    void archivedAndTrashPages_normalizeInvalidPageAndSize() {
+        Note archivedNote = Note.builder().id(41L).title("归档").authorId(1L).isArchived(true).build();
+        when(noteMapper.countArchivedByUserId(1L)).thenReturn(1L);
+        when(noteMapper.findArchivedByUserIdPage(1L, 0, 20)).thenReturn(List.of(archivedNote));
+        when(noteMapper.countDeletedByUserId(1L)).thenReturn(0L);
+        when(tagMapper.findByNoteIds(List.of(41L))).thenReturn(Collections.emptyList());
+        when(noteMapper.findCollaboratorPermissions(eq(1L), anyList())).thenReturn(Collections.emptyList());
+
+        com.fullnotebook.dto.PageResult<NoteDTO> archived = noteService.getArchivedNotesPage(1L, 0, -5);
+        com.fullnotebook.dto.PageResult<NoteDTO> emptyTrash = noteService.getTrashNotesPage(1L, 1, 0);
+
+        assertEquals(1, archived.getPage());
+        assertEquals(20, archived.getSize());
+        assertEquals(1, archived.getItems().size());
+        assertEquals(0L, emptyTrash.getTotal());
+        assertEquals(20, emptyTrash.getSize());
+        verify(noteMapper, never()).findDeletedByUserIdPage(anyLong(), anyInt(), anyInt());
+    }
+
+    @Test
     void getNote_shouldReturnNote() {
         when(noteMapper.findById(1L)).thenReturn(testNote);
         when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());

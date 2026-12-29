@@ -120,28 +120,48 @@ public class NoteService {
     }
 
     public PageResult<NoteDTO> getNotesPage(Long userId, int page, int size) {
+        return queryPage(userId, page, size,
+                () -> noteMapper.countByUserId(userId),
+                (offset, limit) -> noteMapper.findByUserIdPage(userId, offset, limit));
+    }
+
+    public PageResult<NoteDTO> getFavoriteNotesPage(Long userId, int page, int size) {
+        return queryPage(userId, page, size,
+                () -> noteMapper.countFavoritesByUserId(userId),
+                (offset, limit) -> noteMapper.findFavoritesByUserIdPage(userId, offset, limit));
+    }
+
+    public PageResult<NoteDTO> getCollaboratedNotesPage(Long userId, int page, int size) {
+        return queryPage(userId, page, size,
+                () -> noteMapper.countCollaboratedByUserId(userId),
+                (offset, limit) -> noteMapper.findCollaboratedByUserIdPage(userId, offset, limit));
+    }
+
+    public PageResult<NoteDTO> getArchivedNotesPage(Long userId, int page, int size) {
+        return queryPage(userId, page, size,
+                () -> noteMapper.countArchivedByUserId(userId),
+                (offset, limit) -> noteMapper.findArchivedByUserIdPage(userId, offset, limit));
+    }
+
+    public PageResult<NoteDTO> getTrashNotesPage(Long userId, int page, int size) {
+        return queryPage(userId, page, size,
+                () -> noteMapper.countDeletedByUserId(userId),
+                (offset, limit) -> noteMapper.findDeletedByUserIdPage(userId, offset, limit));
+    }
+
+    private PageResult<NoteDTO> queryPage(Long userId, int page, int size,
+                                          java.util.function.LongSupplier countSupplier,
+                                          java.util.function.BiFunction<Integer, Integer, List<Note>> pageQuery) {
         int safePage = Math.max(1, page);
         int safeSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
-        long total = noteMapper.countByUserId(userId);
+        long total = countSupplier.getAsLong();
         long offset = (long) (safePage - 1) * safeSize;
         // 空结果或页码超出范围时直接返回，省掉详情与标签/权限查询
         if (total == 0 || offset >= total) {
             return PageResult.of(List.of(), total, safePage, safeSize);
         }
-        List<Note> notes = noteMapper.findByUserIdPage(userId, (int) offset, safeSize);
+        List<Note> notes = pageQuery.apply((int) offset, safeSize);
         return PageResult.of(toDTOList(notes, userId), total, safePage, safeSize);
-    }
-
-    public List<NoteDTO> getFavoriteNotes(Long userId) {
-        return toDTOList(noteMapper.findFavoritesByUserId(userId), userId);
-    }
-
-    public List<NoteDTO> getCollaboratedNotes(Long userId) {
-        return toDTOList(noteMapper.findCollaboratedByUserId(userId), userId);
-    }
-
-    public List<NoteDTO> getArchivedNotes(Long userId) {
-        return toDTOList(noteMapper.findArchivedByUserId(userId), userId);
     }
 
     public NoteDTO getNote(Long noteId, Long userId) {
@@ -199,10 +219,6 @@ public class NoteService {
     public void deleteNote(Long noteId, Long userId) {
         assertIsOwner(noteId, userId);
         noteMapper.softDeleteById(noteId);
-    }
-
-    public List<NoteDTO> getTrashNotes(Long userId) {
-        return toDTOList(noteMapper.findDeletedByUserId(userId), userId);
     }
 
     public NoteDTO restoreNote(Long noteId, Long userId) {
