@@ -34,7 +34,7 @@ type DiffRow = { type: 'same' | 'added' | 'removed'; text: string };
 function extractPlainLines(html: string): string[] {
   if (!html) return [];
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const blocks = Array.from(doc.body.querySelectorAll('h1,h2,h3,h4,p,li,pre,blockquote'));
+  const blocks = Array.from(doc.body.querySelectorAll('h1,h2,h3,h4,p,pre')).filter(el => !el.querySelector('p,li,pre'));
   const lines = blocks
     .map(b => (b.textContent || '').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
