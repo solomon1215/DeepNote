@@ -32,7 +32,8 @@ const EditorSidebar: React.FC = () => {
   const currentId = Number(id);
   const { requestSave } = useEditorSave();
 
-  const { data: notes = [], isLoading } = useGetNotesQuery();
+  const { data: notesPage, isLoading } = useGetNotesQuery({ page: 1, size: 100 });
+  const notes = useMemo(() => notesPage?.items ?? [], [notesPage]);
   const [createNote] = useCreateNoteMutation();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');

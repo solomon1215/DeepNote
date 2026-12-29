@@ -61,14 +61,45 @@ class NoteServiceTest {
     }
 
     @Test
-    void getNotes_shouldReturnNotesForUser() {
-        when(noteMapper.findByUserId(1L)).thenReturn(List.of(testNote));
+    void getNotesPage_shouldReturnPaginatedNotesForUser() {
+        when(noteMapper.countByUserId(1L)).thenReturn(1L);
+        when(noteMapper.findByUserIdPage(1L, 0, 20)).thenReturn(List.of(testNote));
 
-        List<NoteDTO> notes = noteService.getNotes(1L);
+        com.fullnotebook.dto.PageResult<NoteDTO> result = noteService.getNotesPage(1L, 1, 20);
 
-        assertNotNull(notes);
-        assertEquals(1, notes.size());
-        assertEquals("Test Note", notes.get(0).getTitle());
+        assertNotNull(result);
+        assertEquals(1, result.getTotal());
+        assertEquals(1, result.getPage());
+        assertEquals(20, result.getSize());
+        assertEquals(1, result.getTotalPages());
+        assertEquals(1, result.getItems().size());
+        assertEquals("Test Note", result.getItems().get(0).getTitle());
+    }
+
+    @Test
+    void getNotesPage_computesOffsetAndClampsMaxSize() {
+        when(noteMapper.countByUserId(1L)).thenReturn(500L);
+        when(noteMapper.findByUserIdPage(1L, 200, 100)).thenReturn(Collections.emptyList());
+
+        com.fullnotebook.dto.PageResult<NoteDTO> result = noteService.getNotesPage(1L, 3, 999);
+
+        assertEquals(3, result.getPage());
+        assertEquals(100, result.getSize());
+        assertEquals(5, result.getTotalPages());
+        verify(noteMapper).findByUserIdPage(1L, 200, 100);
+    }
+
+    @Test
+    void getNotesPage_outOfRangePageSkipsItemAndTagQueries() {
+        when(noteMapper.countByUserId(1L)).thenReturn(25L);
+
+        com.fullnotebook.dto.PageResult<NoteDTO> result = noteService.getNotesPage(1L, 99, 20);
+
+        assertEquals(25L, result.getTotal());
+        assertEquals(0, result.getItems().size());
+        verify(noteMapper, never()).findByUserIdPage(anyLong(), anyInt(), anyInt());
+        verify(tagMapper, never()).findByNoteIds(anyList());
+        verify(noteMapper, never()).findCollaboratorPermissions(anyLong(), anyList());
     }
 
     @Test
@@ -183,7 +214,8 @@ class NoteServiceTest {
     void getNotes_batchLoadsTagsAndPermissionsWithoutNPlusOne() {
         Note shared1 = Note.builder().id(2L).title("Shared1").content("c2").authorId(9L).build();
         Note shared2 = Note.builder().id(3L).title("Shared2").content("c3").authorId(9L).build();
-        when(noteMapper.findByUserId(1L)).thenReturn(List.of(testNote, shared1, shared2));
+        when(noteMapper.countByUserId(1L)).thenReturn(3L);
+        when(noteMapper.findByUserIdPage(1L, 0, 20)).thenReturn(List.of(testNote, shared1, shared2));
 
         com.fullnotebook.model.NoteTagRow tagRow = new com.fullnotebook.model.NoteTagRow();
         tagRow.setNoteId(2L);
@@ -200,7 +232,7 @@ class NoteServiceTest {
         p2.setPermission("EDIT");
         when(noteMapper.findCollaboratorPermissions(eq(1L), eq(List.of(1L, 2L, 3L)))).thenReturn(List.of(p1, p2));
 
-        List<NoteDTO> result = noteService.getNotes(1L);
+        List<NoteDTO> result = noteService.getNotesPage(1L, 1, 20).getItems();
 
         assertEquals(3, result.size());
         assertEquals("OWNER", result.get(0).getMyPermission());

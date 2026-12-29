@@ -95,14 +95,14 @@ public class NoteAiTools {
         return results.stream().map(this::toSummary).collect(Collectors.toList());
     }
 
-    @Tool(description = "获取用户的所有笔记列表（仅包含标题和摘要预览）。需要查看某篇笔记的完整内容时，请使用 getNoteDetail 工具。")
+    @Tool(description = "获取用户最近更新的笔记列表（最多返回最近 50 条，仅包含标题和摘要预览）。需要查看某篇笔记的完整内容时，请使用 getNoteDetail 工具。")
     public List<Map<String, Object>> listNotes(ToolContext toolContext) {
         Long userId = getUserId(toolContext);
         log.info("[Tool调用] listNotes | userId={}", userId);
 
         emitToolEvent(toolContext, Map.of("tool", "listNotes", "phase", "start"));
 
-        List<NoteDTO> results = noteService.getNotes(userId);
+        List<NoteDTO> results = noteService.getNotesPage(userId, 1, 50).getItems();
         log.info("[Tool结果] listNotes | 共 {} 条笔记", results.size());
 
         emitToolEvent(toolContext, Map.of("tool", "listNotes", "phase", "result", "detail", "共 " + results.size() + " 条笔记"));

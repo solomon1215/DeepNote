@@ -2,6 +2,7 @@ package com.fullnotebook.service;
 
 import com.fullnotebook.common.AppException;
 import com.fullnotebook.dto.NoteDTO;
+import com.fullnotebook.dto.PageResult;
 import com.fullnotebook.mapper.NoteMapper;
 import com.fullnotebook.mapper.TagMapper;
 import com.fullnotebook.mapper.UserMapper;
@@ -34,6 +35,8 @@ public class NoteService {
     private static final String[] DEFAULT_TAG_COLORS =
             {"#1E3A5F", "#FF6B35", "#4CAF50", "#2196F3", "#9C27B0", "#E53E3E", "#00BCD4", "#FF9800"};
     private static final int SEARCH_LIMIT = 50;
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_KEYWORD_LENGTH = 100;
     private static final int MAX_MATCH_TERMS = 12;
 
@@ -116,8 +119,17 @@ public class NoteService {
         }
     }
 
-    public List<NoteDTO> getNotes(Long userId) {
-        return toDTOList(noteMapper.findByUserId(userId), userId);
+    public PageResult<NoteDTO> getNotesPage(Long userId, int page, int size) {
+        int safePage = Math.max(1, page);
+        int safeSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
+        long total = noteMapper.countByUserId(userId);
+        long offset = (long) (safePage - 1) * safeSize;
+        // 空结果或页码超出范围时直接返回，省掉详情与标签/权限查询
+        if (total == 0 || offset >= total) {
+            return PageResult.of(List.of(), total, safePage, safeSize);
+        }
+        List<Note> notes = noteMapper.findByUserIdPage(userId, (int) offset, safeSize);
+        return PageResult.of(toDTOList(notes, userId), total, safePage, safeSize);
     }
 
     public List<NoteDTO> getFavoriteNotes(Long userId) {

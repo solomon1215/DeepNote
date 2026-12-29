@@ -19,6 +19,25 @@ public interface NoteMapper {
     List<Note> findByUserId(Long userId);
 
     @Select("""
+        SELECT COUNT(*)
+        FROM notes n
+        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
+          AND n.is_archived = 0 AND n.is_deleted = 0
+    """)
+    long countByUserId(Long userId);
+
+    @Select("""
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        FROM notes n
+        LEFT JOIN users u ON n.author_id = u.id
+        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
+          AND n.is_archived = 0 AND n.is_deleted = 0
+        ORDER BY n.updated_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    """)
+    List<Note> findByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("""
         SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id

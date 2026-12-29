@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Button, Tag, Spin, Empty, Dropdown, Modal, message } from 'antd';
+import { Button, Tag, Spin, Empty, Dropdown, Modal, message, Pagination } from 'antd';
 import {
   FileAddOutlined,
   AppstoreOutlined,
@@ -21,6 +21,7 @@ import TemplateDrawer from '../components/templates/TemplateDrawer';
 import './DashboardPage.css';
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
+const PAGE_SIZE = 20;
 
 const DashboardPage: React.FC = () => {
   const { t } = useTranslation();
@@ -36,7 +37,20 @@ const DashboardPage: React.FC = () => {
   const isTrashPage = location.pathname === '/trash';
 
   const skipAll = isFavoritesPage || isCollaboratePage || isArchivePage || isTrashPage;
-  const { data: allNotes = [], isLoading: loadingAll } = useGetNotesQuery(undefined, { skip: skipAll });
+  const [page, setPage] = React.useState(1);
+  const { data: allNotesPage, isLoading: loadingAll } = useGetNotesQuery({ page, size: PAGE_SIZE }, { skip: skipAll });
+  const allNotes = allNotesPage?.items ?? [];
+  const allNotesTotal = allNotesPage?.total ?? 0;
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [location.pathname]);
+
+  React.useEffect(() => {
+    if (allNotesPage && allNotesPage.items.length === 0 && page > 1) {
+      setPage(page - 1);
+    }
+  }, [allNotesPage, page]);
   const { data: favoriteNotes = [], isLoading: loadingFav } = useGetFavoriteNotesQuery(undefined, { skip: !isFavoritesPage });
   const { data: collabNotes = [], isLoading: loadingCollab } = useGetCollaboratedNotesQuery(undefined, { skip: !isCollaboratePage });
   const { data: archiveNotes = [], isLoading: loadingArchive } = useGetArchivedNotesQuery(undefined, { skip: !isArchivePage });
@@ -308,6 +322,18 @@ const DashboardPage: React.FC = () => {
             ))
           )}
         </div>
+        {!skipAll && allNotesTotal > PAGE_SIZE && (
+          <div className="dashboard-pagination" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+            <Pagination
+              current={page}
+              pageSize={PAGE_SIZE}
+              total={allNotesTotal}
+              showSizeChanger={false}
+              showTotal={(total) => `共 ${total} 篇`}
+              onChange={(nextPage) => setPage(nextPage)}
+            />
+          </div>
+        )}
       </div>
 
       <TemplateDrawer

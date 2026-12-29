@@ -18,6 +18,19 @@ export interface Note {
   relevanceScore?: number;
 }
 
+export interface NotePage {
+  items: Note[];
+  total: number;
+  page: number;
+  size: number;
+  totalPages: number;
+}
+
+export interface NotePageParams {
+  page?: number;
+  size?: number;
+}
+
 export interface Collaborator {
   id: number;
   username: string;
@@ -31,8 +44,11 @@ export const notesApi = createApi({
   baseQuery: baseQueryWithResult,
   tagTypes: ['Notes'],
   endpoints: (builder) => ({
-    getNotes: builder.query<Note[], void>({
-      query: () => '/notes',
+    getNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
     getNote: builder.query<Note, number>({

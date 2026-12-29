@@ -20,9 +20,12 @@ public class NoteController {
     private final NoteService noteService;
 
     @GetMapping
-    @Operation(summary = "获取笔记列表")
-    public Result<List<NoteDTO>> getNotes(@RequestAttribute Long userId) {
-        return Result.ok(noteService.getNotes(userId));
+    @Operation(summary = "分页获取笔记列表")
+    public Result<com.fullnotebook.dto.PageResult<NoteDTO>> getNotes(
+            @RequestAttribute Long userId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(noteService.getNotesPage(userId, page, size));
     }
 
     @GetMapping("/favorites")
