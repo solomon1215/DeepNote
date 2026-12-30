@@ -141,9 +141,17 @@ public class NoteService {
     }
 
     public PageResult<NoteDTO> getNotesPage(Long userId, int page, int size) {
+        return getNotesPage(userId, page, size, "updated");
+    }
+
+    /** sort=created 按创建时间倒序（全部笔记），其余默认按最近编辑倒序 */
+    public PageResult<NoteDTO> getNotesPage(Long userId, int page, int size, String sort) {
+        boolean byCreated = "created".equalsIgnoreCase(sort);
         return queryPage(userId, page, size,
                 () -> noteMapper.countByUserId(userId),
-                (offset, limit) -> noteMapper.findByUserIdPage(userId, offset, limit));
+                (offset, limit) -> byCreated
+                        ? noteMapper.findByUserIdPageByCreated(userId, offset, limit)
+                        : noteMapper.findByUserIdPage(userId, offset, limit));
     }
 
     public PageResult<NoteDTO> getFavoriteNotesPage(Long userId, int page, int size) {

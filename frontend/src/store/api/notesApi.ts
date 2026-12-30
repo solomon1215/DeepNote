@@ -31,6 +31,10 @@ export interface NotePageParams {
   size?: number;
 }
 
+export interface GetNotesParams extends NotePageParams {
+  sort?: 'updated' | 'created';
+}
+
 export interface SearchNotesParams extends NotePageParams {
   keyword: string;
 }
@@ -48,10 +52,10 @@ export const notesApi = createApi({
   baseQuery: baseQueryWithResult,
   tagTypes: ['Notes'],
   endpoints: (builder) => ({
-    getNotes: builder.query<NotePage, NotePageParams | void>({
+    getNotes: builder.query<NotePage, GetNotesParams | void>({
       query: (params) => ({
         url: '/notes',
-        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+        params: { page: params?.page ?? 1, size: params?.size ?? 20, sort: params?.sort ?? 'updated' },
       }),
       providesTags: ['Notes'],
     }),

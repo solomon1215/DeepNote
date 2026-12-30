@@ -93,6 +93,30 @@ class NoteServiceTest {
     }
 
     @Test
+    void getNotesPage_sortCreated_usesCreatedOrderQuery() {
+        when(noteMapper.countByUserId(1L)).thenReturn(1L);
+        when(noteMapper.findByUserIdPageByCreated(1L, 0, 20)).thenReturn(List.of(testNote));
+
+        com.fullnotebook.dto.PageResult<NoteDTO> result = noteService.getNotesPage(1L, 1, 20, "created");
+
+        assertEquals(1, result.getItems().size());
+        verify(noteMapper).findByUserIdPageByCreated(1L, 0, 20);
+        verify(noteMapper, never()).findByUserIdPage(anyLong(), anyInt(), anyInt());
+    }
+
+    @Test
+    void getNotesPage_sortUpdatedOrDefault_usesUpdatedOrderQuery() {
+        when(noteMapper.countByUserId(1L)).thenReturn(1L);
+        when(noteMapper.findByUserIdPage(1L, 0, 20)).thenReturn(List.of(testNote));
+
+        noteService.getNotesPage(1L, 1, 20, "updated");
+        noteService.getNotesPage(1L, 1, 20, "unknown");
+
+        verify(noteMapper, times(2)).findByUserIdPage(1L, 0, 20);
+        verify(noteMapper, never()).findByUserIdPageByCreated(anyLong(), anyInt(), anyInt());
+    }
+
+    @Test
     void getNotesPage_outOfRangePageSkipsItemAndTagQueries() {
         when(noteMapper.countByUserId(1L)).thenReturn(25L);
 

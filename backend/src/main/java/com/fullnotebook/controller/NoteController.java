@@ -25,8 +25,9 @@ public class NoteController {
     public Result<PageResult<NoteDTO>> getNotes(
             @RequestAttribute Long userId,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return Result.ok(noteService.getNotesPage(userId, page, size));
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "updated") String sort) {
+        return Result.ok(noteService.getNotesPage(userId, page, size, sort));
     }
 
     @GetMapping("/favorites")

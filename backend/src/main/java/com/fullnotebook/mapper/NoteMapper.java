@@ -49,6 +49,29 @@ public interface NoteMapper {
     """)
     List<Note> findByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
+    /** 全部笔记 tab：按创建时间倒序，与最近编辑（updated_at）区分 */
+    @Select("""
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        FROM (
+            SELECT n1.id, n1.created_at
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 0 AND n1.is_deleted = 0
+            UNION ALL
+            SELECT n2.id, n2.created_at
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 0 AND n2.is_deleted = 0
+        ) t
+        INNER JOIN notes n ON n.id = t.id
+        LEFT JOIN users u ON n.author_id = u.id
+        ORDER BY t.created_at DESC, t.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    """)
+    List<Note> findByUserIdPageByCreated(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
     @Select("""
         SELECT (
             SELECT COUNT(*)
