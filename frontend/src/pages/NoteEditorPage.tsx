@@ -22,7 +22,7 @@ import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
-import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
+import { exportAsMarkdown, exportAsPdf } from '../utils/exportUtils';
 import { uploadImageFile } from '../utils/imageUpload';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
@@ -443,8 +443,10 @@ const NoteEditorPage: React.FC = () => {
         onShare={() => setShareModalOpen(true)}
         onShowVersions={() => setVersionModalOpen(true)}
         onExportMarkdown={() => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML())}
-        onExportHtml={() => editor && exportAsHtml(title || t('home.noTitle'), editor.getHTML())}
-        onExportPlainText={() => editor && exportAsPlainText(title || t('home.noTitle'), editor.getHTML())}
+        onExportPdf={() => {
+          if (!editor) return;
+          exportAsPdf(title || t('home.noTitle'), editor.getHTML()).catch(() => message.error('导出 PDF 失败'));
+        }}
         hideSaveStatus
         importItems={isReadOnly ? [] : [
           {

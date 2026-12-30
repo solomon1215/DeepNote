@@ -46,7 +46,7 @@ function resolveUrl(url: string): string {
   }
 }
 
-/** 富文本导出时把站内相对图片/链接转成绝对地址，离线打开导出文件也能访问资源 */
+/** 导出时把站内相对图片/链接转成绝对地址，导出文件离线打开也能访问资源 */
 function absolutizeHtmlUrls(html: string): string {
   if (typeof document === 'undefined' || !html) return html;
   const container = document.createElement('div');
@@ -62,88 +62,10 @@ function absolutizeHtmlUrls(html: string): string {
   return container.innerHTML;
 }
 
-function richHtmlToPlainText(html: string): string {
-  if (!html) return '';
-  if (typeof document === 'undefined') return html.replace(/<[^>]+>/g, '');
-  const container = document.createElement('div');
-  container.innerHTML = html;
-
-  const renderChildren = (node: Node): string =>
-    Array.from(node.childNodes).map(renderNode).join('');
-
-  const renderNode = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
-    if (node.nodeType !== Node.ELEMENT_NODE) return '';
-    const el = node as HTMLElement;
-    const tag = el.tagName.toLowerCase();
-    if (tag === 'script' || tag === 'style') return '';
-    if (tag === 'br') return '\n';
-    if (tag === 'img') return el.getAttribute('alt') || '';
-    if (tag === 'tr') {
-      const cells = Array.from(el.children).map((cell) =>
-        renderNode(cell).replace(/\s+/g, ' ').trim(),
-      );
-      return `${cells.join('\t')}\n`;
-    }
-    if (tag === 'td' || tag === 'th') return renderChildren(el);
-    if (tag === 'li') {
-      const parent = el.parentElement;
-      const ordered = parent?.tagName.toLowerCase() === 'ol';
-      const index = ordered && parent ? Array.from(parent.children).indexOf(el) + 1 : 0;
-      const prefix = ordered ? `${index}. ` : '- ';
-      return `${prefix}${renderChildren(el).trim()}\n`;
-    }
-    if (['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'section', 'article'].includes(tag)) {
-      return `${renderChildren(el)}\n`;
-    }
-    return renderChildren(el);
-  };
-
-  return renderChildren(container)
-    .replace(/\u00a0/g, ' ')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
 export function exportAsMarkdown(title: string, html: string) {
   const markdown = turndownService.turndown(absolutizeHtmlUrls(html));
   const content = `# ${title}\n\n${markdown}`;
   downloadFile(content, `${sanitizeFilename(title)}.md`, 'text/markdown');
-}
-
-export function exportAsHtml(title: string, html: string) {
-  const safeTitle = escapeHtml(title);
-  const fullHtml = `<!DOCTYPE html>
-<html lang="zh">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${safeTitle}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 800px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; color: #2d3748; }
-    h1 { color: #1e3a5f; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
-    h2 { color: #2d3748; margin-top: 24px; }
-    code { background: #f7fafc; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
-    pre { background: #f7fafc; padding: 16px; border-radius: 8px; overflow-x: auto; }
-    blockquote { border-left: 4px solid #1e3a5f; margin: 0; padding-left: 16px; color: #718096; }
-    a { color: #1e3a5f; }
-    table { border-collapse: collapse; width: 100%; margin: 16px 0; }
-    th, td { border: 1px solid #e2e8f0; padding: 8px 12px; text-align: left; }
-    th { background: #f7fafc; }
-  </style>
-</head>
-<body>
-  <h1>${safeTitle}</h1>
-  ${absolutizeHtmlUrls(html)}
-</body>
-</html>`;
-  downloadFile(fullHtml, `${sanitizeFilename(title)}.html`, 'text/html');
-}
-
-export function exportAsPlainText(title: string, html: string) {
-  const content = `${title}\n\n${richHtmlToPlainText(html)}`;
-  downloadFile(content, `${sanitizeFilename(title)}.txt`, 'text/plain');
 }
 
 interface WorkbookCell {
@@ -236,107 +158,6 @@ function sheetToMatrix(sheet: SheetData): string[][] {
   return rows;
 }
 
-function escapeMarkdownCell(value: string): string {
-  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
-}
-
-function sheetToMarkdown(sheet: SheetData): string {
-  const rows = sheetToMatrix(sheet);
-  if (!rows.length || !rows[0].length) return '';
-  const header = rows[0].map(escapeMarkdownCell);
-  const separator = rows[0].map(() => '---');
-  const body = rows.slice(1).map((row) => row.map(escapeMarkdownCell));
-  return [header, separator, ...body].map((row) => `| ${row.join(' | ')} |`).join('\n');
-}
-
-function sheetToText(sheet: SheetData): string {
-  return sheetToMatrix(sheet)
-    .map((row) => row.join('\t'))
-    .join('\n');
-}
-
-function csvEscape(value: string): string {
-  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
-}
-
-function sheetsToHtml(sheets: SheetData[]): string {
-  if (!sheets.length) return '<p></p>';
-  return sheets
-    .map((sheet) => {
-      const rows = sheetToMatrix(sheet);
-      if (!rows.length || !rows[0].length) {
-        return `<h2>${escapeHtml(sheet.name)}</h2>\n<p>（空表格）</p>`;
-      }
-      const head = `<thead><tr>${rows[0].map((cell) => `<th>${escapeHtml(cell)}</th>`).join('')}</tr></thead>`;
-      const body = rows
-        .slice(1)
-        .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`)
-        .join('');
-      return `<h2>${escapeHtml(sheet.name)}</h2>\n<table>${head}<tbody>${body}</tbody></table>`;
-    })
-    .join('\n');
-}
-
-export function exportSpreadsheetAsMarkdown(title: string, snapshot: string) {
-  const sheets = parseWorkbookSnapshot(snapshot);
-  const parts = sheets
-    .map((sheet) => {
-      const table = sheetToMarkdown(sheet);
-      return sheets.length > 1
-        ? `## ${sheet.name}\n\n${table || '（空表格）'}`
-        : table || '（空表格）';
-    })
-    .filter(Boolean);
-  const content = `# ${title}\n\n${parts.length ? parts.join('\n\n') : '（空表格）'}`;
-  downloadFile(content, `${sanitizeFilename(title)}.md`, 'text/markdown');
-}
-
-export function exportSpreadsheetAsHtml(title: string, snapshot: string) {
-  const safeTitle = escapeHtml(title);
-  const sheets = parseWorkbookSnapshot(snapshot);
-  const body = sheetsToHtml(sheets);
-  const fullHtml = `<!DOCTYPE html>
-<html lang="zh">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${safeTitle}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 960px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; color: #2d3748; }
-    h1 { color: #1e3a5f; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
-    h2 { color: #2d3748; margin-top: 24px; }
-    table { border-collapse: collapse; width: 100%; margin: 16px 0; }
-    th, td { border: 1px solid #e2e8f0; padding: 8px 12px; text-align: left; }
-    th { background: #f7fafc; }
-  </style>
-</head>
-<body>
-  <h1>${safeTitle}</h1>
-  ${body}
-</body>
-</html>`;
-  downloadFile(fullHtml, `${sanitizeFilename(title)}.html`, 'text/html');
-}
-
-export function exportSpreadsheetAsPlainText(title: string, snapshot: string) {
-  const sheets = parseWorkbookSnapshot(snapshot);
-  const parts = sheets
-    .filter((sheet) => sheet.rowCount > 0 && sheet.colCount > 0)
-    .map((sheet) => (sheets.length > 1 ? `${sheet.name}\n${sheetToText(sheet)}` : sheetToText(sheet)));
-  const content = `${title}\n\n${parts.length ? parts.join('\n\n') : ''}`;
-  downloadFile(content, `${sanitizeFilename(title)}.txt`, 'text/plain');
-}
-
-export function exportSpreadsheetAsCsv(title: string, snapshot: string) {
-  const sheets = parseWorkbookSnapshot(snapshot);
-  const first = sheets[0];
-  const content = first
-    ? sheetToMatrix(first).map((row) => row.map((cell) => csvEscape(cell)).join(',')).join('\r\n')
-    : '';
-  downloadFile(`\uFEFF${content}`, `${sanitizeFilename(title)}.csv`, 'text/csv;charset=utf-8');
-}
-
 function sanitizeSheetName(name: string, fallback: string): string {
   const clean = name.replace(/[\\/?*[\]:]/g, '_').substring(0, 31).trim();
   return clean || fallback;
@@ -399,4 +220,216 @@ export async function exportSpreadsheetAsXlsx(title: string, snapshot: string) {
     new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
     `${sanitizeFilename(title)}.xlsx`,
   );
+}
+
+function sheetsToHtml(sheets: SheetData[], showSheetTitles: boolean): string {
+  if (!sheets.length) return '<p class="pdf-empty">（空表格）</p>';
+  return sheets
+    .map((sheet) => {
+      const heading = showSheetTitles ? `<h2>${escapeHtml(sheet.name)}</h2>` : '';
+      const rows = sheetToMatrix(sheet);
+      if (!rows.length || !rows[0].length) {
+        return `${heading}<p class="pdf-empty">（空表格）</p>`;
+      }
+      const head = `<thead><tr>${rows[0].map((cell) => `<th>${escapeHtml(cell)}</th>`).join('')}</tr></thead>`;
+      const body = rows
+        .slice(1)
+        .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`)
+        .join('');
+      return `${heading}<table>${head}<tbody>${body}</tbody></table>`;
+    })
+    .join('\n');
+}
+
+const PDF_BASE_CSS = `
+  .deepnote-pdf-root {
+    box-sizing: border-box;
+    background: #ffffff;
+    color: #2d3748;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+    font-size: 14px;
+    line-height: 1.75;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .deepnote-pdf-root * { box-sizing: border-box; }
+  .deepnote-pdf-root h1.pdf-title {
+    margin: 0 0 20px;
+    padding-bottom: 8px;
+    font-size: 24px;
+    color: #1e3a5f;
+    border-bottom: 2px solid #e2e8f0;
+    line-height: 1.35;
+  }
+  .deepnote-pdf-root h1, .deepnote-pdf-root h2, .deepnote-pdf-root h3,
+  .deepnote-pdf-root h4, .deepnote-pdf-root h5, .deepnote-pdf-root h6 {
+    margin: 18px 0 10px;
+    line-height: 1.4;
+    color: #1a202c;
+  }
+  .deepnote-pdf-root h1 { font-size: 20px; }
+  .deepnote-pdf-root h2 { font-size: 18px; }
+  .deepnote-pdf-root h3 { font-size: 16px; }
+  .deepnote-pdf-root p { margin: 10px 0; }
+  .deepnote-pdf-root ul, .deepnote-pdf-root ol { margin: 10px 0; padding-left: 24px; }
+  .deepnote-pdf-root li { margin: 4px 0; }
+  .deepnote-pdf-root img { max-width: 100%; height: auto; display: block; margin: 10px 0; }
+  .deepnote-pdf-root a { color: #1e3a5f; text-decoration: underline; }
+  .deepnote-pdf-root blockquote {
+    margin: 12px 0;
+    padding: 6px 14px;
+    border-left: 4px solid #1e3a5f;
+    color: #718096;
+    background: #f7fafc;
+  }
+  .deepnote-pdf-root pre {
+    margin: 12px 0;
+    padding: 12px 14px;
+    background: #f7fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    white-space: pre-wrap;
+    font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .deepnote-pdf-root code {
+    padding: 1px 5px;
+    background: #f7fafc;
+    border-radius: 4px;
+    font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+    font-size: 12.5px;
+  }
+  .deepnote-pdf-root pre code { padding: 0; background: transparent; }
+  .deepnote-pdf-root table { border-collapse: collapse; width: 100%; margin: 12px 0; table-layout: fixed; }
+  .deepnote-pdf-root th, .deepnote-pdf-root td {
+    border: 1px solid #cbd5e0;
+    padding: 6px 10px;
+    text-align: left;
+    vertical-align: top;
+    font-size: 13px;
+  }
+  .deepnote-pdf-root th { background: #f7fafc; font-weight: 600; }
+  .deepnote-pdf-root hr { border: none; border-top: 1px solid #e2e8f0; margin: 16px 0; }
+  .deepnote-pdf-root .pdf-empty { color: #a0aec0; }
+`;
+
+const PDF_PAGE = {
+  portrait: { widthMm: 210, heightMm: 297, layoutWidthPx: 794 },
+  landscape: { widthMm: 297, heightMm: 210, layoutWidthPx: 1123 },
+} as const;
+
+const PDF_MARGIN_MM = 12;
+
+function waitForImage(img: HTMLImageElement): Promise<void> {
+  if (img.complete) return Promise.resolve();
+  return new Promise((resolve) => {
+    let timer: number | undefined;
+    const finish = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      img.removeEventListener('load', finish);
+      img.removeEventListener('error', finish);
+      resolve();
+    };
+    timer = window.setTimeout(finish, 8000);
+    img.addEventListener('load', finish);
+    img.addEventListener('error', finish);
+  });
+}
+
+/**
+ * 把一段 HTML 用浏览器渲染成图片后分页写入 A4 PDF。
+ * 使用 html2canvas + jsPDF：直接复用系统字体渲染中文，避免 PDF 内嵌中文字体体积过大。
+ */
+async function renderHtmlToPdf(
+  title: string,
+  contentHtml: string,
+  orientation: 'portrait' | 'landscape',
+): Promise<void> {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import('html2canvas'),
+    import('jspdf'),
+  ]);
+  const page = PDF_PAGE[orientation];
+  const contentWidthMm = page.widthMm - PDF_MARGIN_MM * 2;
+  const contentHeightMm = page.heightMm - PDF_MARGIN_MM * 2;
+
+  const host = document.createElement('div');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${page.layoutWidthPx}px;background:#ffffff;pointer-events:none;z-index:-1;`;
+  const style = document.createElement('style');
+  style.textContent = PDF_BASE_CSS;
+  const root = document.createElement('div');
+  root.className = 'deepnote-pdf-root';
+  root.innerHTML = contentHtml;
+  host.appendChild(style);
+  host.appendChild(root);
+  document.body.appendChild(host);
+
+  try {
+    const images = Array.from(root.querySelectorAll('img'));
+    await Promise.all(images.map((img) => waitForImage(img)));
+    const fonts = (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts;
+    if (fonts?.ready) {
+      await fonts.ready;
+    }
+
+    const canvas = await html2canvas(root, {
+      backgroundColor: '#ffffff',
+      scale: 2,
+      useCORS: true,
+      logging: false,
+    });
+    if (!canvas.width || !canvas.height) {
+      throw new Error('empty canvas');
+    }
+
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation, compress: true });
+    const pxPerMm = canvas.width / contentWidthMm;
+    const pageHeightPx = Math.max(1, Math.floor(contentHeightMm * pxPerMm));
+    const totalPages = Math.max(1, Math.ceil(canvas.height / pageHeightPx));
+
+    for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
+      const sliceTop = pageIndex * pageHeightPx;
+      const sliceHeight = Math.min(pageHeightPx, canvas.height - sliceTop);
+      if (sliceHeight <= 0) break;
+      if (pageIndex > 0) pdf.addPage();
+
+      const pageCanvas = document.createElement('canvas');
+      pageCanvas.width = canvas.width;
+      pageCanvas.height = sliceHeight;
+      const ctx = pageCanvas.getContext('2d');
+      if (!ctx) throw new Error('canvas context unavailable');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+      ctx.drawImage(canvas, 0, sliceTop, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+
+      pdf.addImage(
+        pageCanvas.toDataURL('image/jpeg', 0.92),
+        'JPEG',
+        PDF_MARGIN_MM,
+        PDF_MARGIN_MM,
+        contentWidthMm,
+        sliceHeight / pxPerMm,
+      );
+    }
+    pdf.save(`${sanitizeFilename(title)}.pdf`);
+  } finally {
+    document.body.removeChild(host);
+  }
+}
+
+/** 富文本笔记导出 PDF（A4 纵向） */
+export async function exportAsPdf(title: string, html: string) {
+  const safeTitle = escapeHtml(title || 'untitled');
+  const contentHtml = `<h1 class="pdf-title">${safeTitle}</h1>${absolutizeHtmlUrls(html || '')}`;
+  await renderHtmlToPdf(title || 'untitled', contentHtml, 'portrait');
+}
+
+/** 表格笔记导出 PDF（A4 横向，按工作表输出表格） */
+export async function exportSpreadsheetAsPdf(title: string, snapshot: string) {
+  const sheets = parseWorkbookSnapshot(snapshot);
+  const safeTitle = escapeHtml(title || 'untitled');
+  const contentHtml = `<h1 class="pdf-title">${safeTitle}</h1>${sheetsToHtml(sheets, sheets.length > 1)}`;
+  await renderHtmlToPdf(title || 'untitled', contentHtml, 'landscape');
 }

@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  exportAsHtml,
-  exportAsMarkdown,
-  exportAsPlainText,
-  exportSpreadsheetAsCsv,
-  exportSpreadsheetAsHtml,
-  exportSpreadsheetAsMarkdown,
-  exportSpreadsheetAsPlainText,
-  exportSpreadsheetAsXlsx,
-} from '../exportUtils';
+import { exportAsMarkdown, exportAsPdf, exportSpreadsheetAsPdf, exportSpreadsheetAsXlsx } from '../exportUtils';
+
+const { html2canvasMock, jsPdfCtor } = vi.hoisted(() => ({
+  html2canvasMock: vi.fn(),
+  jsPdfCtor: vi.fn(),
+}));
+
+vi.mock('html2canvas', () => ({ default: html2canvasMock }));
+vi.mock('jspdf', () => ({ jsPDF: jsPdfCtor }));
 
 const SHEET_SNAPSHOT = JSON.stringify({
   sheetOrder: ['sheet-001'],
@@ -35,6 +34,18 @@ function downloadedAnchors(): HTMLAnchorElement[] {
   return vi.mocked(HTMLAnchorElement.prototype.click).mock.instances as HTMLAnchorElement[];
 }
 
+interface MockPdfInstance {
+  options: { orientation?: string; unit?: string; format?: string };
+  addPage: ReturnType<typeof vi.fn>;
+  addImage: ReturnType<typeof vi.fn>;
+  save: ReturnType<typeof vi.fn>;
+}
+
+function lastPdf(): MockPdfInstance {
+  const instances = jsPdfCtor.mock.instances as unknown as MockPdfInstance[];
+  return instances[instances.length - 1];
+}
+
 describe('exportUtils', () => {
   beforeEach(() => {
     if (!URL.createObjectURL) {
@@ -50,6 +61,8 @@ describe('exportUtils', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    html2canvasMock.mockReset();
+    jsPdfCtor.mockReset();
   });
 
   it('exportAsMarkdown 转换 HTML 并加上一级标题', async () => {
@@ -57,7 +70,7 @@ describe('exportUtils', () => {
 
     const anchors = downloadedAnchors();
     expect(anchors).toHaveLength(1);
-    expect(document.querySelector('a[download="我的笔记.md"]')).toBeNull(); // 点击后已移除
+    expect(document.querySelector('a[download="我的笔记.md"]')).toBeNull();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
     const content = await lastDownloadedBlob().text();
     expect(content).toContain('# 我的笔记');
@@ -90,90 +103,6 @@ describe('exportUtils', () => {
     expect(longAnchor.download).toBe('标'.repeat(100) + '.md');
   });
 
-  it('exportAsHtml 输出完整 HTML 文档并转义标题', async () => {
-    exportAsHtml('测试<script>标题', '<p>正文内容</p>');
-
-    const anchor = downloadedAnchors()[0];
-    expect(anchor.download).toBe('测试_script_标题.html');
-    const content = await lastDownloadedBlob().text();
-    expect(content).toContain('<!DOCTYPE html>');
-    expect(content).toContain('<title>测试&lt;script&gt;标题</title>');
-    expect(content).toContain('<h1>测试&lt;script&gt;标题</h1>');
-    expect(content).toContain('<p>正文内容</p>');
-  });
-
-  it('exportAsHtml 把站内图片地址转换为绝对地址', async () => {
-    exportAsHtml('图', '<p><img src="/api/files/images/a.png" alt="图"></p>');
-    const content = await lastDownloadedBlob().text();
-    const absoluteImage = new URL('/api/files/images/a.png', window.location.origin).href;
-    expect(content).toContain(`src="${absoluteImage}"`);
-  });
-
-  it('exportAsPlainText 保留段落、列表与表格换行', async () => {
-    exportAsPlainText(
-      '纯文本',
-      '<h2>标题</h2><p>第一段</p><p>第二段</p><ul><li>A</li><li>B</li></ul><table><tr><th>名</th><th>数</th></tr><tr><td>苹果</td><td>3</td></tr></table>',
-    );
-
-    const anchor = downloadedAnchors()[0];
-    expect(anchor.download).toBe('纯文本.txt');
-    const content = await lastDownloadedBlob().text();
-    expect(content).toBe('纯文本\n\n标题\n第一段\n第二段\n- A\n- B\n名\t数\n苹果\t3');
-  });
-
-  it('exportSpreadsheetAsMarkdown 输出真实单元格内容', async () => {
-    exportSpreadsheetAsMarkdown('预算', SHEET_SNAPSHOT);
-
-    const content = await lastDownloadedBlob().text();
-    expect(downloadedAnchors()[0].download).toBe('预算.md');
-    expect(content).toBe('# 预算\n\n| 名称 | 金额 |\n| --- | --- |\n| 差旅 | 100 |');
-  });
-
-  it('exportSpreadsheetAsHtml 输出带表格结构的 HTML 并转义内容', async () => {
-    const snapshot = JSON.stringify({
-      sheets: {
-        s1: {
-          name: '表格<1>',
-          cellData: { 0: { 0: { v: '<名称>' }, 1: { v: '数量' } }, 1: { 0: { v: '苹果' }, 1: { v: 3 } } },
-        },
-      },
-    });
-    exportSpreadsheetAsHtml('销售表', snapshot);
-
-    const content = await lastDownloadedBlob().text();
-    expect(downloadedAnchors()[0].download).toBe('销售表.html');
-    expect(content).toContain('<table>');
-    expect(content).toContain('<th>&lt;名称&gt;</th>');
-    expect(content).toContain('<td>苹果</td>');
-    expect(content).toContain('<h2>表格&lt;1&gt;</h2>');
-  });
-
-  it('exportSpreadsheetAsPlainText 使用制表符分隔行列', async () => {
-    exportSpreadsheetAsPlainText('预算', SHEET_SNAPSHOT);
-    const content = await lastDownloadedBlob().text();
-    expect(content).toBe('预算\n\n名称\t金额\n差旅\t100');
-  });
-
-  it('exportSpreadsheetAsCsv 正确转义逗号、引号、换行并带 BOM', async () => {
-    const snapshot = JSON.stringify({
-      sheets: {
-        s1: {
-          name: 'Sheet1',
-          cellData: {
-            0: { 0: { v: '名称' }, 1: { v: '备注' } },
-            1: { 0: { v: '苹果,红' }, 1: { v: '他说"好"\n换行' } },
-          },
-        },
-      },
-    });
-    exportSpreadsheetAsCsv('水果', snapshot);
-
-    const blob = lastDownloadedBlob();
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
-    expect(await blob.text()).toBe('名称,备注\r\n"苹果,红","他说""好""\n换行"');
-  });
-
   it('exportSpreadsheetAsXlsx 生成可回读的 Excel 并保留公式', async () => {
     await exportSpreadsheetAsXlsx('预算', SHEET_SNAPSHOT);
     const XLSX = await import('xlsx');
@@ -189,11 +118,89 @@ describe('exportUtils', () => {
     expect(sheet['B2'].f).toBe('SUM(A1:A2)');
   });
 
-  it('空表格/旧 HTML 内容导出不会抛错', async () => {
-    exportSpreadsheetAsMarkdown('空表', '<p></p>');
-    expect(await lastDownloadedBlob().text()).toBe('# 空表\n\n（空表格）');
-    exportSpreadsheetAsCsv('空表', '');
-    const emptyBlob = lastDownloadedBlob();
-    expect(Array.from(new Uint8Array(await emptyBlob.arrayBuffer()))).toEqual([0xef, 0xbb, 0xbf]);
+  describe('PDF 导出', () => {
+    let capturedHtml = '';
+    const fakeCanvas = { width: 1000, height: 1500 } as HTMLCanvasElement;
+    let originalImageComplete: PropertyDescriptor | undefined;
+
+    beforeEach(() => {
+      capturedHtml = '';
+      originalImageComplete = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete');
+      Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+        configurable: true,
+        get: () => true,
+      });
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        fillStyle: '',
+        fillRect: vi.fn(),
+        drawImage: vi.fn(),
+      } as unknown as CanvasRenderingContext2D);
+      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,AAAA');
+      html2canvasMock.mockImplementation(async (element: HTMLElement) => {
+        capturedHtml = element.innerHTML;
+        return fakeCanvas;
+      });
+      const fakePdf = function (this: MockPdfInstance, options: MockPdfInstance['options']) {
+        this.options = options;
+        this.addPage = vi.fn();
+        this.addImage = vi.fn();
+        this.save = vi.fn();
+      };
+      jsPdfCtor.mockImplementation(fakePdf as unknown as (...args: unknown[]) => unknown);
+    });
+
+    afterEach(() => {
+      if (originalImageComplete) {
+        Object.defineProperty(HTMLImageElement.prototype, 'complete', originalImageComplete);
+      } else {
+        delete (HTMLImageElement.prototype as unknown as Record<string, unknown>).complete;
+      }
+    });
+
+    it('富文本导出 PDF：纵向、标题转义、站内图片绝对地址、长内容分页', async () => {
+      await exportAsPdf('测试<script>标题', '<p>正文内容</p><p><img src="/api/files/images/a.png" alt="图"></p>');
+
+      const pdf = lastPdf();
+      expect(pdf.options.orientation).toBe('portrait');
+      expect(capturedHtml).toContain('测试&lt;script&gt;标题');
+      expect(capturedHtml).toContain('<p>正文内容</p>');
+      const absoluteImage = new URL('/api/files/images/a.png', window.location.origin).href;
+      expect(capturedHtml).toContain(`src="${absoluteImage}"`);
+      expect(pdf.addImage).toHaveBeenCalledTimes(2);
+      expect(pdf.addPage).toHaveBeenCalledTimes(1);
+      expect(pdf.save).toHaveBeenCalledWith('测试_script_标题.pdf');
+      expect(document.body.querySelector('.deepnote-pdf-root')).toBeNull();
+    });
+
+    it('表格导出 PDF：横向、包含真实单元格、单表不重复显示工作表名', async () => {
+      html2canvasMock.mockImplementation(async (element: HTMLElement) => {
+        capturedHtml = element.innerHTML;
+        return { width: 1000, height: 500 } as HTMLCanvasElement;
+      });
+
+      await exportSpreadsheetAsPdf('预算', SHEET_SNAPSHOT);
+
+      expect(capturedHtml).toContain('<th>名称</th>');
+      expect(capturedHtml).toContain('<td>差旅</td>');
+      expect(capturedHtml).toContain('<td>100</td>');
+      expect(capturedHtml).not.toContain('预算表</h2>');
+      const pdf = lastPdf();
+      expect(pdf.options.orientation).toBe('landscape');
+      expect(pdf.addImage).toHaveBeenCalledTimes(1);
+      expect(pdf.save).toHaveBeenCalledWith('预算.pdf');
+      expect(document.body.querySelector('.deepnote-pdf-root')).toBeNull();
+    });
+
+    it('空表格导出 PDF 不抛错并显示空表格提示', async () => {
+      await exportSpreadsheetAsPdf('空表', '');
+      expect(capturedHtml).toContain('（空表格）');
+      expect(lastPdf().save).toHaveBeenCalledWith('空表.pdf');
+    });
+
+    it('渲染失败时抛错并清理临时容器', async () => {
+      html2canvasMock.mockRejectedValue(new Error('boom'));
+      await expect(exportAsPdf('失败', '<p>x</p>')).rejects.toThrow('boom');
+      expect(document.body.querySelector('.deepnote-pdf-root')).toBeNull();
+    });
   });
 });

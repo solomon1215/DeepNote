@@ -175,8 +175,6 @@
   "trash.empty": "Trash is empty",
   "export.title": "Export",
   "export.markdown": "Export as Markdown",
-  "export.html": "Export as HTML",
-  "export.plainText": "Export as Plain Text",
   "export.success": "Exported successfully",
   "import.title": "Import",
   "import.markdown": "Import Markdown file",
@@ -185,5 +183,5 @@
   "import.error": "Import failed",
   "import.invalidFile": "Invalid file format",
   "export.excel": "Export as Excel",
-  "export.csv": "Export as CSV"
+  "export.pdf": "Export as PDF"
 }
