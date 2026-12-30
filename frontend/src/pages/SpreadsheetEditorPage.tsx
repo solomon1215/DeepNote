@@ -14,7 +14,13 @@ import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
 import VersionHistoryModal from '../components/version/VersionHistoryModal';
 import { useCreateVersionMutation } from '../store/api/versionsApi';
-import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
+import {
+  exportSpreadsheetAsCsv,
+  exportSpreadsheetAsHtml,
+  exportSpreadsheetAsMarkdown,
+  exportSpreadsheetAsPlainText,
+  exportSpreadsheetAsXlsx,
+} from '../utils/exportUtils';
 import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
 import UniverPresetSheetsCoreZhCN from '@univerjs/preset-sheets-core/locales/zh-CN';
@@ -203,6 +209,13 @@ export default function SpreadsheetEditorPage() {
     () => (ydoc ? ((ydoc.getMap('meta').get('title') as string) || title || '') : (title || '')),
     [ydoc, title],
   );
+  const getExportSnapshot = useCallback(() => {
+    const live = getCurrentSheetJson();
+    if (live) return live;
+    const raw = (note?.content || '').replace(/<[^>]+>/g, '').trim();
+    return raw.startsWith('{') ? raw : '';
+  }, [getCurrentSheetJson, note?.content]);
+  const getExportTitle = () => getCurrentSheetTitle() || '无标题表格';
 
   const handleRestoreVersion = useCallback((restoredTitle: string, contentJson: string) => {
     if (isReadOnlyRef.current) {
@@ -237,9 +250,14 @@ export default function SpreadsheetEditorPage() {
         onBack={() => navigate('/')}
         onShare={() => setShareModalOpen(true)}
         onShowVersions={noteId ? () => setVersionModalOpen(true) : undefined}
-        onExportMarkdown={() => exportAsMarkdown(title || '无标题表格', '')}
-        onExportHtml={() => exportAsHtml(title || '无标题表格', '')}
-        onExportPlainText={() => exportAsPlainText(title || '无标题表格', '')}
+        exportMode="spreadsheet"
+        onExportXlsx={() => {
+          exportSpreadsheetAsXlsx(getExportTitle(), getExportSnapshot()).catch(() => message.error('导出 Excel 失败'));
+        }}
+        onExportCsv={() => exportSpreadsheetAsCsv(getExportTitle(), getExportSnapshot())}
+        onExportMarkdown={() => exportSpreadsheetAsMarkdown(getExportTitle(), getExportSnapshot())}
+        onExportHtml={() => exportSpreadsheetAsHtml(getExportTitle(), getExportSnapshot())}
+        onExportPlainText={() => exportSpreadsheetAsPlainText(getExportTitle(), getExportSnapshot())}
         titlePlaceholder="无标题表格"
       />
 

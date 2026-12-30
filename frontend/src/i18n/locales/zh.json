@@ -183,5 +183,7 @@
   "import.html": "导入 HTML 文件",
   "import.success": "导入成功",
   "import.error": "导入失败",
-  "import.invalidFile": "文件格式无效"
+  "import.invalidFile": "文件格式无效",
+  "export.excel": "导出为 Excel",
+  "export.csv": "导出为 CSV"
 }
