@@ -21,8 +21,14 @@ public interface FileAssetMapper {
     @Select("SELECT " + COLUMNS + " FROM file_assets WHERE note_id = #{noteId} ORDER BY id")
     List<FileAsset> findByNoteId(@Param("noteId") Long noteId);
 
-    @Select("SELECT " + COLUMNS + " FROM file_assets WHERE note_id IS NULL AND uploader_id = #{uploaderId} ORDER BY id DESC LIMIT 200")
-    List<FileAsset> findUnboundByUploader(@Param("uploaderId") Long uploaderId);
+    /** 按正文提取出的文件名走 uk_file_name 精确点查未绑定图，避免全平台未绑定图扫描（FORCE 防止 note_id 大量 NULL 导致基数失真误选 idx_note_id） */
+    @Select("<script>" +
+            "SELECT id FROM file_assets FORCE INDEX (uk_file_name) " +
+            "WHERE note_id IS NULL AND uploader_id = #{uploaderId} AND file_name IN " +
+            "<foreach collection='fileNames' item='fn' open='(' separator=',' close=')'>#{fn}</foreach>" +
+            "</script>")
+    List<Long> findUnboundIdsByFileNames(@Param("uploaderId") Long uploaderId,
+                                         @Param("fileNames") List<String> fileNames);
 
     @Update("<script>" +
             "UPDATE file_assets SET note_id = #{noteId} " +
@@ -31,15 +37,15 @@ public interface FileAssetMapper {
             "</script>")
     int bindNoteIds(@Param("noteId") Long noteId, @Param("uploaderId") Long uploaderId, @Param("ids") List<Long> ids);
 
-    @Update("UPDATE file_assets SET note_id = NULL, unreferenced_since = NULL WHERE id = #{id}")
-    int unbindNote(@Param("id") Long id);
+    @Update("<script>" +
+            "UPDATE file_assets SET note_id = NULL, unreferenced_since = NULL WHERE id IN " +
+            "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
+            "</script>")
+    int unbindNotes(@Param("ids") List<Long> ids);
 
-    @Select("SELECT EXISTS(SELECT 1 FROM notes WHERE id != #{excludeNoteId} AND LOCATE(#{url}, content) > 0) AS flag")
-    boolean existsOtherNoteWithUrl(@Param("excludeNoteId") Long excludeNoteId, @Param("url") String url);
-
-    @Select("SELECT EXISTS(SELECT 1 FROM note_versions WHERE note_id != #{excludeNoteId} AND LOCATE(#{url}, content) > 0) AS flag")
-    boolean existsVersionWithUrl(@Param("excludeNoteId") Long excludeNoteId, @Param("url") String url);
-
-    @Delete("DELETE FROM file_assets WHERE id = #{id}")
-    int deleteById(@Param("id") Long id);
+    @Delete("<script>" +
+            "DELETE FROM file_assets WHERE id IN " +
+            "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
+            "</script>")
+    int deleteByIds(@Param("ids") List<Long> ids);
 }

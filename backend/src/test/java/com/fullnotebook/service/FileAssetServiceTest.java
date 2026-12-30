@@ -3,6 +3,7 @@ package com.fullnotebook.service;
 import com.fullnotebook.common.AppException;
 import com.fullnotebook.dto.FileAssetDTO;
 import com.fullnotebook.mapper.FileAssetMapper;
+import com.fullnotebook.mapper.FileCleanupMapper;
 import com.fullnotebook.model.FileAsset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,7 +13,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -21,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -34,6 +39,9 @@ class FileAssetServiceTest {
 
     @Mock
     private FileStorageService fileStorageService;
+
+    @Mock
+    private FileCleanupMapper cleanupMapper;
 
     @InjectMocks
     private FileAssetService fileAssetService;
@@ -120,14 +128,33 @@ class FileAssetServiceTest {
 
     @Test
     void claimUnboundImages_matchesOnlyOwnUnboundImagesInContent() {
-        FileAsset a = FileAsset.builder().id(1L).fileName("a.png").uploaderId(1L).build();
-        FileAsset b = FileAsset.builder().id(2L).fileName("b.png").uploaderId(1L).build();
-        when(fileAssetMapper.findUnboundByUploader(1L)).thenReturn(List.of(a, b));
+        String fnA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png";
+        String fnB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png";
+        String nonImageUrlText = "https://other.site/" + fnB;
+        when(fileAssetMapper.findUnboundIdsByFileNames(eq(1L), anyList())).thenReturn(List.of(1L));
         when(fileAssetMapper.bindNoteIds(eq(88L), eq(1L), anyList())).thenReturn(1);
 
-        fileAssetService.claimUnboundImages(1L, 88L, "<p><img src=\"/api/files/images/a.png\"></p>");
+        // fnA 在正文中出现两次只查一次；fnB 只出现在外部链接文本中不会被识别为图片 URL
+        String html = "<p><img src=\"/api/files/images/" + fnA + "\"></p>"
+                + "<img src='/api/files/images/" + fnA + "'/><span>" + nonImageUrlText + "</span>";
+        fileAssetService.claimUnboundImages(1L, 88L, html);
 
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<String>> namesCaptor = ArgumentCaptor.forClass(List.class);
+        verify(fileAssetMapper).findUnboundIdsByFileNames(eq(1L), namesCaptor.capture());
+        assertEquals(List.of(fnA), namesCaptor.getValue());
         verify(fileAssetMapper).bindNoteIds(88L, 1L, List.of(1L));
+    }
+
+    @Test
+    void claimUnboundImages_noMatchedUnboundIds_shouldNotBind() {
+        String fn = "cccccccccccccccccccccccccccccccc.png";
+        when(fileAssetMapper.findUnboundIdsByFileNames(eq(1L), anyList())).thenReturn(List.of());
+
+        fileAssetService.claimUnboundImages(1L, 88L, "<img src=\"/api/files/images/" + fn + "\"/>");
+
+        verify(fileAssetMapper).findUnboundIdsByFileNames(eq(1L), eq(List.of(fn)));
+        verify(fileAssetMapper, never()).bindNoteIds(anyLong(), anyLong(), anyList());
     }
 
     @Test
@@ -189,21 +216,95 @@ class FileAssetServiceTest {
         verify(fileStorageService).open("images/2025/03/" + fileName);
     }
 
+    private static String hexName(char c) {
+        return String.valueOf(c).repeat(32) + ".png";
+    }
+
     @Test
     void deleteImagesForNote_deletesOrphansAndUnbindsSharedImages() throws Exception {
-        FileAsset ownOnly = FileAsset.builder().id(1L).fileName("a1.png")
-                .storagePath("images/2026/12/a1.png").noteId(99L).build();
-        FileAsset shared = FileAsset.builder().id(2L).fileName("b2.png")
-                .storagePath("images/2026/12/b2.png").noteId(99L).build();
-        when(fileAssetMapper.findByNoteId(99L)).thenReturn(List.of(ownOnly, shared));
-        when(fileAssetMapper.existsOtherNoteWithUrl(eq(99L), anyString())).thenAnswer(inv ->
-                "/api/files/images/b2.png".equals(inv.getArgument(1)));
+        String ownFn = hexName('a');
+        String sharedFn = hexName('b');
+        String verSharedFn = hexName('c');
+        FileAsset ownOnly = FileAsset.builder().id(1L).fileName(ownFn)
+                .storagePath("images/2026/12/" + ownFn).noteId(99L).build();
+        FileAsset shared = FileAsset.builder().id(2L).fileName(sharedFn)
+                .storagePath("images/2026/12/" + sharedFn).noteId(99L).build();
+        FileAsset verShared = FileAsset.builder().id(3L).fileName(verSharedFn)
+                .storagePath("images/2026/12/" + verSharedFn).noteId(99L).build();
+        when(fileAssetMapper.findByNoteId(99L)).thenReturn(List.of(ownOnly, shared, verShared));
+        // 外部笔记（id=100）引用了 shared；本笔记自身（id=99）引用 ownOnly 不算外部引用
+        when(cleanupMapper.scanNoteImageContents(anyLong(), anyString(), anyInt())).thenReturn(List.of(
+                Map.of("id", 99L, "content", "<img src=\"" + FileAssetService.URL_PREFIX + ownFn + "\">"),
+                Map.of("id", 100L, "content", "<img src=\"" + FileAssetService.URL_PREFIX + sharedFn + "\">")
+        ));
+        // verShared 只出现在别的笔记（note_id=77）的历史版本里，应被保护
+        when(cleanupMapper.scanVersionImageContents(anyLong(), anyString(), anyInt())).thenReturn(List.of(
+                Map.of("id", 5L, "note_id", 99L, "content", "<img src=\"" + FileAssetService.URL_PREFIX + ownFn + "\">"),
+                Map.of("id", 6L, "note_id", 77L, "content", "<img src=\"" + FileAssetService.URL_PREFIX + verSharedFn + "\">")
+        ));
 
         fileAssetService.deleteImagesForNote(99L);
 
-        verify(fileStorageService).delete("images/2026/12/a1.png");
-        verify(fileAssetMapper).deleteById(1L);
-        verify(fileAssetMapper, never()).deleteById(2L);
-        verify(fileAssetMapper).unbindNote(2L);
+        // 无事务环境下立即执行物理删除
+        verify(fileStorageService).delete("images/2026/12/" + ownFn);
+        verify(fileStorageService, never()).delete("images/2026/12/" + sharedFn);
+        verify(fileStorageService, never()).delete("images/2026/12/" + verSharedFn);
+        verify(fileAssetMapper).deleteByIds(List.of(1L));
+        verify(fileAssetMapper).unbindNotes(argThat(ids -> ids.size() == 2 && ids.contains(2L) && ids.contains(3L)));
+        verify(cleanupMapper, times(1)).scanNoteImageContents(anyLong(), anyString(), anyInt());
+    }
+
+    @Test
+    void deleteImagesForNote_inTransaction_deletesPhysicalFilesOnlyAfterCommit() throws Exception {
+        String ownFn = hexName('d');
+        FileAsset ownOnly = FileAsset.builder().id(1L).fileName(ownFn)
+                .storagePath("images/2026/12/" + ownFn).noteId(99L).build();
+        when(fileAssetMapper.findByNoteId(99L)).thenReturn(List.of(ownOnly));
+        when(cleanupMapper.scanNoteImageContents(anyLong(), anyString(), anyInt())).thenReturn(List.of());
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            fileAssetService.deleteImagesForNote(99L);
+
+            // 事务未提交前：元数据删除已执行，但物理文件绝不能动
+            verify(fileAssetMapper).deleteByIds(List.of(1L));
+            verifyNoInteractions(fileStorageService);
+
+            // 模拟事务提交回调
+            for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCommit();
+            }
+            verify(fileStorageService).delete("images/2026/12/" + ownFn);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void deleteImagesForNote_sqlFailurePropagatesAndNeverTouchesDisk() {
+        String ownFn = hexName('e');
+        FileAsset ownOnly = FileAsset.builder().id(1L).fileName(ownFn)
+                .storagePath("images/2026/12/" + ownFn).noteId(99L).build();
+        when(fileAssetMapper.findByNoteId(99L)).thenReturn(List.of(ownOnly));
+        when(cleanupMapper.scanNoteImageContents(anyLong(), anyString(), anyInt())).thenReturn(List.of());
+        doThrow(new DataIntegrityViolationException("fk error"))
+                .when(fileAssetMapper).deleteByIds(anyList());
+
+        assertThrows(DataIntegrityViolationException.class, () -> fileAssetService.deleteImagesForNote(99L));
+        verifyNoInteractions(fileStorageService);
+    }
+
+    @Test
+    void localStorage_visitScansOnceAndYieldsAllFiles(@TempDir Path tempDir) throws Exception {
+        LocalFileStorageService storage = new LocalFileStorageService(tempDir.toString());
+        byte[] data = "img".getBytes(StandardCharsets.UTF_8);
+        storage.store("images/2026/12/b.png", new ByteArrayInputStream(data), "image/png");
+        storage.store("images/2026/11/a.png", new ByteArrayInputStream(data), "image/png");
+
+        List<String> keys = new java.util.ArrayList<>();
+        storage.visit("images", o -> keys.add(o.key()));
+
+        assertEquals(2, keys.size());
+        assertTrue(keys.contains("images/2026/11/a.png") && keys.contains("images/2026/12/b.png"));
     }
 }

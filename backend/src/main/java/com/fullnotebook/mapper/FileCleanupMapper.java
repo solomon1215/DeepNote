@@ -18,8 +18,8 @@ public interface FileCleanupMapper {
                                                     @Param("urlPrefix") String urlPrefix,
                                                     @Param("limit") int limit);
 
-    /** 游标分页拉取历史版本中包含图片前缀的快照，保证时光机引用的图不被误删 */
-    @Select("SELECT id, content FROM note_versions WHERE id > #{lastId} " +
+    /** 游标分页拉取历史版本中包含图片前缀的快照（含 note_id 便于排除本笔记自身的版本），保证时光机引用的图不被误删 */
+    @Select("SELECT id, note_id, content FROM note_versions WHERE id > #{lastId} " +
             "AND content LIKE CONCAT('%', #{urlPrefix}, '%') ORDER BY id ASC LIMIT #{limit}")
     List<Map<String, Object>> scanVersionImageContents(@Param("lastId") Long lastId,
                                                        @Param("urlPrefix") String urlPrefix,

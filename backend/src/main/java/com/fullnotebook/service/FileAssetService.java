@@ -3,10 +3,13 @@ package com.fullnotebook.service;
 import com.fullnotebook.common.AppException;
 import com.fullnotebook.dto.FileAssetDTO;
 import com.fullnotebook.mapper.FileAssetMapper;
+import com.fullnotebook.mapper.FileCleanupMapper;
 import com.fullnotebook.model.FileAsset;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -14,10 +17,15 @@ import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Slf4j
@@ -29,6 +37,11 @@ public class FileAssetService {
     private static final long MAX_IMAGE_BYTES = 10L * 1024 * 1024;
     private static final Pattern SAFE_FILE_NAME =
             Pattern.compile("^[0-9a-f]{32}\\.(png|jpg|jpeg|gif|webp)$");
+    private static final Pattern IMAGE_URL_PATTERN =
+            Pattern.compile("/api/files/images/([0-9a-f]{32}\\.(?:png|jpg|jpeg|gif|webp))");
+    private static final int MAX_CLAIM_FILE_NAMES = 500;
+    private static final int REF_SCAN_BATCH_SIZE = 200;
+    private static final int SQL_BATCH_SIZE = 200;
     private static final Map<String, String> EXT_TO_MIME = Map.of(
             "png", "image/png",
             "jpg", "image/jpeg",
@@ -39,6 +52,7 @@ public class FileAssetService {
 
     private final FileAssetMapper fileAssetMapper;
     private final FileStorageService fileStorageService;
+    private final FileCleanupMapper cleanupMapper;
 
     public record ImageResource(FileAsset asset, InputStream input) {}
 
@@ -121,32 +135,119 @@ public class FileAssetService {
     }
 
     /**
-     * 永久删除笔记前的图片清理：不再被任何其他笔记/历史版本引用的图片删除物理文件与元数据；
-     * 若图片仍被其他笔记引用，仅解除当前笔记绑定（note_id 置 NULL），避免误删共享图。
-     * 文件删除失败只记日志不阻塞笔记删除，剩余无主文件由定时清理兜底。
+     * 永久删除笔记时清理其名下图片（必须在调用方的 @Transactional 内调用）：
+     * 1. 外部引用只做一轮正向游标扫描（其他笔记正文 + 其他笔记历史版本），替代逐图 LOCATE 全表扫；
+     * 2. 库行解绑/删除与笔记删除同事务提交，任何 SQL 异常直接抛出回滚，不吞异常；
+     * 3. 磁盘物理文件注册到事务提交成功后（afterCommit）再删，避免事务回滚导致笔记还在但图片没了。
+     *    若提交后物理删除失败，库行已删，剩余文件由定时清理的“磁盘无头文件兜底”在冷静期后自动回收。
      */
     public void deleteImagesForNote(Long noteId) {
         if (noteId == null) return;
         List<FileAsset> assets = fileAssetMapper.findByNoteId(noteId);
         if (assets == null || assets.isEmpty()) return;
+
+        Map<String, FileAsset> byUrl = new HashMap<>();
         for (FileAsset asset : assets) {
-            try {
-                String url = URL_PREFIX + asset.getFileName();
-                if (isReferencedOutsideNote(url, noteId)) {
-                    fileAssetMapper.unbindNote(asset.getId());
-                    continue;
-                }
-                fileStorageService.delete(resolveStoragePath(asset));
-                fileAssetMapper.deleteById(asset.getId());
-            } catch (Exception e) {
-                log.warn("永久删除笔记时清理图片失败 noteId={} fileName={}: {}", noteId, asset.getFileName(), e.getMessage());
+            byUrl.put(URL_PREFIX + asset.getFileName(), asset);
+        }
+
+        Set<String> sharedUrls = findUrlsReferencedOutsideNote(noteId, byUrl.keySet());
+
+        List<Long> unbindIds = new ArrayList<>();
+        List<Long> deleteIds = new ArrayList<>();
+        List<String> pathsToDelete = new ArrayList<>();
+        for (Map.Entry<String, FileAsset> entry : byUrl.entrySet()) {
+            FileAsset asset = entry.getValue();
+            if (sharedUrls.contains(entry.getKey())) {
+                unbindIds.add(asset.getId());
+            } else {
+                deleteIds.add(asset.getId());
+                pathsToDelete.add(resolveStoragePath(asset));
             }
+        }
+
+        for (int i = 0; i < unbindIds.size(); i += SQL_BATCH_SIZE) {
+            fileAssetMapper.unbindNotes(unbindIds.subList(i, Math.min(i + SQL_BATCH_SIZE, unbindIds.size())));
+        }
+        for (int i = 0; i < deleteIds.size(); i += SQL_BATCH_SIZE) {
+            fileAssetMapper.deleteByIds(deleteIds.subList(i, Math.min(i + SQL_BATCH_SIZE, deleteIds.size())));
+        }
+
+        if (!pathsToDelete.isEmpty()) {
+            runAfterCommit(() -> deletePhysicalFilesQuietly(pathsToDelete, noteId));
         }
     }
 
-    private boolean isReferencedOutsideNote(String url, Long noteId) {
-        return fileAssetMapper.existsOtherNoteWithUrl(noteId, url)
-                || fileAssetMapper.existsVersionWithUrl(noteId, url);
+    /** 正向游标扫描其他笔记正文与其他笔记历史版本，提取候选 URL 中被外部引用的部分（纯 SELECT，无逐图 LOCATE） */
+    private Set<String> findUrlsReferencedOutsideNote(Long noteId, Set<String> candidateUrls) {
+        Set<String> shared = new HashSet<>();
+        String urlPrefix = URL_PREFIX;
+        long lastId = 0;
+        while (shared.size() < candidateUrls.size()) {
+            List<Map<String, Object>> rows = cleanupMapper.scanNoteImageContents(lastId, urlPrefix, REF_SCAN_BATCH_SIZE);
+            if (rows == null || rows.isEmpty()) break;
+            for (Map<String, Object> row : rows) {
+                Object idObj = row.get("id");
+                if (idObj instanceof Number n && n.longValue() == noteId) {
+                    lastId = Math.max(lastId, n.longValue());
+                    continue;
+                }
+                if (row.get("content") != null) {
+                    collectCandidateUrls(String.valueOf(row.get("content")), candidateUrls, shared);
+                }
+                lastId = Math.max(lastId, ((Number) idObj).longValue());
+            }
+            if (rows.size() < REF_SCAN_BATCH_SIZE) break;
+        }
+        // 扫描其他笔记历史版本（本笔记自身的版本会随 notes 行 CASCADE 一起删除，不算外部引用）
+        lastId = 0;
+        while (shared.size() < candidateUrls.size()) {
+            List<Map<String, Object>> rows = cleanupMapper.scanVersionImageContents(lastId, urlPrefix, REF_SCAN_BATCH_SIZE);
+            if (rows == null || rows.isEmpty()) break;
+            for (Map<String, Object> row : rows) {
+                Object idObj = row.get("id");
+                Object noteIdObj = row.get("note_id");
+                long rowNoteId = noteIdObj instanceof Number n ? n.longValue() : -1L;
+                if (rowNoteId != noteId && row.get("content") != null) {
+                    collectCandidateUrls(String.valueOf(row.get("content")), candidateUrls, shared);
+                }
+                lastId = Math.max(lastId, ((Number) idObj).longValue());
+            }
+            if (rows.size() < REF_SCAN_BATCH_SIZE) break;
+        }
+        return shared;
+    }
+
+    private void collectCandidateUrls(String content, Set<String> candidateUrls, Set<String> out) {
+        Matcher m = IMAGE_URL_PATTERN.matcher(content);
+        while (m.find()) {
+            String url = URL_PREFIX + m.group(1);
+            if (candidateUrls.contains(url)) out.add(url);
+        }
+    }
+
+    private void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
+
+    private void deletePhysicalFilesQuietly(List<String> paths, Long noteId) {
+        for (String path : paths) {
+            try {
+                fileStorageService.delete(path);
+            } catch (Exception e) {
+                // 提交后失败仅记日志：元数据已删，残留文件由定时清理的无头文件扫描回收
+                log.warn("永久删除笔记后清理物理图片失败(将由无头文件清理兜底) noteId={} path={}: {}", noteId, path, e.getMessage());
+            }
+        }
     }
 
     /** 优先使用库中保存的准确存储路径；老数据兜底按 created_at 的年月推导（不能用当前时间，跨月会读不到）。 */
@@ -160,22 +261,21 @@ public class FileAssetService {
         return buildRelativePath(asset.getFileName(), date);
     }
 
-    /** 正文保存后，把上传时未指定 noteId 的图片按文件名匹配回填归属笔记（仅回填上传者本人的未绑定图片）。 */
+    /** 正文保存后，从正文正则提取文件名，按 uk_file_name 精确点查当前用户的未绑定图并回填归属笔记。 */
     public void claimUnboundImages(Long uploaderId, Long noteId, String content) {
         if (uploaderId == null || noteId == null || content == null || !content.contains(URL_PREFIX)) {
             return;
         }
-        List<FileAsset> unbound = fileAssetMapper.findUnboundByUploader(uploaderId);
-        if (unbound == null || unbound.isEmpty()) {
+        Set<String> fileNames = new LinkedHashSet<>();
+        Matcher m = IMAGE_URL_PATTERN.matcher(content);
+        while (m.find() && fileNames.size() < MAX_CLAIM_FILE_NAMES) {
+            fileNames.add(m.group(1));
+        }
+        if (fileNames.isEmpty()) {
             return;
         }
-        List<Long> matchedIds = new ArrayList<>();
-        for (FileAsset asset : unbound) {
-            if (content.contains(URL_PREFIX + asset.getFileName())) {
-                matchedIds.add(asset.getId());
-            }
-        }
-        if (!matchedIds.isEmpty()) {
+        List<Long> matchedIds = fileAssetMapper.findUnboundIdsByFileNames(uploaderId, new ArrayList<>(fileNames));
+        if (matchedIds != null && !matchedIds.isEmpty()) {
             fileAssetMapper.bindNoteIds(noteId, uploaderId, matchedIds);
         }
     }

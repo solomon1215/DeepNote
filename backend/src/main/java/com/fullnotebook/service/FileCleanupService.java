@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -105,10 +106,10 @@ public class FileCleanupService {
                 dryRun ? 0 : counts[1],
                 counts[2],
                 counts[3],
-                headless.count(),
-                counts[4] + headless.failed(),
-                counts[5] + headless.freedBytes(),
-                counts[6] + headless.reclaimableBytes()
+                headless.count,
+                counts[4] + headless.failed,
+                counts[5] + headless.freedBytes,
+                counts[6] + headless.reclaimableBytes
         );
 
         log.info("图片清理完成(dryRun={}): 被引用文件={}, 无引用未打标={}, 本轮新打标={}, 恢复引用撤标={}, " +
@@ -244,70 +245,80 @@ public class FileCleanupService {
         }
     }
 
-    private record HeadlessResult(long count, long failed, long reclaimableBytes, long freedBytes) {}
+    private static final class HeadlessResult {
+        long count, failed, reclaimableBytes, freedBytes;
+    }
 
-    /** 清理 file_assets 中已无元数据记录、且最后修改时间已过冷静期的磁盘无头文件 */
+    /**
+     * 清理 file_assets 中已无元数据记录、且最后修改时间已过冷静期的磁盘无头文件。
+     * 使用单次流式 visit 遍历存储（目录只扫一遍），按批次攒满后 flush 查库处理，内存有界且不做 O(N²) 翻页重扫。
+     */
     private HeadlessResult cleanHeadlessFiles(Instant cutoffInstant) {
-        long deleted = 0, failed = 0, freedBytes = 0, reclaimableBytes = 0;
-        String cursor = null;
-        int pageLimit = Math.min(batchSize, 500);
-        while (true) {
-            List<FileStorageService.StoredObject> page;
-            try {
-                page = storageService.list(STORAGE_PREFIX, cursor, pageLimit);
-            } catch (IOException e) {
-                log.warn("扫描磁盘孤儿图片目录失败，本轮跳过磁盘兜底: {}", e.getMessage());
-                break;
-            }
-            if (page == null || page.isEmpty()) {
-                break;
-            }
-
-            List<String> candidates = new ArrayList<>();
-            Map<String, FileStorageService.StoredObject> eligibleByName = new java.util.HashMap<>();
-            for (FileStorageService.StoredObject obj : page) {
-                cursor = obj.key();
+        HeadlessResult result = new HeadlessResult();
+        List<FileStorageService.StoredObject> buffer = new ArrayList<>();
+        int batchLimit = Math.min(batchSize, 500);
+        try {
+            storageService.visit(STORAGE_PREFIX, obj -> {
                 String fileName = obj.key().substring(obj.key().lastIndexOf('/') + 1);
                 if (!SAFE_FILE_NAME.matcher(fileName).matches()) {
-                    continue;
+                    return;
                 }
                 Instant modified = obj.lastModified();
                 if (modified != null && modified.isBefore(cutoffInstant)) {
-                    candidates.add(fileName);
-                    eligibleByName.put(fileName, obj);
-                }
-            }
-
-            if (!candidates.isEmpty()) {
-                Set<String> existing = new HashSet<>();
-                for (int i = 0; i < candidates.size(); i += 500) {
-                    List<String> sub = candidates.subList(i, Math.min(i + 500, candidates.size()));
-                    List<String> found = cleanupMapper.findExistingFileNames(sub);
-                    if (found != null) existing.addAll(found);
-                }
-                for (Map.Entry<String, FileStorageService.StoredObject> entry : eligibleByName.entrySet()) {
-                    if (existing.contains(entry.getKey())) continue;
-                    FileStorageService.StoredObject obj = entry.getValue();
-                    reclaimableBytes += obj.size();
-                    if (dryRun) {
-                        deleted++;
-                    } else {
-                        try {
-                            storageService.delete(obj.key());
-                            deleted++;
-                            freedBytes += obj.size();
-                        } catch (IOException | RuntimeException e) {
-                            failed++;
-                            log.warn("磁盘无头文件删除失败 key={}: {}", obj.key(), e.getMessage());
-                        }
+                    buffer.add(obj);
+                    if (buffer.size() >= batchLimit) {
+                        flushHeadlessBatch(buffer, result);
+                        buffer.clear();
                     }
                 }
-            }
+            });
+        } catch (IOException e) {
+            log.warn("扫描磁盘孤儿图片目录失败，提前结束本轮磁盘兜底（已处理部分不回滚）: {}", e.getMessage());
+        }
+        if (!buffer.isEmpty()) {
+            flushHeadlessBatch(buffer, result);
+        }
+        return result;
+    }
 
-            if (page.size() < pageLimit) {
-                break;
+    private void flushHeadlessBatch(List<FileStorageService.StoredObject> batch, HeadlessResult acc) {
+        Set<String> candidates = new HashSet<>();
+        Map<String, FileStorageService.StoredObject> eligibleByName = new HashMap<>();
+        for (FileStorageService.StoredObject obj : batch) {
+            String fileName = obj.key().substring(obj.key().lastIndexOf('/') + 1);
+            candidates.add(fileName);
+            eligibleByName.put(fileName, obj);
+        }
+
+        Set<String> existing = new HashSet<>();
+        List<String> candidateList = new ArrayList<>(candidates);
+        for (int i = 0; i < candidateList.size(); i += 500) {
+            List<String> sub = candidateList.subList(i, Math.min(i + 500, candidateList.size()));
+            List<String> found = cleanupMapper.findExistingFileNames(sub);
+            if (found != null) existing.addAll(found);
+        }
+
+        long deleted = 0, failed = 0, freedBytes = 0, reclaimableBytes = 0;
+        for (Map.Entry<String, FileStorageService.StoredObject> entry : eligibleByName.entrySet()) {
+            if (existing.contains(entry.getKey())) continue;
+            FileStorageService.StoredObject obj = entry.getValue();
+            reclaimableBytes += obj.size();
+            if (dryRun) {
+                deleted++;
+            } else {
+                try {
+                    storageService.delete(obj.key());
+                    deleted++;
+                    freedBytes += obj.size();
+                } catch (IOException | RuntimeException e) {
+                    failed++;
+                    log.warn("磁盘无头文件删除失败 key={}: {}", obj.key(), e.getMessage());
+                }
             }
         }
-        return new HeadlessResult(deleted, failed, reclaimableBytes, freedBytes);
+        acc.count += deleted;
+        acc.failed += failed;
+        acc.freedBytes += freedBytes;
+        acc.reclaimableBytes += reclaimableBytes;
     }
 }

@@ -128,9 +128,12 @@ class FileCleanupServiceTest {
         FileAsset expired = asset(41L, FN_B, CUTOFF_LDT.minusDays(2));
         when(cleanupMapper.findUnmarkedPage(eq(0L), anyInt())).thenReturn(List.of(unmarked));
         when(cleanupMapper.findMarkedPage(eq(0L), anyInt())).thenReturn(List.of(expired));
-        when(storageService.list(eq("images"), isNull(), anyInt())).thenReturn(List.of(
-                new FileStorageService.StoredObject("images/2026/10/" + FN_C, 4096L, CUTOFF_INSTANT.minusSeconds(86400))
-        ));
+        doAnswer(inv -> {
+            @SuppressWarnings("unchecked")
+            java.util.function.Consumer<FileStorageService.StoredObject> consumer = inv.getArgument(1);
+            consumer.accept(new FileStorageService.StoredObject("images/2026/10/" + FN_C, 4096L, CUTOFF_INSTANT.minusSeconds(86400)));
+            return null;
+        }).when(storageService).visit(eq("images"), any());
         when(cleanupMapper.findExistingFileNames(anyList())).thenReturn(List.of());
 
         FileCleanupService.CleanupReport report = service(true).runOnce();
@@ -153,12 +156,18 @@ class FileCleanupServiceTest {
     void headlessFiles_skipsKnownFreshAndNonImageFiles() throws Exception {
         emptyScans();
         String headlessName = "dddddddddddddddddddddddddddddddd.png";
-        when(storageService.list(eq("images"), isNull(), anyInt())).thenReturn(List.of(
+        List<FileStorageService.StoredObject> allObjects = List.of(
                 new FileStorageService.StoredObject("images/2026/10/" + headlessName, 100L, CUTOFF_INSTANT.minusSeconds(3600)),
                 new FileStorageService.StoredObject("images/2026/10/" + FN_A, 100L, CUTOFF_INSTANT.minusSeconds(3600)),
                 new FileStorageService.StoredObject("images/2026/10/" + FN_B, 100L, Instant.now(CLOCK)),
                 new FileStorageService.StoredObject("images/readme.txt", 10L, CUTOFF_INSTANT.minusSeconds(3600))
-        ));
+        );
+        doAnswer(inv -> {
+            @SuppressWarnings("unchecked")
+            java.util.function.Consumer<FileStorageService.StoredObject> consumer = inv.getArgument(1);
+            allObjects.forEach(consumer);
+            return null;
+        }).when(storageService).visit(eq("images"), any());
         when(cleanupMapper.findExistingFileNames(anyList())).thenAnswer(inv -> {
             List<String> in = inv.getArgument(0);
             return in.contains(FN_A) ? List.of(FN_A) : List.of();
@@ -167,6 +176,7 @@ class FileCleanupServiceTest {
         FileCleanupService.CleanupReport report = service(false).runOnce();
 
         assertEquals(1, report.deletedHeadless());
+        verify(storageService, never()).list(anyString(), any(), anyInt());
         verify(storageService).delete("images/2026/10/" + headlessName);
         verify(storageService, never()).delete("images/2026/10/" + FN_A);
         verify(storageService, never()).delete("images/2026/10/" + FN_B);

@@ -89,9 +89,10 @@ FileCleanupScheduler.runScheduled()
 ### 4.2 永久删除笔记漏删磁盘文件与共享图风险
 
 - **原因**：`ON DELETE CASCADE` 只删库行不删磁盘文件；若粗暴改为直接删文件，又可能误删正文中引用了同一图片的其他笔记。
-- **修复**：`NoteService.permanentDeleteNote` 在删除笔记前调用 `fileAssetService.deleteImagesForNote(noteId)`（同一 `@Transactional` 事务内处理元数据，物理文件失败只记 `WARN` 交由无头扫描兜底）：
-  - 若图片 URL 仍出现在**其他笔记正文**或其他笔记的**历史版本**中（`SELECT EXISTS(...)` 判断）：只把 `note_id` 解绑为 `NULL`，保留文件与元数据，避免误删共享图。
-  - 若无其他引用：删除物理文件并删除 `file_assets` 行。
+- **修复**：`NoteService.permanentDeleteNote` 在删除笔记前调用 `fileAssetService.deleteImagesForNote(noteId)`：
+  - 若图片 URL 仍出现在**其他笔记正文**或其他笔记的**历史版本**中：只把 `note_id` 解绑为 `NULL`，保留文件与元数据，避免误删共享图。
+  - 若无其他引用：删除 `file_assets` 行。
+  - **2026-12-30 事务一致性加固**：外部引用检查改为**一次正向游标扫描**（替代逐图 `LOCATE` 全表扫）；元数据解绑/删除在事务内完成（SQL 异常直接向上抛出触发整体回滚，不吞异常）；**物理文件注册到事务 `afterCommit` 提交成功后再删**，彻底杜绝“事务回滚导致笔记还在但图片文件已被删”的数据丢失。若提交后物理删除失败，库行已删，残留文件由无头文件兜底扫描自动回收。
 
 ---
 

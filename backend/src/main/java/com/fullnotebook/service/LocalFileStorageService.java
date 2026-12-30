@@ -10,8 +10,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
@@ -56,26 +58,58 @@ public class LocalFileStorageService implements FileStorageService {
         Files.deleteIfExists(resolveSafe(relativePath));
     }
 
+    /**
+     * 分页列举：先按 key 字符串过滤游标并排序取前 limit 个路径，最后只对这 limit 个文件 stat 大小与修改时间，
+     * 避免每页对所有文件做 size/mtime 系统调用。
+     */
     @Override
     public List<StoredObject> list(String prefix, String cursor, int limit) throws IOException {
         Path base = resolveSafe(prefix);
         if (!Files.isDirectory(base) || limit <= 0) {
             return List.of();
         }
+        List<Path> selected;
         try (Stream<Path> stream = Files.walk(base)) {
-            return stream.filter(Files::isRegularFile)
-                    .map(p -> {
+            selected = stream.filter(Files::isRegularFile)
+                    .filter(p -> {
                         String key = baseDir.relativize(p).toString().replace('\\', '/');
-                        try {
-                            return new StoredObject(key, Files.size(p), Files.getLastModifiedTime(p).toInstant());
-                        } catch (IOException e) {
-                            return null;
-                        }
+                        return cursor == null || key.compareTo(cursor) > 0;
                     })
-                    .filter(o -> o != null && (cursor == null || o.key().compareTo(cursor) > 0))
-                    .sorted(Comparator.comparing(StoredObject::key))
+                    .sorted(Comparator.comparing(p -> baseDir.relativize(p).toString().replace('\\', '/')))
                     .limit(limit)
                     .toList();
+        }
+        List<StoredObject> result = new ArrayList<>(selected.size());
+        for (Path p : selected) {
+            StoredObject obj = toStoredObject(p);
+            if (obj != null) result.add(obj);
+        }
+        return result;
+    }
+
+    /**
+     * 单次流式遍历：整个目录树只 walk 一遍、每个常规文件只 stat 一次（不先全量收集排序），内存占用 O(1)。
+     */
+    @Override
+    public void visit(String prefix, Consumer<StoredObject> consumer) throws IOException {
+        Path base = resolveSafe(prefix);
+        if (!Files.isDirectory(base)) {
+            return;
+        }
+        try (Stream<Path> stream = Files.walk(base)) {
+            stream.filter(Files::isRegularFile)
+                    .map(this::toStoredObject)
+                    .filter(o -> o != null)
+                    .forEach(consumer::accept);
+        }
+    }
+
+    private StoredObject toStoredObject(Path p) {
+        String key = baseDir.relativize(p).toString().replace('\\', '/');
+        try {
+            return new StoredObject(key, Files.size(p), Files.getLastModifiedTime(p).toInstant());
+        } catch (IOException e) {
+            return null;
         }
     }
 }

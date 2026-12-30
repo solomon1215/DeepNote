@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * 文件存储抽象：业务层只按相对存储键（如 images/2026/12/uuid.png）存取文件。
@@ -27,9 +28,31 @@ public interface FileStorageService {
     /**
      * 按字典序分页列出 prefix 下的文件（用于兜底清理无元数据的孤儿文件）。
      * cursor 为上一页最后一个 key（不含），首页传 null；返回条数最多为 limit。
-     * 默认空实现兼容暂不支持列举的存储后端。
+     * 批量扫描请优先使用 {@link #visit(String, Consumer)} 单次遍历，避免反复重扫目录。
      */
     default List<StoredObject> list(String prefix, String cursor, int limit) throws IOException {
         return List.of();
+    }
+
+    /**
+     * 单次遍历消费 prefix 下所有对象（同步消费完毕后再返回，不保证跨对象存储的字典序）。
+     * 本地实现只遍历一次目录；对象存储实现对应分页拉取并逐个回调，无需反复从头列举。
+     */
+    default void visit(String prefix, Consumer<StoredObject> consumer) throws IOException {
+        String cursor = null;
+        int pageSize = 500;
+        while (true) {
+            List<StoredObject> page = list(prefix, cursor, pageSize);
+            if (page == null || page.isEmpty()) {
+                break;
+            }
+            for (StoredObject obj : page) {
+                consumer.accept(obj);
+            }
+            if (page.size() < pageSize) {
+                break;
+            }
+            cursor = page.get(page.size() - 1).key();
+        }
     }
 }
