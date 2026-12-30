@@ -63,4 +63,47 @@ describe('EditorTopbar 导出菜单', () => {
     await user.click(screen.getByText('export.excel'));
     expect(onExportXlsx).toHaveBeenCalledTimes(1);
   });
+
+  it('富文本导入菜单只提供 Markdown 导入，不出现 HTML', async () => {
+    const user = userEvent.setup();
+    const onImportMarkdown = vi.fn();
+    render(
+      <EditorTopbar
+        {...baseProps()}
+        onExportMarkdown={vi.fn()}
+        importItems={[{ key: 'import-md', label: 'import.markdown', onClick: onImportMarkdown }]}
+      />,
+    );
+
+    await openExportMenu(user);
+
+    const items = Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).map((el) => el.textContent?.trim());
+    expect(items).toEqual(['export.markdown', 'export.pdf', 'import.markdown']);
+    expect(screen.queryByText('import.html')).not.toBeInTheDocument();
+
+    await user.click(screen.getByText('import.markdown'));
+    expect(onImportMarkdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('表格导入菜单只提供 Excel 导入', async () => {
+    const user = userEvent.setup();
+    const onImportExcel = vi.fn();
+    render(
+      <EditorTopbar
+        {...baseProps()}
+        exportMode="spreadsheet"
+        onExportXlsx={vi.fn()}
+        importItems={[{ key: 'import-xlsx', label: 'import.excel', onClick: onImportExcel }]}
+      />,
+    );
+
+    await openExportMenu(user);
+
+    const items = Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).map((el) => el.textContent?.trim());
+    expect(items).toEqual(['export.excel', 'export.pdf', 'import.excel']);
+    expect(screen.queryByText('import.markdown')).not.toBeInTheDocument();
+
+    await user.click(screen.getByText('import.excel'));
+    expect(onImportExcel).toHaveBeenCalledTimes(1);
+  });
 });

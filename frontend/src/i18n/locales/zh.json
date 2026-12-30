@@ -178,7 +178,7 @@
   "export.success": "导出成功",
   "import.title": "导入",
   "import.markdown": "导入 Markdown 文件",
-  "import.html": "导入 HTML 文件",
+  "import.excel": "导入 Excel 文件",
   "import.success": "导入成功",
   "import.error": "导入失败",
   "import.invalidFile": "文件格式无效",
