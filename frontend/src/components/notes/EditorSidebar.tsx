@@ -43,9 +43,11 @@ const EditorSidebar: React.FC = () => {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data: searchResults = [], isFetching: searching } = useSearchNotesQuery(debouncedSearch, {
-    skip: debouncedSearch.length < 1,
-  });
+  const { data: searchPage, isFetching: searching } = useSearchNotesQuery(
+    { keyword: debouncedSearch, page: 1, size: 100 },
+    { skip: debouncedSearch.length < 1 }
+  );
+  const searchResults = useMemo(() => searchPage?.items ?? [], [searchPage]);
 
   const isSearchMode = debouncedSearch.length > 0;
   const filteredNotes = useMemo(

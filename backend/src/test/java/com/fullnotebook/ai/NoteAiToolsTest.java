@@ -35,7 +35,7 @@ class NoteAiToolsTest {
         row.setId(10L);
         row.setTitle("量子计算");
         row.setSnippet("量子计算是信息科学的前沿方向");
-        when(noteService.searchNotes(1L, "量子")).thenReturn(List.of(row));
+        when(noteService.searchNotes(1L, "量子", 1, 50)).thenReturn(PageResult.of(List.of(row), 1, 1, 50));
 
         List<Map<String, Object>> result = noteAiTools.searchNotes("量子", toolContext);
 
@@ -66,7 +66,7 @@ class NoteAiToolsTest {
         row.setId(12L);
         row.setTitle("详情笔记");
         row.setContent("<p>详情正文预览</p>");
-        when(noteService.searchNotes(1L, "详情")).thenReturn(List.of(row));
+        when(noteService.searchNotes(1L, "详情", 1, 50)).thenReturn(PageResult.of(List.of(row), 1, 1, 50));
 
         List<Map<String, Object>> result = noteAiTools.searchNotes("详情", toolContext);
 

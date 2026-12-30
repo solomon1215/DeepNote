@@ -352,66 +352,105 @@ class NoteServiceTest {
         testNote.setContent(null);
         testNote.setContentText("这是一段包含 Test 关键词的正文内容，用于验证摘要生成。");
         when(noteMapper.getNgramTokenSize()).thenReturn(2);
-        when(noteMapper.searchByFulltext(1L, "+test", 50)).thenReturn(List.of(testNote));
+        when(noteMapper.countFulltextByUserId(1L, "+test")).thenReturn(1L);
+        when(noteMapper.searchByFulltextPage(1L, "+test", 0, 50)).thenReturn(List.of(testNote));
 
-        List<NoteDTO> results = noteService.searchNotes(1L, "Test");
+        com.fullnotebook.dto.PageResult<NoteDTO> page = noteService.searchNotes(1L, "Test", 1, 50);
 
-        assertEquals(1, results.size());
-        assertTrue(results.get(0).getSnippet().contains("Test"));
-        assertFalse(results.get(0).getSnippet().contains("<p>"));
-        assertNull(results.get(0).getContent());
-        verify(noteMapper, never()).searchByKeyword(anyLong(), anyString(), anyInt());
+        assertEquals(1L, page.getTotal());
+        assertEquals(1, page.getItems().size());
+        assertTrue(page.getItems().get(0).getSnippet().contains("Test"));
+        assertFalse(page.getItems().get(0).getSnippet().contains("<p>"));
+        assertNull(page.getItems().get(0).getContent());
+        verify(noteMapper, never()).countKeywordByUserId(anyLong(), anyString());
+        verify(noteMapper, never()).searchByKeywordPage(anyLong(), anyString(), anyInt(), anyInt());
     }
 
     @Test
     void searchNotes_multiTermKeyword_buildsBooleanAndQuery() {
         when(noteMapper.getNgramTokenSize()).thenReturn(2);
-        when(noteMapper.searchByFulltext(eq(1L), anyString(), eq(50))).thenReturn(Collections.emptyList());
+        when(noteMapper.countFulltextByUserId(eq(1L), anyString())).thenReturn(0L);
 
-        noteService.searchNotes(1L, "人工智能 + Spring \"框架\"");
+        noteService.searchNotes(1L, "人工智能 + Spring \"框架\"", 1, 50);
 
-        verify(noteMapper).searchByFulltext(1L, "+人工智能 +spring +框架", 50);
+        verify(noteMapper).countFulltextByUserId(1L, "+人工智能 +spring +框架");
+        verify(noteMapper, never()).searchByFulltextPage(anyLong(), anyString(), anyInt(), anyInt());
     }
 
     @Test
     void searchNotes_singleCharKeyword_fallsBackToLike() {
         when(noteMapper.getNgramTokenSize()).thenReturn(2);
-        when(noteMapper.searchByKeyword(1L, "春", 50)).thenReturn(List.of(testNote));
+        when(noteMapper.countKeywordByUserId(1L, "春")).thenReturn(1L);
+        when(noteMapper.searchByKeywordPage(1L, "春", 0, 50)).thenReturn(List.of(testNote));
 
-        List<NoteDTO> results = noteService.searchNotes(1L, " 春 ");
+        List<NoteDTO> results = noteService.searchNotes(1L, " 春 ", 1, 50).getItems();
 
         assertEquals(1, results.size());
-        verify(noteMapper, never()).searchByFulltext(anyLong(), anyString(), anyInt());
+        verify(noteMapper, never()).countFulltextByUserId(anyLong(), anyString());
+        verify(noteMapper, never()).searchByFulltextPage(anyLong(), anyString(), anyInt(), anyInt());
     }
 
     @Test
     void searchNotes_specialCharsOnly_fallsBackToLikeWithoutThrowing() {
         when(noteMapper.getNgramTokenSize()).thenReturn(2);
-        when(noteMapper.searchByKeyword(1L, "\"()+-*~", 50)).thenReturn(Collections.emptyList());
+        when(noteMapper.countKeywordByUserId(1L, "\"()+-*~")).thenReturn(0L);
 
-        List<NoteDTO> results = noteService.searchNotes(1L, "\"()+-*~");
+        List<NoteDTO> results = noteService.searchNotes(1L, "\"()+-*~", 1, 50).getItems();
 
         assertTrue(results.isEmpty());
-        verify(noteMapper, never()).searchByFulltext(anyLong(), anyString(), anyInt());
+        verify(noteMapper, never()).countFulltextByUserId(anyLong(), anyString());
+        verify(noteMapper, never()).searchByKeywordPage(anyLong(), anyString(), anyInt(), anyInt());
     }
 
     @Test
     void searchNotes_fulltextError_fallsBackToLike() {
         when(noteMapper.getNgramTokenSize()).thenReturn(2);
-        when(noteMapper.searchByFulltext(1L, "+全文搜索", 50))
+        when(noteMapper.countFulltextByUserId(1L, "+全文搜索"))
                 .thenThrow(new org.springframework.jdbc.BadSqlGrammarException("test", "sql", new java.sql.SQLException("no ft index")));
-        when(noteMapper.searchByKeyword(1L, "全文搜索", 50)).thenReturn(List.of(testNote));
+        when(noteMapper.countKeywordByUserId(1L, "全文搜索")).thenReturn(1L);
+        when(noteMapper.searchByKeywordPage(1L, "全文搜索", 0, 50)).thenReturn(List.of(testNote));
 
-        List<NoteDTO> results = noteService.searchNotes(1L, "全文搜索");
+        List<NoteDTO> results = noteService.searchNotes(1L, "全文搜索", 1, 50).getItems();
 
         assertEquals(1, results.size());
-        verify(noteMapper).searchByKeyword(1L, "全文搜索", 50);
+        verify(noteMapper).searchByKeywordPage(1L, "全文搜索", 0, 50);
+    }
+
+    @Test
+    void searchNotes_explicitPagingReturnsPageMetaAndClampsSize() {
+        when(noteMapper.getNgramTokenSize()).thenReturn(2);
+        when(noteMapper.countFulltextByUserId(1L, "+量子")).thenReturn(25L);
+        when(noteMapper.searchByFulltextPage(1L, "+量子", 10, 10)).thenReturn(List.of(testNote));
+        when(tagMapper.findByNoteIds(List.of(1L))).thenReturn(Collections.emptyList());
+        when(noteMapper.findCollaboratorPermissions(eq(1L), eq(List.of(1L)))).thenReturn(Collections.emptyList());
+
+        com.fullnotebook.dto.PageResult<NoteDTO> page = noteService.searchNotes(1L, "量子", 2, 10);
+
+        assertEquals(25L, page.getTotal());
+        assertEquals(2, page.getPage());
+        assertEquals(10, page.getSize());
+        assertEquals(3L, page.getTotalPages());
+        assertEquals(1, page.getItems().size());
+        verify(noteMapper).searchByFulltextPage(1L, "+量子", 10, 10);
+    }
+
+    @Test
+    void searchNotes_outOfRangePageSkipsDetailAndTagQueries() {
+        when(noteMapper.getNgramTokenSize()).thenReturn(2);
+        when(noteMapper.countFulltextByUserId(1L, "+量子")).thenReturn(25L);
+
+        com.fullnotebook.dto.PageResult<NoteDTO> page = noteService.searchNotes(1L, "量子", 99, 10);
+
+        assertEquals(25L, page.getTotal());
+        assertTrue(page.getItems().isEmpty());
+        verify(noteMapper, never()).searchByFulltextPage(anyLong(), anyString(), anyInt(), anyInt());
+        verify(tagMapper, never()).findByNoteIds(anyList());
     }
 
     @Test
     void searchNotes_blankKeyword_returnsEmptyWithoutQuery() {
-        assertTrue(noteService.searchNotes(1L, "   ").isEmpty());
-        assertTrue(noteService.searchNotes(1L, null).isEmpty());
+        assertTrue(noteService.searchNotes(1L, "   ", 1, 50).getItems().isEmpty());
+        assertTrue(noteService.searchNotes(1L, null, 1, 50).getItems().isEmpty());
         verifyNoInteractions(noteMapper);
     }
 

@@ -246,42 +246,63 @@ public class NoteService {
         return getNote(noteId, userId);
     }
 
-    public List<NoteDTO> searchNotes(Long userId, String keyword) {
+    public PageResult<NoteDTO> searchNotes(Long userId, String keyword, int page, int size) {
         if (keyword == null || keyword.isBlank()) {
-            return List.of();
+            return PageResult.of(List.of(), 0, Math.max(1, page), normalizeSize(size));
         }
         String trimmed = keyword.trim();
         if (trimmed.length() > MAX_KEYWORD_LENGTH) {
             trimmed = trimmed.substring(0, MAX_KEYWORD_LENGTH);
         }
 
-        int tokenSize = resolveNgramTokenSize();
-        List<String> terms = extractSearchTerms(trimmed, tokenSize);
+        final String queryKeyword = trimmed;
+        int safePage = Math.max(1, page);
+        int safeSize = normalizeSize(size);
+        long offset = (long) (safePage - 1) * safeSize;
 
+        List<String> terms = extractSearchTerms(trimmed, resolveNgramTokenSize());
         List<Note> notes;
+        long total;
         if (!terms.isEmpty()) {
             String matchQuery = terms.stream().map(t -> "+" + t).collect(Collectors.joining(" "));
             try {
-                notes = noteMapper.searchByFulltext(userId, matchQuery, SEARCH_LIMIT);
+                total = noteMapper.countFulltextByUserId(userId, matchQuery);
+                notes = fetchSearchPage(offset,
+                        () -> noteMapper.searchByFulltextPage(userId, matchQuery, (int) offset, safeSize), total);
             } catch (DataAccessException ex) {
                 log.warn("ngram 全文检索失败，降级为 LIKE 搜索: {}", ex.getMessage());
-                notes = noteMapper.searchByKeyword(userId, trimmed, SEARCH_LIMIT);
+                total = noteMapper.countKeywordByUserId(userId, queryKeyword);
+                notes = fetchSearchPage(offset,
+                        () -> noteMapper.searchByKeywordPage(userId, queryKeyword, (int) offset, safeSize), total);
             }
         } else {
-            notes = noteMapper.searchByKeyword(userId, trimmed, SEARCH_LIMIT);
+            total = noteMapper.countKeywordByUserId(userId, queryKeyword);
+            notes = fetchSearchPage(offset,
+                    () -> noteMapper.searchByKeywordPage(userId, queryKeyword, (int) offset, safeSize), total);
         }
 
-        final String rawKeyword = trimmed;
         List<NoteDTO> result = toDTOList(notes, userId);
         for (int i = 0; i < notes.size(); i++) {
             Note note = notes.get(i);
             String plainSource = note.getContentText() != null
                     ? note.getContentText()
                     : PlainTextExtractor.extract(note.getNoteType(), note.getContent());
-            result.get(i).setSnippet(buildSnippet(plainSource, terms, rawKeyword));
+            result.get(i).setSnippet(buildSnippet(plainSource, terms, trimmed));
             result.get(i).setRelevanceScore(note.getRelevanceScore());
         }
-        return result;
+        return PageResult.of(result, total, safePage, safeSize);
+    }
+
+    private int normalizeSize(int size) {
+        return size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
+    }
+
+    private List<Note> fetchSearchPage(long offset,
+                                       java.util.function.Supplier<List<Note>> pageQuery, long total) {
+        if (total == 0 || offset >= total) {
+            return List.of();
+        }
+        return pageQuery.get();
     }
 
     private int resolveNgramTokenSize() {

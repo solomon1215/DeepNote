@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Input, Spin, Popover, Button, message } from 'antd';
 import {
@@ -42,10 +42,11 @@ const CollapsibleSidebar: React.FC = () => {
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  const { data: searchResults = [], isFetching: searching } = useSearchNotesQuery(debouncedKeyword, {
-    skip: debouncedKeyword.length < 1,
-  });
-  const visibleResults = searchResults.slice(0, 8);
+  const { data: searchPage, isFetching: searching } = useSearchNotesQuery(
+    { keyword: debouncedKeyword, page: 1, size: 8 },
+    { skip: debouncedKeyword.length < 1 }
+  );
+  const visibleResults = useMemo(() => searchPage?.items.slice(0, 8) ?? [], [searchPage]);
 
   useEffect(() => {
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
@@ -177,7 +178,7 @@ const CollapsibleSidebar: React.FC = () => {
             <div className="search-results-dropdown">
               {searching ? (
                 <div className="search-results-loading"><Spin size="small" /></div>
-              ) : searchResults.length === 0 ? (
+              ) : visibleResults.length === 0 ? (
                 <div className="search-results-empty">{t('sidebar.noResults')}</div>
               ) : (
                 visibleResults.map((note, idx) => (

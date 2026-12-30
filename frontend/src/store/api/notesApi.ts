@@ -31,6 +31,10 @@ export interface NotePageParams {
   size?: number;
 }
 
+export interface SearchNotesParams extends NotePageParams {
+  keyword: string;
+}
+
 export interface Collaborator {
   id: number;
   username: string;
@@ -96,8 +100,11 @@ export const notesApi = createApi({
       query: (id) => ({ url: `/notes/${id}/archive`, method: 'PUT' }),
       invalidatesTags: ['Notes'],
     }),
-    searchNotes: builder.query<Note[], string>({
-      query: (keyword) => `/notes/search?keyword=${encodeURIComponent(keyword)}`,
+    searchNotes: builder.query<NotePage, SearchNotesParams>({
+      query: ({ keyword, page = 1, size = 20 }) => ({
+        url: '/notes/search',
+        params: { keyword, page, size },
+      }),
       providesTags: ['Notes'],
     }),
     getCollaborators: builder.query<Collaborator[], number>({

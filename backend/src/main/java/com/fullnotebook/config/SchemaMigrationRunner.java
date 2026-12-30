@@ -50,6 +50,19 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         ensureFileAssetsTable();
         ensureFileAssetsCleanupColumns();
         ensureTagsUniqueIndex();
+        ensureTemplatesSystemIndex();
+    }
+
+    private void ensureTemplatesSystemIndex() {
+        List<String> indexes = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'templates' AND index_name = 'idx_system_created'",
+                String.class
+        );
+        if (indexes.isEmpty()) {
+            jdbcTemplate.execute("CREATE INDEX idx_system_created ON templates (is_system, created_at)");
+            log.info("已为 templates 建立系统模板索引 idx_system_created(is_system, created_at)");
+        }
     }
 
     /**

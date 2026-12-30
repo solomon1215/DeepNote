@@ -57,11 +57,13 @@ public class NoteController {
     }
 
     @GetMapping("/search")
-    @Operation(summary = "搜索笔记")
-    public Result<List<NoteDTO>> searchNotes(
+    @Operation(summary = "分页搜索笔记")
+    public Result<PageResult<NoteDTO>> searchNotes(
             @RequestAttribute Long userId,
-            @RequestParam String keyword) {
-        return Result.ok(noteService.searchNotes(userId, keyword));
+            @RequestParam String keyword,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(noteService.searchNotes(userId, keyword, page, size));
     }
 
     @GetMapping("/{id}")

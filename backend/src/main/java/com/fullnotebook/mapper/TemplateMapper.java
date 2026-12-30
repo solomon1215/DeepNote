@@ -14,7 +14,17 @@ public interface TemplateMapper {
     @Select("SELECT t.*, u.username as author_name FROM templates t LEFT JOIN users u ON t.author_id = u.id WHERE t.id = #{id}")
     Template findById(Long id);
 
-    @Select("SELECT t.*, u.username as author_name FROM templates t LEFT JOIN users u ON t.author_id = u.id WHERE t.is_system = 1 OR t.author_id = #{authorId} ORDER BY t.is_system DESC, t.created_at DESC")
+    // 互斥两段 UNION ALL：系统模板与用户自建模板不重叠，避免 OR 导致全表扫描
+    @Select("""
+        SELECT t.*, u.username AS author_name FROM templates t
+        LEFT JOIN users u ON t.author_id = u.id
+        WHERE t.is_system = 1
+        UNION ALL
+        SELECT t.*, u.username AS author_name FROM templates t
+        LEFT JOIN users u ON t.author_id = u.id
+        WHERE t.is_system = 0 AND t.author_id = #{authorId}
+        ORDER BY is_system DESC, created_at DESC
+    """)
     List<Template> findByUserId(Long authorId);
 
     @Select("SELECT DISTINCT category FROM templates ORDER BY category")

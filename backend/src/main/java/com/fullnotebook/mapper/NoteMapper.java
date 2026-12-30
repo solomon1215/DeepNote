@@ -256,31 +256,99 @@ public interface NoteMapper {
     @Delete("DELETE FROM note_tags WHERE note_id = #{noteId}")
     int deleteNoteTags(Long noteId);
 
+    // 可见性拆为互斥两段：本人笔记走 idx_author_list，协作笔记走 note_collaborators.user_id，
+    // 用 UNION ALL 免去 OR + IN 子查询的 DEPENDENT SUBQUERY，且单字兜底不再扫全库正文。
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content_text, n.author_id, u.username AS author_name,
-               n.is_favorite, n.is_archived, n.created_at, n.updated_at,
-               MATCH(n.title, n.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE) AS relevance_score
-        FROM notes n
-        LEFT JOIN users u ON n.author_id = u.id
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 0 AND n.is_deleted = 0
-          AND MATCH(n.title, n.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE)
-        ORDER BY relevance_score DESC, n.updated_at DESC
-        LIMIT #{limit}
+        SELECT (
+            SELECT COUNT(*)
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 0 AND n1.is_deleted = 0
+              AND MATCH(n1.title, n1.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE)
+        ) + (
+            SELECT COUNT(*)
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 0 AND n2.is_deleted = 0
+              AND MATCH(n2.title, n2.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE)
+        )
     """)
-    List<Note> searchByFulltext(@Param("userId") Long userId, @Param("matchQuery") String matchQuery, @Param("limit") int limit);
+    long countFulltextByUserId(@Param("userId") Long userId, @Param("matchQuery") String matchQuery);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content_text, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
-        FROM notes n
+        SELECT n.id, n.title, n.note_type, n.content_text, n.author_id, u.username AS author_name,
+               n.is_favorite, n.is_archived, n.created_at, n.updated_at, t.relevance_score
+        FROM (
+            SELECT n1.id,
+                   MATCH(n1.title, n1.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE) AS relevance_score
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 0 AND n1.is_deleted = 0
+              AND MATCH(n1.title, n1.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE)
+            UNION ALL
+            SELECT n2.id,
+                   MATCH(n2.title, n2.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE) AS relevance_score
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 0 AND n2.is_deleted = 0
+              AND MATCH(n2.title, n2.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE)
+        ) t
+        INNER JOIN notes n ON n.id = t.id
         LEFT JOIN users u ON n.author_id = u.id
-        WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
-          AND n.is_archived = 0 AND n.is_deleted = 0
-          AND (LOCATE(#{keyword}, n.title) > 0 OR LOCATE(#{keyword}, n.content_text) > 0)
-        ORDER BY (LOCATE(#{keyword}, n.title) > 0) DESC, n.updated_at DESC
-        LIMIT #{limit}
+        ORDER BY t.relevance_score DESC, n.updated_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
     """)
-    List<Note> searchByKeyword(@Param("userId") Long userId, @Param("keyword") String keyword, @Param("limit") int limit);
+    List<Note> searchByFulltextPage(@Param("userId") Long userId, @Param("matchQuery") String matchQuery,
+                                    @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("""
+        SELECT (
+            SELECT COUNT(*)
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 0 AND n1.is_deleted = 0
+              AND (LOCATE(#{keyword}, n1.title) > 0 OR LOCATE(#{keyword}, n1.content_text) > 0)
+        ) + (
+            SELECT COUNT(*)
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 0 AND n2.is_deleted = 0
+              AND (LOCATE(#{keyword}, n2.title) > 0 OR LOCATE(#{keyword}, n2.content_text) > 0)
+        )
+    """)
+    long countKeywordByUserId(@Param("userId") Long userId, @Param("keyword") String keyword);
+
+    @Select("""
+        SELECT n.id, n.title, n.note_type, n.content_text, n.author_id, u.username AS author_name,
+               n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        FROM (
+            SELECT n1.id, n1.updated_at, (LOCATE(#{keyword}, n1.title) > 0) AS title_hit
+            FROM notes n1
+            WHERE n1.author_id = #{userId}
+              AND n1.is_archived = 0 AND n1.is_deleted = 0
+              AND (LOCATE(#{keyword}, n1.title) > 0 OR LOCATE(#{keyword}, n1.content_text) > 0)
+            UNION ALL
+            SELECT n2.id, n2.updated_at, (LOCATE(#{keyword}, n2.title) > 0) AS title_hit
+            FROM note_collaborators nc
+            INNER JOIN notes n2 ON n2.id = nc.note_id
+            WHERE nc.user_id = #{userId}
+              AND n2.author_id != #{userId}
+              AND n2.is_archived = 0 AND n2.is_deleted = 0
+              AND (LOCATE(#{keyword}, n2.title) > 0 OR LOCATE(#{keyword}, n2.content_text) > 0)
+        ) t
+        INNER JOIN notes n ON n.id = t.id
+        LEFT JOIN users u ON n.author_id = u.id
+        ORDER BY t.title_hit DESC, n.updated_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    """)
+    List<Note> searchByKeywordPage(@Param("userId") Long userId, @Param("keyword") String keyword,
+                                   @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("<script>" +
             "SELECT note_id, permission FROM note_collaborators WHERE user_id = #{userId} AND note_id IN " +

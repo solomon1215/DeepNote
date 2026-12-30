@@ -87,7 +87,7 @@ public class NoteAiTools {
 
         emitToolEvent(toolContext, Map.of("tool", "searchNotes", "phase", "start", "detail", "搜索：" + keyword));
 
-        List<NoteDTO> results = noteService.searchNotes(userId, keyword);
+        List<NoteDTO> results = noteService.searchNotes(userId, keyword, 1, 50).getItems();
         log.info("[Tool结果] searchNotes | 找到 {} 条笔记", results.size());
 
         emitToolEvent(toolContext, Map.of("tool", "searchNotes", "phase", "result", "detail", "找到 " + results.size() + " 条笔记"));
