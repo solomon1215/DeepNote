@@ -30,7 +30,7 @@
 | 调度线程池 | `spring.task.scheduling.pool.size: 2`，避免清理耗时阻塞其他定时任务 |
 | 清理算法 | 两阶段 **Mark-and-Sweep**（首次无引用只打标 → 7 天冷静期 → 恢复引用自动撤标 → 到期先删物理文件后删库行） |
 | 引用保护范围 | `notes.content`（含回收站笔记）+ `note_versions.content`（时光机历史快照）全量引用扫描 |
-| 多实例防并发 | 同一 JDBC 连接内执行 MySQL 命名锁 `GET_LOCK('full_notebook_file_cleanup', 0)` / `RELEASE_LOCK`，抢不到锁直接跳过 |
+| 多实例防并发 | 同一 JDBC 连接内执行 MySQL 命名锁 `GET_LOCK('deepnote_file_cleanup', 0)` / `RELEASE_LOCK`，抢不到锁直接跳过 |
 | 存储抽象兼容 | `FileStorageService` 新增分页 `list(prefix, cursor, limit)` 与 `lastModified` 元数据，本地目录与对象存储均可实现 |
 | 安全兜底 | 默认 `dry-run=true` 演习模式；只认 32 位十六进制 UUID 标准图片文件名；无头文件需同时满足“库表无记录 + 修改时间超冷静期” |
 
@@ -42,7 +42,7 @@
         ▼
 FileCleanupScheduler.runScheduled()
   ├─ enabled=false → 跳过
-  ├─ 获取独立 JDBC 连接 → SELECT GET_LOCK('full_notebook_file_cleanup', 0)
+  ├─ 获取独立 JDBC 连接 → SELECT GET_LOCK('deepnote_file_cleanup', 0)
   │     └─ 返回 0（他实例正在跑）→ 释放连接并跳过本轮
   └─ FileCleanupService.cleanup(dryRun, graceDays)
         │
@@ -120,7 +120,7 @@ FILE_CLEANUP_DRY_RUN=false
 
 ## 6. SQL 与索引命中验证（EXPLAIN）
 
-所有新增 SQL 均在真实 MySQL 容器（`full_notebook-mysql-1`）执行 `EXPLAIN` 验证，基础表**全部命中 `range` / `ref` / `const` / 覆盖索引，无全表 `ALL` 扫描**：
+所有新增 SQL 均在真实 MySQL 容器（`deepnote-mysql-1`）执行 `EXPLAIN` 验证，基础表**全部命中 `range` / `ref` / `const` / 覆盖索引，无全表 `ALL` 扫描**：
 
 | 查询场景 | 执行计划要点 |
 |---|---|
@@ -178,7 +178,7 @@ FILE_CLEANUP_DRY_RUN=false
 | `service/NoteService.java` | `permanentDeleteNote` 接入图片联动清理 |
 | `service/FileCleanupService.java`（新增，313 行） | Mark-and-Sweep 核心算法、`dry-run`、无头文件清理、统计报告输出 |
 | `service/FileCleanupScheduler.java`（新增） | `@Scheduled` 排程、`enabled` 开关、MySQL `GET_LOCK` 多实例互斥 |
-| `FullNotebookApplication.java`、`resources/application.yml` | `@EnableScheduling`、调度线程池大小与清理配置项 |
+| `DeepNoteApplication.java`、`resources/application.yml` | `@EnableScheduling`、调度线程池大小与清理配置项 |
 | 测试 3 个文件 | `FileCleanupServiceTest`、`FileCleanupSchedulerTest`（新增）、`FileAssetServiceTest`（扩充） |
 
 ---

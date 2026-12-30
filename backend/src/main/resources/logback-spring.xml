@@ -72,16 +72,16 @@
     </appender>
 
     <!-- Application packages -->
-    <logger name="com.fullnotebook" level="INFO"/>
-    <logger name="com.fullnotebook.ai" level="DEBUG" additivity="false">
+    <logger name="com.deepnote" level="INFO"/>
+    <logger name="com.deepnote.ai" level="DEBUG" additivity="false">
         <appender-ref ref="AI_LOG"/>
         <appender-ref ref="CONSOLE"/>
     </logger>
-    <logger name="com.fullnotebook.controller.AiController" level="DEBUG" additivity="false">
+    <logger name="com.deepnote.controller.AiController" level="DEBUG" additivity="false">
         <appender-ref ref="AI_LOG"/>
         <appender-ref ref="CONSOLE"/>
     </logger>
-    <logger name="com.fullnotebook.security" level="DEBUG" additivity="false">
+    <logger name="com.deepnote.security" level="DEBUG" additivity="false">
         <appender-ref ref="SECURITY_LOG"/>
         <appender-ref ref="CONSOLE"/>
     </logger>

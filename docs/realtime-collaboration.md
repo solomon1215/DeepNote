@@ -59,7 +59,7 @@
 
 ### 2.1 WebSocket 配置
 
-**文件**: `backend/src/main/java/com/fullnotebook/config/WebSocketConfig.java`
+**文件**: `backend/src/main/java/com/deepnote/config/WebSocketConfig.java`
 
 #### 2.1.1 STOMP 消息代理配置
 
@@ -182,7 +182,7 @@ public void configureClientInboundChannel(ChannelRegistration registration) {
 
 ### 2.2 消息 DTO
 
-**文件**: `backend/src/main/java/com/fullnotebook/dto/NoteCollabMessage.java`
+**文件**: `backend/src/main/java/com/deepnote/dto/NoteCollabMessage.java`
 
 ```java
 @Data
@@ -221,7 +221,7 @@ public class NoteCollabMessage {
 
 ### 2.3 协作控制器
 
-**文件**: `backend/src/main/java/com/fullnotebook/controller/NoteCollabController.java`
+**文件**: `backend/src/main/java/com/deepnote/controller/NoteCollabController.java`
 
 #### 2.3.1 在线用户管理
 
@@ -307,7 +307,7 @@ public void handleNoteUpdate(
 
 ### 2.4 Spring Security 配置
 
-**文件**: `backend/src/main/java/com/fullnotebook/config/SecurityConfig.java`
+**文件**: `backend/src/main/java/com/deepnote/config/SecurityConfig.java`
 
 ```java
 .authorizeHttpRequests(auth -> auth

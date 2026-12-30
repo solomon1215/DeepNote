@@ -1,7 +1,7 @@
 # DeepNote 全量 CRDT（Yjs）协作改造方案
 
 > 状态：方案设计稿（尚未实施）
-> 适用项目：Full Notebook / DeepNote（React 19 + TipTap 3.30 + Spring Boot 3.2 + MyBatis + MySQL 8）
+> 适用项目：DeepNote / DeepNote（React 19 + TipTap 3.30 + Spring Boot 3.2 + MyBatis + MySQL 8）
 > 前置基线：P0 安全加固已完成（`943c71c`），协作鉴权、笔记级权限、`.env` 外置配置均已就位
 
 ---
@@ -10,11 +10,11 @@
 
 ### 1.1 当前协作实现
 
-项目规划文档 `full-notebook-plan.md` 最初设计的是 Yjs + CRDT，但实际落地时降级为 **STOMP over WebSocket + 整篇 HTML 快照广播**，既不是 OT 也不是 CRDT：
+项目规划文档 `deepnote-plan.md` 最初设计的是 Yjs + CRDT，但实际落地时降级为 **STOMP over WebSocket + 整篇 HTML 快照广播**，既不是 OT 也不是 CRDT：
 
 | 层 | 现状 | 代码位置 |
 |---|---|---|
-| 传输 | 原生 WebSocket + `@stomp/stompjs` ^7.3.0，Spring `SimpleBroker("/topic")`，端点 `/ws` | `frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/fullnotebook/config/WebSocketConfig.java` |
+| 传输 | 原生 WebSocket + `@stomp/stompjs` ^7.3.0，Spring `SimpleBroker("/topic")`，端点 `/ws` | `frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/deepnote/config/WebSocketConfig.java` |
 | 认证 | P0 后：握手校验 JWT、SUBSCRIBE 校验 `assertCanRead`、入站强制服务端身份 | `WebSocketConfig.java`、`NoteCollabController.java` |
 | 同步 | 编辑器 `onUpdate` 3 秒防抖广播整篇 HTML，后端 `note.setContent()` 覆盖写库 | `NoteEditorPage.tsx:151-157`、`NoteCollabController.java:87-98` |
 | 在线态 | 后端进程内 `ConcurrentHashMap<Long, Map<Long, String>> onlineUsers` | `NoteCollabController.java:32` |
@@ -129,7 +129,7 @@ flowchart LR
 
 ### 5.1 JWT 校验一致性（重点）
 
-`backend/src/main/java/com/fullnotebook/security/JwtProvider.java` 使用 JJWT：
+`backend/src/main/java/com/deepnote/security/JwtProvider.java` 使用 JJWT：
 
 - 密钥：`Keys.hmacShaKeyFor(JWT_SECRET.getBytes())`
 - `subject` = `String.valueOf(userId)`，`claim("email")`，`issuedAt` / `expiration`
@@ -197,7 +197,7 @@ Node 侧不把 Yjs 转成 HTML（那需要在 Node 复刻与前端一致的 Pros
 2. 前端检测到文档为空，用 `prosemirrorToYXmlFragment` 将 `note.content` 的 HTML 解析为 ProseMirror 文档并导入 `Y.Doc` 的 `default` XML Fragment；
 3. 通过一次 Yjs 事务写入，由 `onStoreDocument` 自动落盘，完成该笔记的懒迁移。
 
-切换前仍需按既有流程对 `fullnotebook` 库做一次 `mysqldump` 备份（当前兜底备份在 `/tmp/db-backup.sql`）。
+切换前仍需按既有流程对 `deepnote` 库做一次 `mysqldump` 备份（当前兜底备份在 `/tmp/db-backup.sql`）。
 
 ---
 
@@ -248,11 +248,11 @@ Node 侧不把 Yjs 转成 HTML（那需要在 Node 复刻与前端一致的 Pros
 
 | 文件 / 配置 | 处理 |
 |---|---|
-| `backend/src/main/java/com/fullnotebook/config/WebSocketConfig.java` | 删除 |
-| `backend/src/main/java/com/fullnotebook/controller/NoteCollabController.java` | 删除 |
-| `backend/src/main/java/com/fullnotebook/dto/NoteCollabMessage.java` | 删除 |
+| `backend/src/main/java/com/deepnote/config/WebSocketConfig.java` | 删除 |
+| `backend/src/main/java/com/deepnote/controller/NoteCollabController.java` | 删除 |
+| `backend/src/main/java/com/deepnote/dto/NoteCollabMessage.java` | 删除 |
 | `backend/pom.xml` 的 `spring-boot-starter-websocket` | 移除 |
-| `backend/src/main/java/com/fullnotebook/config/SecurityConfig.java` 的 `/ws` 放行 | 移除 |
+| `backend/src/main/java/com/deepnote/config/SecurityConfig.java` 的 `/ws` 放行 | 移除 |
 | `application.yml` 的 `app.allowed-origins` | 保留（CORS 用，同时供 collab-server 读取） |
 
 保留：`JwtProvider`、`JwtAuthFilter`、`NoteService.assertCanRead`、全部 REST 与 AI 接口。
@@ -279,7 +279,7 @@ collab-server/
 
 ### 8.3 部署配置改动
 
-- `docker-compose.yml`：新增 `collab` 服务（Node 20 镜像，端口 `1234:1234`，依赖 `mysql`、`redis`，注入 `JWT_SECRET`、`DB_*`、`APP_ALLOWED_ORIGINS`，加入 `fullnotebook` 网络）；`frontend.depends_on` 增加 `collab`。
+- `docker-compose.yml`：新增 `collab` 服务（Node 20 镜像，端口 `1234:1234`，依赖 `mysql`、`redis`，注入 `JWT_SECRET`、`DB_*`、`APP_ALLOWED_ORIGINS`，加入 `deepnote` 网络）；`frontend.depends_on` 增加 `collab`。
 - `frontend/nginx.conf`：将 `location /ws` 改为 `location /collab`，`proxy_pass http://collab:1234`，保留 `Upgrade` / `Connection` 头与 `proxy_read_timeout 3600s`。
 - `frontend/vite.config.ts`：将 `/ws` 代理改为 `/collab`，`target: 'ws://localhost:1234'`，`ws: true`。
 - `.env.example`：补充 `COLLAB_PORT=1234`、`COLLAB_URL` 说明。
@@ -335,8 +335,8 @@ collab-server/
 - Yjs 官方文档与 Awareness 协议：<https://docs.yjs.dev/>
 - Hocuspocus（Tiptap 官方 Yjs 服务端）：<https://tiptap.dev/docs/hocuspocus>
 - `y-prosemirror` 与 TipTap Collaboration 扩展文档
-- 项目内既有文档：`docs/realtime-collaboration.md`（旧 STOMP 实现）、`full-notebook-plan.md`（早期 Yjs 规划）
-- 当前代码基线：`frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/fullnotebook/controller/NoteCollabController.java`、`backend/src/main/java/com/fullnotebook/service/NoteService.java`
+- 项目内既有文档：`docs/realtime-collaboration.md`（旧 STOMP 实现）、`deepnote-plan.md`（早期 Yjs 规划）
+- 当前代码基线：`frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/deepnote/controller/NoteCollabController.java`、`backend/src/main/java/com/deepnote/service/NoteService.java`
 
 ---
 

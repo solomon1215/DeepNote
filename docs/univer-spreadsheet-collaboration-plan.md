@@ -1,4 +1,4 @@
-# Full Notebook 电子表格（Univer）多人协同改造方案
+# DeepNote 电子表格（Univer）多人协同改造方案
 
 > 状态：**已实施无授权路线（第 9 节）**；原「方案 A：Univer Pro 协同服务」仅作商业授权备选保留  
 > 基线分支：`feat/yjs-crdt-collaboration`  

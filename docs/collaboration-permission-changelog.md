@@ -26,7 +26,7 @@
 #### 数据库与自动迁移
 - `note_collaborators` 新增字段：`permission VARCHAR(20) NOT NULL DEFAULT 'EDIT'`。
 - `backend/src/main/resources/schema.sql` 同步更新建表语句。
-- 新增 `backend/src/main/java/com/fullnotebook/config/SchemaMigrationRunner.java`：应用启动时查询 `information_schema.columns`，若存量库缺少 `permission` 列则自动执行 `ALTER TABLE` 补列；存量协作记录默认 `EDIT`，保持原有可编辑行为不变。
+- 新增 `backend/src/main/java/com/deepnote/config/SchemaMigrationRunner.java`：应用启动时查询 `information_schema.columns`，若存量库缺少 `permission` 列则自动执行 `ALTER TABLE` 补列；存量协作记录默认 `EDIT`，保持原有可编辑行为不变。
 
 #### 权限矩阵
 

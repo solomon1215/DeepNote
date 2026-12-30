@@ -4,7 +4,7 @@
 DeepNote - a full-stack note-taking application with AI features.
 - Frontend: Vite + React + TypeScript + Ant Design + Tiptap
 - Backend: Spring Boot + MyBatis + MySQL
-- Database: MySQL (Docker container: full_notebook-mysql-1)
+- Database: MySQL (Docker container: deepnote-mysql-1)
 
 ## Development Rules
 
@@ -27,7 +27,7 @@ Commit message types:
 ### Running Services
 - Frontend dev server: `http://localhost:3000`
 - Backend server: `http://localhost:8080`
-- MySQL: Docker container `full_notebook-mysql-1`
+- MySQL: Docker container `deepnote-mysql-1`
 
 ### Commands
 ```bash
@@ -50,5 +50,5 @@ cd frontend && npx tsc --noEmit --skipLibCheck
 - `frontend/src/pages/` - Page components
 - `frontend/src/components/` - Reusable components
 - `frontend/src/store/api/` - RTK Query API definitions
-- `backend/src/main/java/com/fullnotebook/` - Java source
+- `backend/src/main/java/com/deepnote/` - Java source
 - `backend/src/main/resources/schema.sql` - Database schema

@@ -11,7 +11,7 @@ const persistence = createPersistence(pool);
 const authenticate = createAuthenticator({ pool, jwtConfig: config.jwt });
 
 const server = new Server({
-  name: 'fullnotebook-collab',
+  name: 'deepnote-collab',
   port: config.port,
   quiet: true,
   timeout: 60000,

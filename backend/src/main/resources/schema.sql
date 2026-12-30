@@ -1,5 +1,5 @@
-CREATE DATABASE IF NOT EXISTS fullnotebook CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE fullnotebook;
+CREATE DATABASE IF NOT EXISTS deepnote CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE deepnote;
 
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
