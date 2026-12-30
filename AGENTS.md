@@ -1,10 +1,10 @@
 # AGENTS.md - Project Instructions
 
 ## Project Overview
-Full Notebook - a full-stack note-taking application with AI features.
+DeepNote - a full-stack note-taking application with AI features.
 - Frontend: Vite + React + TypeScript + Ant Design + Tiptap
 - Backend: Spring Boot + MyBatis + MySQL
-- Database: MySQL (Docker container: mysql-fullnotebook)
+- Database: MySQL (Docker container: full_notebook-mysql-1)
 
 ## Development Rules
 
@@ -27,7 +27,7 @@ Commit message types:
 ### Running Services
 - Frontend dev server: `http://localhost:3000`
 - Backend server: `http://localhost:8080`
-- MySQL: Docker container `mysql-fullnotebook`
+- MySQL: Docker container `full_notebook-mysql-1`
 
 ### Commands
 ```bash

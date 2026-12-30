@@ -11,10 +11,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.fullnotebook</groupId>
-    <artifactId>full-notebook-backend</artifactId>
+    <groupId>com.deepnote</groupId>
+    <artifactId>deepnote-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>full-notebook-backend</name>
+    <name>DeepNote Backend</name>
 
     <properties>
         <java.version>17</java.version>

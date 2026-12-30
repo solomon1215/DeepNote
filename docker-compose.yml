@@ -11,7 +11,7 @@ services:
       - backend
       - collab
     networks:
-      - fullnotebook
+      - deepnote
 
   collab:
     build:
@@ -32,7 +32,7 @@ services:
       COLLAB_ADMIN_HOST: 0.0.0.0
       COLLAB_INTERNAL_TOKEN: ${COLLAB_INTERNAL_TOKEN:-}
     networks:
-      - fullnotebook
+      - deepnote
 
   backend:
     build:
@@ -56,7 +56,7 @@ services:
     volumes:
       - uploads_data:/app/uploads
     networks:
-      - fullnotebook
+      - deepnote
 
   mysql:
     image: mysql:8.0
@@ -70,7 +70,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
-      - fullnotebook
+      - deepnote
 
   redis:
     image: redis:7-alpine
@@ -79,7 +79,7 @@ services:
     volumes:
       - redis_data:/data
     networks:
-      - fullnotebook
+      - deepnote
 
 volumes:
   mysql_data:
@@ -87,5 +87,5 @@ volumes:
   uploads_data:
 
 networks:
-  fullnotebook:
+  deepnote:
     driver: bridge
