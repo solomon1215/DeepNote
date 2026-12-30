@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Button, Tag, Spin, Empty, Dropdown, Modal, message } from 'antd';
+import { Button, Tag, Spin, Empty, Dropdown, Modal, message, Pagination } from 'antd';
 import {
   FileAddOutlined,
   AppstoreOutlined,
@@ -21,6 +21,7 @@ import TemplateDrawer from '../components/templates/TemplateDrawer';
 import './DashboardPage.css';
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
+const PAGE_SIZE = 20;
 
 const DashboardPage: React.FC = () => {
   const { t } = useTranslation();
@@ -36,14 +37,42 @@ const DashboardPage: React.FC = () => {
   const isTrashPage = location.pathname === '/trash';
 
   const skipAll = isFavoritesPage || isCollaboratePage || isArchivePage || isTrashPage;
-  const { data: allNotes = [], isLoading: loadingAll } = useGetNotesQuery(undefined, { skip: skipAll });
-  const { data: favoriteNotes = [], isLoading: loadingFav } = useGetFavoriteNotesQuery(undefined, { skip: !isFavoritesPage });
-  const { data: collabNotes = [], isLoading: loadingCollab } = useGetCollaboratedNotesQuery(undefined, { skip: !isCollaboratePage });
-  const { data: archiveNotes = [], isLoading: loadingArchive } = useGetArchivedNotesQuery(undefined, { skip: !isArchivePage });
-  const { data: trashNotes = [], isLoading: loadingTrash } = useGetTrashNotesQuery(undefined, { skip: !isTrashPage });
+  const [page, setPage] = React.useState(1);
+  // 每次切换路由重新挂载，强制重新请求当前列表，避免 RTK Query 缓存导致数据不一致
+  const queryOptions = { refetchOnMountOrArgChange: true };
+  const activeSort: 'updated' | 'created' = filter === 'all' ? 'created' : 'updated';
+  const { data: allNotesPage, isLoading: loadingAll } = useGetNotesQuery(
+    { page, size: PAGE_SIZE, sort: activeSort },
+    { ...queryOptions, skip: skipAll }
+  );
+  const { data: favoritePage, isLoading: loadingFav } = useGetFavoriteNotesQuery(
+    { page, size: PAGE_SIZE },
+    { ...queryOptions, skip: !isFavoritesPage && filter !== 'favorites' }
+  );
+  const { data: collabPage, isLoading: loadingCollab } = useGetCollaboratedNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isCollaboratePage });
+  const { data: archivePage, isLoading: loadingArchive } = useGetArchivedNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isArchivePage });
+  const { data: trashPage, isLoading: loadingTrash } = useGetTrashNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isTrashPage });
 
-  const notes = isFavoritesPage ? favoriteNotes : isCollaboratePage ? collabNotes : isArchivePage ? archiveNotes : isTrashPage ? trashNotes : allNotes;
-  const isLoading = isFavoritesPage ? loadingFav : isCollaboratePage ? loadingCollab : isArchivePage ? loadingArchive : isTrashPage ? loadingTrash : loadingAll;
+  const activePageData = isFavoritesPage ? favoritePage
+    : isCollaboratePage ? collabPage
+    : isArchivePage ? archivePage
+    : isTrashPage ? trashPage
+    : filter === 'favorites' ? favoritePage
+    : allNotesPage;
+  const notes = activePageData?.items ?? [];
+  const notesTotal = activePageData?.total ?? 0;
+  const isLoading = isFavoritesPage ? loadingFav
+    : isCollaboratePage ? loadingCollab
+    : isArchivePage ? loadingArchive
+    : isTrashPage ? loadingTrash
+    : filter === 'favorites' ? loadingFav
+    : loadingAll;
+
+  React.useEffect(() => {
+    if (activePageData && activePageData.items.length === 0 && page > 1) {
+      setPage(page - 1);
+    }
+  }, [activePageData, page]);
 
   const [createNote] = useCreateNoteMutation();
   const [deleteNote] = useDeleteNoteMutation();
@@ -88,16 +117,9 @@ const DashboardPage: React.FC = () => {
 
   const filters = [
     { key: 'edited', label: t('home.filterEdited') },
-    { key: 'favorites', label: t('home.filterViewed') },
+    { key: 'favorites', label: t('home.filterFavorites') },
     { key: 'all', label: t('home.filterAll') },
   ];
-
-  const filteredNotes = useMemo(() => {
-    if (filter === 'favorites') {
-      return notes.filter((n) => n.isFavorite);
-    }
-    return notes;
-  }, [notes, filter]);
 
   const formatTime = (dateStr: string) => {
     if (!dateStr) return '';
@@ -118,8 +140,10 @@ const DashboardPage: React.FC = () => {
     if (isFavoritesPage) return t('nav.favorites');
     if (isCollaboratePage) return t('nav.collaborate');
     if (isArchivePage) return t('nav.archive');
-    if (isTrashPage) return t('trash.title');
-    return t('home.filterEdited');
+    if (isTrashPage)     return t('trash.title');
+    return filter === 'favorites' ? t('home.filterFavorites')
+      : filter === 'all' ? t('home.filterAll')
+      : t('home.filterEdited');
   };
 
   return (
@@ -156,7 +180,10 @@ const DashboardPage: React.FC = () => {
                 <button
                   key={f.key}
                   className={`filter-tab ${filter === f.key ? 'active' : ''}`}
-                  onClick={() => setFilter(f.key)}
+                  onClick={() => {
+                setFilter(f.key);
+                setPage(1);
+              }}
                 >
                   {f.label}
                 </button>
@@ -168,10 +195,10 @@ const DashboardPage: React.FC = () => {
         <div className="notes-table">
           {isLoading ? (
             <div style={{ padding: '40px', textAlign: 'center' }}><Spin /></div>
-          ) : filteredNotes.length === 0 ? (
+          ) : notes.length === 0 ? (
             <Empty description={isTrashPage ? t('trash.empty') : t('home.noNotes')} style={{ padding: '40px' }} />
           ) : (
-            filteredNotes.map((note, idx) => (
+            notes.map((note, idx) => (
               <div
                 key={note.id}
                 className="note-row"
@@ -243,7 +270,7 @@ const DashboardPage: React.FC = () => {
                         {
                           key: 'favorite',
                           icon: note.isFavorite ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />,
-                          label: note.isFavorite ? t('home.filterViewed') : t('nav.favorites'),
+                          label: note.isFavorite ? t('home.unfavorite') : t('nav.favorites'),
                           onClick: async (e) => {
                             e.domEvent.stopPropagation();
                             try {
@@ -308,6 +335,18 @@ const DashboardPage: React.FC = () => {
             ))
           )}
         </div>
+        {notesTotal > PAGE_SIZE && (
+          <div className="dashboard-pagination" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+            <Pagination
+              current={page}
+              pageSize={PAGE_SIZE}
+              total={notesTotal}
+              showSizeChanger={false}
+              showTotal={(total) => `共 ${total} 篇`}
+              onChange={(nextPage) => setPage(nextPage)}
+            />
+          </div>
+        )}
       </div>
 
       <TemplateDrawer

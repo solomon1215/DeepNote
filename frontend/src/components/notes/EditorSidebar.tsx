@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Spin, Empty } from 'antd';
 import { PlusOutlined, FileTextOutlined, SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useGetNotesQuery, useCreateNoteMutation } from '../../store/api/notesApi';
+import { useGetNotesQuery, useSearchNotesQuery, useCreateNoteMutation } from '../../store/api/notesApi';
 import { useEditorSave } from '../layout/EditorSaveContext';
+import HighlightText from '../common/HighlightText';
 import './EditorSidebar.css';
 
 const COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
@@ -31,15 +32,28 @@ const EditorSidebar: React.FC = () => {
   const currentId = Number(id);
   const { requestSave } = useEditorSave();
 
-  const { data: notes = [], isLoading } = useGetNotesQuery();
+  const { data: notesPage, isLoading } = useGetNotesQuery({ page: 1, size: 100 });
+  const notes = useMemo(() => notesPage?.items ?? [], [notesPage]);
   const [createNote] = useCreateNoteMutation();
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  const filteredNotes = useMemo(() => {
-    if (!search.trim()) return notes;
-    const q = search.toLowerCase();
-    return notes.filter((n) => n.title?.toLowerCase().includes(q));
-  }, [notes, search]);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const { data: searchPage, isFetching: searching } = useSearchNotesQuery(
+    { keyword: debouncedSearch, page: 1, size: 100 },
+    { skip: debouncedSearch.length < 1 }
+  );
+  const searchResults = useMemo(() => searchPage?.items ?? [], [searchPage]);
+
+  const isSearchMode = debouncedSearch.length > 0;
+  const filteredNotes = useMemo(
+    () => (isSearchMode ? searchResults : notes),
+    [isSearchMode, searchResults, notes]
+  );
 
   const handleNewNote = async () => {
     try {
@@ -67,7 +81,7 @@ const EditorSidebar: React.FC = () => {
         </button>
       </div>
       <div className="editor-notes-list">
-        {isLoading ? (
+        {isLoading || (isSearchMode && searching) ? (
           <div style={{ padding: '24px', textAlign: 'center' }}><Spin size="small" /></div>
         ) : filteredNotes.length === 0 ? (
           <Empty description={t('home.noNotes') || '暂无笔记'} style={{ padding: '24px' }} image={Empty.PRESENTED_IMAGE_SIMPLE} />
@@ -87,8 +101,16 @@ const EditorSidebar: React.FC = () => {
                 <FileTextOutlined />
               </div>
               <div className="editor-note-info">
-                <span className="editor-note-title">{note.title || t('home.noTitle')}</span>
-                <span className="editor-note-time">{formatTime(note.updatedAt)}</span>
+                <span className="editor-note-title">
+                  <HighlightText text={note.title || t('home.noTitle')} keyword={isSearchMode ? debouncedSearch : ''} />
+                </span>
+                {isSearchMode && note.snippet ? (
+                  <span className="editor-note-snippet">
+                    <HighlightText text={note.snippet} keyword={debouncedSearch} />
+                  </span>
+                ) : (
+                  <span className="editor-note-time">{formatTime(note.updatedAt)}</span>
+                )}
               </div>
             </div>
           ))

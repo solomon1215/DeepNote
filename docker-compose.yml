@@ -1,4 +1,4 @@
-version: '3.8'
+name: deepnote
 
 services:
   frontend:
@@ -9,8 +9,30 @@ services:
       - "3000:80"
     depends_on:
       - backend
+      - collab
     networks:
-      - fullnotebook
+      - deepnote
+
+  collab:
+    build:
+      context: ./collab-server
+      dockerfile: Dockerfile
+    ports:
+      - "1234:1234"
+    depends_on:
+      - mysql
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/deepnote?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: ${DB_USERNAME:-deepnote}
+      DB_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET}
+      APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-http://localhost:3000}
+      COLLAB_PORT: ${COLLAB_PORT:-1234}
+      COLLAB_ADMIN_PORT: ${COLLAB_ADMIN_PORT:-1235}
+      COLLAB_ADMIN_HOST: 0.0.0.0
+      COLLAB_INTERNAL_TOKEN: ${COLLAB_INTERNAL_TOKEN:-}
+    networks:
+      - deepnote
 
   backend:
     build:
@@ -22,42 +44,53 @@ services:
       - mysql
       - redis
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/fullnotebook?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      DB_USERNAME: ${DB_USERNAME:-fullnotebook}
+      DB_URL: jdbc:mysql://mysql:3306/deepnote?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: ${DB_USERNAME:-deepnote}
       DB_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-sk-replace-with-your-key}
       APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-http://localhost:3000}
+      COLLAB_ADMIN_URL: http://collab:1235
+      COLLAB_INTERNAL_TOKEN: ${COLLAB_INTERNAL_TOKEN:-}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - deepnote_uploads_data:/app/uploads
     networks:
-      - fullnotebook
+      - deepnote
 
   mysql:
     image: mysql:8.0
+    container_name: deepnote-mysql-1
     ports:
       - "3306:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: fullnotebook
-      MYSQL_USER: ${DB_USERNAME:-fullnotebook}
+      MYSQL_DATABASE: deepnote
+      MYSQL_USER: ${DB_USERNAME:-deepnote}
       MYSQL_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
     volumes:
-      - mysql_data:/var/lib/mysql
+      - deepnote_mysql_data:/var/lib/mysql
     networks:
-      - fullnotebook
+      - deepnote
 
   redis:
     image: redis:7-alpine
     ports:
       - "6379:6379"
     volumes:
-      - redis_data:/data
+      - deepnote_redis_data:/data
     networks:
-      - fullnotebook
+      - deepnote
 
 volumes:
-  mysql_data:
-  redis_data:
+  deepnote_mysql_data:
+    name: deepnote_mysql_data
+  deepnote_redis_data:
+    name: deepnote_redis_data
+  deepnote_uploads_data:
+    name: deepnote_uploads_data
 
 networks:
-  fullnotebook:
+  deepnote:
+    name: deepnote
     driver: bridge

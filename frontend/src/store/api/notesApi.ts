@@ -13,6 +13,30 @@ export interface Note {
   createdAt: string;
   updatedAt: string;
   tags: { id: number; name: string; color: string }[];
+  myPermission?: 'OWNER' | 'ADMIN' | 'EDIT' | 'VIEW' | null;
+  snippet?: string;
+  relevanceScore?: number;
+}
+
+export interface NotePage {
+  items: Note[];
+  total: number;
+  page: number;
+  size: number;
+  totalPages: number;
+}
+
+export interface NotePageParams {
+  page?: number;
+  size?: number;
+}
+
+export interface GetNotesParams extends NotePageParams {
+  sort?: 'updated' | 'created';
+}
+
+export interface SearchNotesParams extends NotePageParams {
+  keyword: string;
 }
 
 export interface Collaborator {
@@ -20,6 +44,7 @@ export interface Collaborator {
   username: string;
   email: string;
   avatar: string | null;
+  permission?: 'VIEW' | 'EDIT' | 'ADMIN';
 }
 
 export const notesApi = createApi({
@@ -27,8 +52,11 @@ export const notesApi = createApi({
   baseQuery: baseQueryWithResult,
   tagTypes: ['Notes'],
   endpoints: (builder) => ({
-    getNotes: builder.query<Note[], void>({
-      query: () => '/notes',
+    getNotes: builder.query<NotePage, GetNotesParams | void>({
+      query: (params) => ({
+        url: '/notes',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20, sort: params?.sort ?? 'updated' },
+      }),
       providesTags: ['Notes'],
     }),
     getNote: builder.query<Note, number>({
@@ -51,35 +79,55 @@ export const notesApi = createApi({
       query: (id) => ({ url: `/notes/${id}/favorite`, method: 'PUT' }),
       invalidatesTags: ['Notes'],
     }),
-    getFavoriteNotes: builder.query<Note[], void>({
-      query: () => '/notes/favorites',
+    getFavoriteNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes/favorites',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
-    getCollaboratedNotes: builder.query<Note[], void>({
-      query: () => '/notes/collaborated',
+    getCollaboratedNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes/collaborated',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
-    getArchivedNotes: builder.query<Note[], void>({
-      query: () => '/notes/archived',
+    getArchivedNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes/archived',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
     toggleArchive: builder.mutation<Note, number>({
       query: (id) => ({ url: `/notes/${id}/archive`, method: 'PUT' }),
       invalidatesTags: ['Notes'],
     }),
-    searchNotes: builder.query<Note[], string>({
-      query: (keyword) => `/notes/search?keyword=${encodeURIComponent(keyword)}`,
+    searchNotes: builder.query<NotePage, SearchNotesParams>({
+      query: ({ keyword, page = 1, size = 20 }) => ({
+        url: '/notes/search',
+        params: { keyword, page, size },
+      }),
       providesTags: ['Notes'],
     }),
     getCollaborators: builder.query<Collaborator[], number>({
       query: (noteId) => `/notes/${noteId}/collaborators`,
       providesTags: ['Notes'],
     }),
-    addCollaborator: builder.mutation<Note, { noteId: number; email: string }>({
-      query: ({ noteId, email }) => ({
+    addCollaborator: builder.mutation<Note, { noteId: number; email: string; permission?: string }>({
+      query: ({ noteId, email, permission }) => ({
         url: `/notes/${noteId}/collaborators`,
         method: 'POST',
-        body: { email },
+        body: { email, permission },
+      }),
+      invalidatesTags: ['Notes'],
+    }),
+    updateCollaboratorPermission: builder.mutation<void, { noteId: number; collaboratorId: number; permission: string }>({
+      query: ({ noteId, collaboratorId, permission }) => ({
+        url: `/notes/${noteId}/collaborators/${collaboratorId}`,
+        method: 'PUT',
+        body: { permission },
       }),
       invalidatesTags: ['Notes'],
     }),
@@ -90,8 +138,11 @@ export const notesApi = createApi({
       }),
       invalidatesTags: ['Notes'],
     }),
-    getTrashNotes: builder.query<Note[], void>({
-      query: () => '/notes/trash',
+    getTrashNotes: builder.query<NotePage, NotePageParams | void>({
+      query: (params) => ({
+        url: '/notes/trash',
+        params: { page: params?.page ?? 1, size: params?.size ?? 20 },
+      }),
       providesTags: ['Notes'],
     }),
     restoreNote: builder.mutation<Note, number>({
@@ -119,6 +170,7 @@ export const {
   useSearchNotesQuery,
   useGetCollaboratorsQuery,
   useAddCollaboratorMutation,
+  useUpdateCollaboratorPermissionMutation,
   useRemoveCollaboratorMutation,
   useGetTrashNotesQuery,
   useRestoreNoteMutation,

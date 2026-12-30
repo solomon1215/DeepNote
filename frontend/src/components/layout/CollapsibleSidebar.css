@@ -299,14 +299,15 @@
   position: absolute;
   top: 100%;
   left: 0;
-  right: 0;
+  width: 300px;
+  max-width: calc(100vw - 32px);
   z-index: 1000;
   background: #fff;
   border: 1px solid #e9ecef;
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   margin-top: 4px;
-  max-height: 320px;
+  max-height: 380px;
   overflow-y: auto;
 }
 
@@ -320,13 +321,16 @@
 
 .search-result-item {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   padding: 10px 12px;
   cursor: pointer;
   transition: background 0.15s;
 }
 
-.search-result-item:hover {
+.search-result-item:hover,
+.search-result-item.active {
   background: #f8f9fa;
 }
 
@@ -334,12 +338,31 @@
   border-bottom: 1px solid #f0f0f0;
 }
 
+.search-result-main {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
 .search-result-title {
   font-size: 13px;
+  font-weight: 500;
   color: #2d3748;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.search-result-snippet {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #718096;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
 }
 
 /* User profile popup */

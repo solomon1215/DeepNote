@@ -1,7 +1,7 @@
 # DeepNote 全量 CRDT（Yjs）协作改造方案
 
 > 状态：方案设计稿（尚未实施）
-> 适用项目：Full Notebook / DeepNote（React 19 + TipTap 3.30 + Spring Boot 3.2 + MyBatis + MySQL 8）
+> 适用项目：DeepNote / DeepNote（React 19 + TipTap 3.30 + Spring Boot 3.2 + MyBatis + MySQL 8）
 > 前置基线：P0 安全加固已完成（`943c71c`），协作鉴权、笔记级权限、`.env` 外置配置均已就位
 
 ---
@@ -10,11 +10,11 @@
 
 ### 1.1 当前协作实现
 
-项目规划文档 `full-notebook-plan.md` 最初设计的是 Yjs + CRDT，但实际落地时降级为 **STOMP over WebSocket + 整篇 HTML 快照广播**，既不是 OT 也不是 CRDT：
+项目规划文档 `deepnote-plan.md` 最初设计的是 Yjs + CRDT，但实际落地时降级为 **STOMP over WebSocket + 整篇 HTML 快照广播**，既不是 OT 也不是 CRDT：
 
 | 层 | 现状 | 代码位置 |
 |---|---|---|
-| 传输 | 原生 WebSocket + `@stomp/stompjs` ^7.3.0，Spring `SimpleBroker("/topic")`，端点 `/ws` | `frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/fullnotebook/config/WebSocketConfig.java` |
+| 传输 | 原生 WebSocket + `@stomp/stompjs` ^7.3.0，Spring `SimpleBroker("/topic")`，端点 `/ws` | `frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/deepnote/config/WebSocketConfig.java` |
 | 认证 | P0 后：握手校验 JWT、SUBSCRIBE 校验 `assertCanRead`、入站强制服务端身份 | `WebSocketConfig.java`、`NoteCollabController.java` |
 | 同步 | 编辑器 `onUpdate` 3 秒防抖广播整篇 HTML，后端 `note.setContent()` 覆盖写库 | `NoteEditorPage.tsx:151-157`、`NoteCollabController.java:87-98` |
 | 在线态 | 后端进程内 `ConcurrentHashMap<Long, Map<Long, String>> onlineUsers` | `NoteCollabController.java:32` |
@@ -76,8 +76,9 @@ OT 需要中心服务器理解每种富文本操作的语义并做 `transform`�
   "yjs": "^13.6",
   "@hocuspocus/provider": "^2.15",
   "y-prosemirror": "^1.2",
-  "@tiptap/extension-collaboration": "^3.30.2",
-  "@tiptap/extension-collaboration-cursor": "^3.30.2"
+  "@tiptap/extension-collaboration": "3.30.2",
+  "@tiptap/y-tiptap": "^3.0.7",
+  "@tiptap/html": "3.30.2"
 }
 ```
 
@@ -128,7 +129,7 @@ flowchart LR
 
 ### 5.1 JWT 校验一致性（重点）
 
-`backend/src/main/java/com/fullnotebook/security/JwtProvider.java` 使用 JJWT：
+`backend/src/main/java/com/deepnote/security/JwtProvider.java` 使用 JJWT：
 
 - 密钥：`Keys.hmacShaKeyFor(JWT_SECRET.getBytes())`
 - `subject` = `String.valueOf(userId)`，`claim("email")`，`issuedAt` / `expiration`
@@ -196,7 +197,7 @@ Node 侧不把 Yjs 转成 HTML（那需要在 Node 复刻与前端一致的 Pros
 2. 前端检测到文档为空，用 `prosemirrorToYXmlFragment` 将 `note.content` 的 HTML 解析为 ProseMirror 文档并导入 `Y.Doc` 的 `default` XML Fragment；
 3. 通过一次 Yjs 事务写入，由 `onStoreDocument` 自动落盘，完成该笔记的懒迁移。
 
-切换前仍需按既有流程对 `fullnotebook` 库做一次 `mysqldump` 备份（当前兜底备份在 `/tmp/db-backup.sql`）。
+切换前仍需按既有流程对 `deepnote` 库做一次 `mysqldump` 备份（当前兜底备份在 `/tmp/db-backup.sql`）。
 
 ---
 
@@ -225,7 +226,7 @@ Node 侧不把 Yjs 转成 HTML（那需要在 Node 复刻与前端一致的 Pros
 
 1. 编辑器在 `ydoc` 就绪后创建，扩展中加入：
    - `Collaboration.configure({ document: ydoc, field: 'default' })`
-   - `CollaborationCursor.configure({ provider, user: { name: currentUsername, color } })`
+   - `CollaborationCaret.configure({ provider, user: { userId: currentUserId, name: currentUsername, color } })`（**实施备注**：Tiptap v3 将旧包 `@tiptap/extension-collaboration-cursor` 重命名为 `@tiptap/extension-collaboration-caret`；旧包停在 `3.0.0` 且使用 `y-prosemirror` 的 `ySyncPluginKey`，与 `@tiptap/extension-collaboration@3.30.2` 使用的 `@tiptap/y-tiptap` 插件键不同，会导致白屏。改用同版本 `@tiptap/extension-collaboration-caret@3.30.2` 后光标与选区正常，仅在 `provider` 就绪时挂载；样式类名 `collaboration-carets__caret` / `__label` / `__selection`）
    - `StarterKit.configure({ heading: { levels: [1, 2, 3] }, undoRedo: false })`
    - 创建 `new Y.UndoManager(ydoc.getXmlFragment('default'))` 绑定本地撤销重做（TipTap 3 中 StarterKit 内置扩展名为 `undoRedo`）
 2. 标题放入 `Y.Map('meta')`：`titleMap.set('title', v)` 与 `titleMap.observe(...)`，不再走 STOMP `title` 消息；首入时若 `meta.title` 为空则从 `note.title` 初始化。
@@ -247,11 +248,11 @@ Node 侧不把 Yjs 转成 HTML（那需要在 Node 复刻与前端一致的 Pros
 
 | 文件 / 配置 | 处理 |
 |---|---|
-| `backend/src/main/java/com/fullnotebook/config/WebSocketConfig.java` | 删除 |
-| `backend/src/main/java/com/fullnotebook/controller/NoteCollabController.java` | 删除 |
-| `backend/src/main/java/com/fullnotebook/dto/NoteCollabMessage.java` | 删除 |
+| `backend/src/main/java/com/deepnote/config/WebSocketConfig.java` | 删除 |
+| `backend/src/main/java/com/deepnote/controller/NoteCollabController.java` | 删除 |
+| `backend/src/main/java/com/deepnote/dto/NoteCollabMessage.java` | 删除 |
 | `backend/pom.xml` 的 `spring-boot-starter-websocket` | 移除 |
-| `backend/src/main/java/com/fullnotebook/config/SecurityConfig.java` 的 `/ws` 放行 | 移除 |
+| `backend/src/main/java/com/deepnote/config/SecurityConfig.java` 的 `/ws` 放行 | 移除 |
 | `application.yml` 的 `app.allowed-origins` | 保留（CORS 用，同时供 collab-server 读取） |
 
 保留：`JwtProvider`、`JwtAuthFilter`、`NoteService.assertCanRead`、全部 REST 与 AI 接口。
@@ -278,7 +279,7 @@ collab-server/
 
 ### 8.3 部署配置改动
 
-- `docker-compose.yml`：新增 `collab` 服务（Node 20 镜像，端口 `1234:1234`，依赖 `mysql`、`redis`，注入 `JWT_SECRET`、`DB_*`、`APP_ALLOWED_ORIGINS`，加入 `fullnotebook` 网络）；`frontend.depends_on` 增加 `collab`。
+- `docker-compose.yml`：新增 `collab` 服务（Node 20 镜像，端口 `1234:1234`，依赖 `mysql`、`redis`，注入 `JWT_SECRET`、`DB_*`、`APP_ALLOWED_ORIGINS`，加入 `deepnote` 网络）；`frontend.depends_on` 增加 `collab`。
 - `frontend/nginx.conf`：将 `location /ws` 改为 `location /collab`，`proxy_pass http://collab:1234`，保留 `Upgrade` / `Connection` 头与 `proxy_read_timeout 3600s`。
 - `frontend/vite.config.ts`：将 `/ws` 代理改为 `/collab`，`target: 'ws://localhost:1234'`，`ws: true`。
 - `.env.example`：补充 `COLLAB_PORT=1234`、`COLLAB_URL` 说明。
@@ -320,7 +321,7 @@ collab-server/
 - [ ] 两个账号在两个浏览器同时编辑同一篇笔记同一段落，双方内容收敛一致、无覆盖
 - [ ] 刷新页面、关闭重开浏览器后内容完整
 - [ ] 断网编辑 + 另一人在线编辑 + 恢复网络，双方内容自动合并
-- [ ] 在线人数与实时光标准确，异常关闭标签页后在线列表及时更新
+- [x] 在线人数与实时光标准确，异常关闭标签页后在线列表及时更新
 - [ ] 非作者且非协作者无法连接协作房间；被移除协作者立即断开
 - [ ] 现有 50 篇笔记、4 用户、26 标签、13 模板打开与搜索正常
 - [ ] AI 应用修改建议、导入 Markdown/HTML 后所有协作者即时看到变化
@@ -334,5 +335,56 @@ collab-server/
 - Yjs 官方文档与 Awareness 协议：<https://docs.yjs.dev/>
 - Hocuspocus（Tiptap 官方 Yjs 服务端）：<https://tiptap.dev/docs/hocuspocus>
 - `y-prosemirror` 与 TipTap Collaboration 扩展文档
-- 项目内既有文档：`docs/realtime-collaboration.md`（旧 STOMP 实现）、`full-notebook-plan.md`（早期 Yjs 规划）
-- 当前代码基线：`frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/fullnotebook/controller/NoteCollabController.java`、`backend/src/main/java/com/fullnotebook/service/NoteService.java`
+- 项目内既有文档：`docs/realtime-collaboration.md`（旧 STOMP 实现）、`deepnote-plan.md`（早期 Yjs 规划）
+- 当前代码基线：`frontend/src/hooks/useNoteCollaboration.ts`、`backend/src/main/java/com/deepnote/controller/NoteCollabController.java`、`backend/src/main/java/com/deepnote/service/NoteService.java`
+
+---
+
+## 13. 实施记录追加：协作权限分级与双表一致性收尾（2026-12-29）
+
+### 13.1 协作权限分级（VIEW / EDIT / ADMIN）
+
+- 数据层：`note_collaborators` 新增 `permission VARCHAR(20) NOT NULL DEFAULT 'EDIT'`；`schema.sql` 同步更新，并通过后端 `SchemaMigrationRunner`（检查 `information_schema.columns` 后按需 `ALTER TABLE`）自动为存量表补列，存量协作者默认 `EDIT` 保持原行为。
+- 角色语义：
+  - `OWNER`（作者固有）：编辑正文/标签/标题，增删改协作者，可授予/变更/移除 `ADMIN`，删除/收藏/归档。
+  - `ADMIN`：编辑正文与标签，可添加 `VIEW`/`EDIT` 协作者并调整非管理员的权限；不能授予/撤销/移除 `ADMIN`（仅所有者）。
+  - `EDIT`：可协同编辑正文、标签、标题；不可管理协作者，不可删除/收藏/归档。
+  - `VIEW`：只读浏览、接收实时更新、查看光标、导出；REST `PUT /api/notes/{id}` 返回 403，协同连接以只读接入。
+- 接口与 DTO：`NoteDTO.myPermission` 返回当前用户角色（`OWNER/ADMIN/EDIT/VIEW`）；`POST /{id}/collaborators` 支持 `permission`；新增 `PUT /{id}/collaborators/{collaboratorId}` 修改角色；协作者列表项附带 `permission`。
+- 协同服务强制只读：Hocuspocus `onAuthenticate` 查询角色，`VIEW` 时设置 `connectionConfig.readOnly = true`，由 Hocuspocus 在服务端直接拒绝该连接的 `messageYjsUpdate` / `SyncStep2` 写入（客户端无法绕过）。
+
+### 13.2 在线权限变更立即生效
+
+- 发现 Hocuspocus `closeConnections` 只发送协议层 `CLOSE` 消息、不断开底层 WebSocket，Provider 默认收到后停在该房间不重连。
+- 前端 `useYjsCollaboration` 的 `onClose` 回调中主动关闭底层 `websocketProvider.webSocket`，触发标准断线重连 → 重新 `onAuthenticate` → 收到最新 scope（`readonly` / `read-write`）。
+- 后端修改角色、移除协作者均调用 `CollabNotifier.closeNoteConnections(noteId)`，在线用户在 1~3 秒内自动切换只读/可编辑状态，无需手动刷新。
+
+### 13.3 双表一致性（note_yjs_states ↔ notes.content）
+
+- `collab-server/src/persistence.js` 的 `storeState` 改为**单数据库事务**：同一事务内 upsert `note_yjs_states` 二进制状态，并从当前权威 Y.Doc 的 `default` XML Fragment 序列化出 HTML（`htmlSnapshot.js`，支持标题/段落/粗斜体/下划线/删除线/高亮/链接/列表/任务列表/代码块/表格/图片等）回写 `notes.content`，同时同步非空 `meta.title`。
+- 仅 `fragment.length > 0` 时覆盖 `content`（防止懒迁移前空文档覆盖存量 HTML）；`spreadsheet` 类型不写 HTML 覆盖 JSON 快照。
+- 前端原有的 3 秒防抖 `PUT` 继续保留用于标签/即时标题保存，与 Yjs 收敛同源，不再依赖客户端单独写库保证 `notes.content` 新鲜度。
+
+### 13.4 存量懒迁移幂等
+
+- 新增 `migrateLegacyHtmlOnce(ydoc, html)`：在单个 Yjs 事务内检查并设置 `meta.htmlMigrated`、检查 `fragment.length === 0` 后插入，原子完成。
+- 所有者 `0ms` 立即执行；非所有者延迟 `800 + (userId % 5) * 200` ms 错峰，给先到者的迁移结果留出 Yjs 同步窗口；`VIEW` 角色不执行懒迁移。
+
+### 13.5 验收结果
+
+- 后端 `mvn test` 31 项通过（新增 7 项 VIEW/EDIT/ADMIN 权限用例）；前端 `npx tsc --noEmit --skipLibCheck` 通过。
+- 真实浏览器双账号（Playwright Chromium）验收通过：
+  - `VIEW` 只读横幅与 `contenteditable=false`，能实时看到所有者输入；本地键盘输入不进入正文；REST `PUT` 返回 403。
+  - 所有者将 B 在线升级 `EDIT` → B 自动重连后恢复可编辑，输入实时同步到 A；再通过 ShareModal 下拉改回 `VIEW` → B 自动变回只读。
+  - 拦截浏览器端全部 REST `PUT /api/notes/*` 后，纯 Yjs 编辑仍在约 2~6 秒内由协同服务写进 `notes.content` 的 HTML 与 `note_yjs_states` 二进制。
+  - 两个协作者同时首次打开仅有 HTML 的存量笔记，`meta.htmlMigrated` + 错峰保护下两端正文均只出现一次。
+
+## 14. 实施记录追加：笔记历史版本时光机（2026-12-29）
+
+- **存储**：新增 `note_versions` 表（`schema.sql` 启动幂等建表，`note_id` 外键 `ON DELETE CASCADE`），存 HTML 快照、标题、`source`（`MANUAL` / `AUTO` / `PRE_RESTORE`）、备注、创建人、字数、`content_hash`（SHA-256 去重）与递增 `version_number`。
+- **接口**：`/api/notes/{noteId}/versions`（列表不含正文大字段、详情含正文、POST 手动/自动创建、POST `/{vid}/restore` 回滚前自动备份并返回目标快照、DELETE 删除）。
+- **权限**：`assertCanRead` 可看列表与预览（含 VIEW）；`requireWritableNote`（EDIT+）可手动存档与回滚；仅 `OWNER` 可删除版本。
+- **防刷策略**：内容与最新版本 SHA-256 相同则跳过；`AUTO` 自动存档 5 分钟冷却，单篇 AUTO 版本保留上限 50 条自动清理。
+- **实时回滚机制**：后端在回滚前写入 `PRE_RESTORE` 备份（当前内容与目标版本相同时跳过），返回目标 HTML；前端 `restoreHtmlToYDoc` 在**单个 Yjs 事务**内替换 `default` Fragment 并更新 `meta.title`，所有在线协作者通过 CRDT 实时收到回滚内容，Hocuspocus 事务落盘 `note_yjs_states` 与 `notes.content`。
+- **前端入口**：编辑器顶栏「时光机」按钮（VIEW 也可查看），弹窗左列版本列表 + 右列「内容预览（DOMPurify）/ 与当前内容对比（LCS 行级差异高亮）」；`NoteEditorPage` 每分钟检查一次内容变化并按 5 分钟间隔自动触发 AUTO 存档。
+- **验收**：后端 40 项单测全通过、前端 tsc 0 错误；Playwright 多角色真实浏览器 21 项断言全通过（含双账号实时回滚同步、PRE_RESTORE 落库、双表一致性、VIEW/EDIT 越权 403 与 UI 按钮隐藏、级联清理验证）。

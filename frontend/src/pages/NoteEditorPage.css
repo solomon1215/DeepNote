@@ -163,6 +163,19 @@
   color: #1a202c;
 }
 
+.editor-content img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+  margin: 10px 0;
+}
+
+.editor-content img.ProseMirror-selectednode {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
 .editor-footer {
   display: flex;
   align-items: center;
@@ -451,4 +464,31 @@
 .add-tag-btn:hover {
   color: #1e3a5f;
   border-color: #1e3a5f;
+}
+
+.collaboration-carets__caret {
+  position: relative;
+  border-left: 2px solid;
+  margin-left: -1px;
+  margin-right: -1px;
+  pointer-events: none;
+  word-break: normal;
+}
+
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.6em;
+  left: -2px;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 1px 6px;
+  border-radius: 4px 4px 4px 0;
+  color: #fff;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
+.collaboration-carets__selection {
+  opacity: 0.25;
 }

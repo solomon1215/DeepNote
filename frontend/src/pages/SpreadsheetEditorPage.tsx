@@ -1,10 +1,19 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { message } from 'antd';
-import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
-import { useNoteCollaboration } from '../hooks/useNoteCollaboration';
+import { useGetNoteQuery, useCreateNoteMutation } from '../store/api/notesApi';
+import { useYjsCollaboration } from '../collab/useYjsCollaboration';
+import {
+  attachUniverYjsAdapter,
+  createWorkbookDataFromYjs,
+  getSheetSnapshotJson,
+  restoreSheetSnapshotToYDoc,
+} from '../collab/yjsSheet';
+import { attachUniverSheetCursors } from '../collab/yjsSheetCursors';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
+import VersionHistoryModal from '../components/version/VersionHistoryModal';
+import { useCreateVersionMutation } from '../store/api/versionsApi';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
@@ -20,51 +29,70 @@ export default function SpreadsheetEditorPage() {
 
   const { data: note, isLoading: loadingNote } = useGetNoteQuery(noteId!, { skip: isNew || !noteId });
   const [createNote] = useCreateNoteMutation();
-  const [updateNote, { isLoading: saving }] = useUpdateNoteMutation();
 
   const [title, setTitle] = useState('');
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [versionModalOpen, setVersionModalOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
+  const [createVersionAuto] = useCreateVersionMutation();
+  const lastAutoAttemptAtRef = useRef(Date.now());
+  const lastAutoSnapshotRef = useRef('');
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const cursorOverlayRef = useRef<HTMLDivElement>(null);
   const univerAPIRef = useRef<any>(null);
-  const dataLoadedRef = useRef(false);
 
   const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
-  const handleRemoteContentChange = useCallback((_content: string) => {
-    // Spreadsheet real-time sync not supported yet
-  }, []);
-
-  const handleRemoteTitleChange = useCallback((remoteTitle: string) => {
-    setTitle(remoteTitle);
-  }, []);
-
-  useNoteCollaboration({
+  const {
+    ydoc,
+    provider,
+    color,
+    isConnected,
+    isSynced,
+    onlineUsers,
+    isAuthenticated: isCollabAuthenticated,
+    isReadOnly: isCollabReadOnly,
+  } = useYjsCollaboration({
     noteId: noteId || 0,
     userId: currentUserId,
     username: currentUsername,
-    onRemoteContentChange: handleRemoteContentChange,
-    onRemoteTitleChange: handleRemoteTitleChange,
   });
 
+  const isReadOnly = !isNew && (isCollabAuthenticated ? isCollabReadOnly : note?.myPermission === 'VIEW');
+  const isReadOnlyRef = useRef(isReadOnly);
+  isReadOnlyRef.current = isReadOnly;
+
+  // 标题通过 Yjs 与富文本笔记一致地同步
   useEffect(() => {
-    if (dataLoadedRef.current) return;
-    if (!containerRef.current) return;
+    if (!ydoc || !note) return;
+    const meta = ydoc.getMap<string>('meta');
+    if (!meta.has('title') && note.title && !isReadOnlyRef.current) {
+      ydoc.transact(() => meta.set('title', note.title || ''));
+    }
+    const syncTitle = () => setTitle(meta.get('title') || '');
+    syncTitle();
+    meta.observe(syncTitle);
+    return () => meta.unobserve(syncTitle);
+  }, [ydoc, note?.id]);
+
+  useEffect(() => {
+    if (!ydoc || !isSynced || !containerRef.current) return;
     if (!isNew && note === undefined) return;
 
-    let initData: any = {};
-    if (note?.content) {
+    const getFallbackWorkbookData = () => {
+      if (!note?.content) return {};
       try {
         const raw = note.content.replace(/<[^>]+>/g, '').trim();
-        initData = JSON.parse(raw);
+        return JSON.parse(raw) || {};
       } catch {
-        initData = {};
+        return {};
       }
-    }
+    };
 
+    const initData = createWorkbookDataFromYjs(ydoc, getFallbackWorkbookData);
     const { univerAPI } = createUniver({
       locale: LocaleType.ZH_CN,
       locales: {
@@ -79,8 +107,27 @@ export default function SpreadsheetEditorPage() {
 
     univerAPIRef.current = univerAPI;
     univerAPI.createWorkbook(initData);
-    dataLoadedRef.current = true;
-  }, [note, isNew]);
+    const detach = attachUniverYjsAdapter({
+      ydoc,
+      univerAPI,
+      isReadOnly: () => isReadOnlyRef.current,
+    });
+    const detachCursors = attachUniverSheetCursors({
+      ydoc,
+      provider,
+      univerAPI,
+      overlay: cursorOverlayRef.current!,
+      user: { userId: currentUserId, name: currentUsername, color },
+    });
+
+    return () => {
+      detachCursors();
+      detach();
+      const workbook = univerAPI.getActiveWorkbook?.();
+      if (workbook) univerAPI.disposeUnit?.(workbook.getId());
+      univerAPIRef.current = null;
+    };
+  }, [ydoc, provider, isSynced, isNew, note?.id, currentUserId, currentUsername, color]);
 
   useEffect(() => {
     if (note) {
@@ -88,14 +135,12 @@ export default function SpreadsheetEditorPage() {
     }
   }, [note]);
 
+  // 已有笔记的 Y.Doc、note_yjs_states 与 notes.content 由协同服务同事务落盘；
+  // 前端不再周期性用 REST PUT 覆盖 content，避免旧快照覆盖新快照。
   const save = useCallback(async () => {
-    if (!univerAPIRef.current) return;
+    if (isReadOnlyRef.current) return;
     setSaveStatus('saving');
-
-    const workbook = univerAPIRef.current.getActiveWorkbook();
-    if (!workbook) return;
-    const snapshot = workbook.getSnapshot();
-    const content = JSON.stringify(snapshot);
+    const content = ydoc ? getSheetSnapshotJson(ydoc) : '';
 
     try {
       if (isNew || !noteId) {
@@ -106,43 +151,147 @@ export default function SpreadsheetEditorPage() {
           tags: [],
         }).unwrap();
         window.history.replaceState(null, '', `/editor/${created.id}`);
-      } else {
-        await updateNote({
-          id: noteId,
-          data: { title, content, noteType: 'spreadsheet', tags: note?.tags || [] },
-        }).unwrap();
       }
-      setSaveStatus('saved');
+      setTimeout(() => setSaveStatus('saved'), 1200);
     } catch {
       setSaveStatus('unsaved');
       message.error('保存失败');
     }
-  }, [title, isNew, noteId, createNote, updateNote, note]);
+  }, [title, isNew, noteId, createNote, ydoc]);
+
+  useEffect(() => {
+    if (!ydoc || !noteId || isReadOnly) return;
+    const root = ydoc.getMap('sheet');
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      setSaveStatus('saving');
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setSaveStatus('saved'), 2500);
+    };
+    root.observeDeep(schedule);
+    return () => {
+      if (timer) clearTimeout(timer);
+      root.unobserveDeep(schedule);
+    };
+  }, [ydoc, noteId, isReadOnly]);
+
+  // 定时自动存档：满 5 分钟且内容变化时提交，服务端做 SHA-256 去重与冷却
+  useEffect(() => {
+    if (isNew || !noteId || isReadOnly || !ydoc) return;
+    lastAutoAttemptAtRef.current = Date.now();
+    lastAutoSnapshotRef.current = getSheetSnapshotJson(ydoc);
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (now - lastAutoAttemptAtRef.current < 5 * 60 * 1000) return;
+      const snapshot = getSheetSnapshotJson(ydoc);
+      if (!snapshot || snapshot === lastAutoSnapshotRef.current) return;
+      lastAutoAttemptAtRef.current = now;
+      createVersionAuto({
+        noteId,
+        title: (ydoc.getMap('meta').get('title') as string) || title || '无标题表格',
+        content: snapshot,
+        source: 'AUTO',
+      }).unwrap().then((res) => {
+        if (res.created) lastAutoSnapshotRef.current = snapshot;
+      }).catch(() => {});
+    }, 60 * 1000);
+    return () => clearInterval(timer);
+  }, [isNew, noteId, isReadOnly, ydoc, createVersionAuto, title]);
+
+  const getCurrentSheetJson = useCallback(() => (ydoc ? getSheetSnapshotJson(ydoc) : ''), [ydoc]);
+  const getCurrentSheetTitle = useCallback(
+    () => (ydoc ? ((ydoc.getMap('meta').get('title') as string) || title || '') : (title || '')),
+    [ydoc, title],
+  );
+
+  const handleRestoreVersion = useCallback((restoredTitle: string, contentJson: string) => {
+    if (isReadOnlyRef.current) {
+      message.warning('只读权限不能恢复历史版本');
+      return;
+    }
+    if (!ydoc) return;
+    try {
+      restoreSheetSnapshotToYDoc(ydoc, contentJson, restoredTitle);
+      if (restoredTitle) setTitle(restoredTitle);
+      setSaveStatus('saving');
+      message.success('已恢复所选版本，正在实时同步给所有在线协作者');
+    } catch {
+      message.error('该版本快照格式无法解析，未执行恢复');
+    }
+  }, [ydoc]);
 
   return (
     <div className="spreadsheet-layout">
       <EditorTopbar
         title={title}
-        onTitleChange={(v) => { setTitle(v); setSaveStatus('unsaved'); }}
+        readOnly={isReadOnly}
+        onTitleChange={(v) => {
+          if (isReadOnly) return;
+          setTitle(v);
+          setSaveStatus('unsaved');
+          if (ydoc) ydoc.getMap<string>('meta').set('title', v);
+        }}
         saveStatus={saveStatus}
-        saving={saving}
+        saving={false}
         onSave={save}
         onBack={() => navigate('/')}
         onShare={() => setShareModalOpen(true)}
+        onShowVersions={noteId ? () => setVersionModalOpen(true) : undefined}
         onExportMarkdown={() => exportAsMarkdown(title || '无标题表格', '')}
         onExportHtml={() => exportAsHtml(title || '无标题表格', '')}
         onExportPlainText={() => exportAsPlainText(title || '无标题表格', '')}
         titlePlaceholder="无标题表格"
       />
 
-      <div className="spreadsheet-container" ref={containerRef} />
+      <div className="spreadsheet-body">
+        <div className="spreadsheet-container" ref={containerRef} />
+        <div className="sheet-cursors-overlay" ref={cursorOverlayRef} />
+        {noteId && (
+          <div className="spreadsheet-collab-badge">
+            <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
+            {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
+          </div>
+        )}
+        {isReadOnly && (
+          <div style={{
+            position: 'absolute',
+            top: 52,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 30,
+            background: '#fffbe6',
+            color: '#ad6800',
+            border: '1px solid #ffe58f',
+            borderRadius: 6,
+            padding: '4px 12px',
+            fontSize: 12,
+            pointerEvents: 'none',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+          }}>
+            🔒 只读模式：你当前不能修改此表格
+          </div>
+        )}
+      </div>
 
       {noteId && (
         <ShareModal
           open={shareModalOpen}
           onClose={() => setShareModalOpen(false)}
           noteId={noteId}
-          noteAuthorId={currentUserId}
+          noteAuthorId={note?.authorId || 0}
+          myPermission={note?.myPermission}
+        />
+      )}
+      {noteId && (
+        <VersionHistoryModal
+          open={versionModalOpen}
+          onClose={() => setVersionModalOpen(false)}
+          noteId={noteId}
+          myPermission={note?.myPermission}
+          noteType="spreadsheet"
+          getCurrentContent={getCurrentSheetJson}
+          getCurrentTitle={getCurrentSheetTitle}
+          onRestoreHtml={handleRestoreVersion}
         />
       )}
     </div>

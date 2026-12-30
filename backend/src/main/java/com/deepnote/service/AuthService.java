@@ -1,0 +1,55 @@
+package com.deepnote.service;
+
+import com.deepnote.common.AppException;
+import com.deepnote.dto.AuthDTO;
+import com.deepnote.mapper.UserMapper;
+import com.deepnote.model.User;
+import com.deepnote.security.JwtProvider;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtProvider jwtProvider;
+
+    public AuthDTO.AuthResponse login(AuthDTO.LoginRequest request) {
+        User user = userMapper.findByEmail(request.getEmail());
+        if (user == null) {
+            throw AppException.unauthorized("邮箱或密码错误");
+        }
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw AppException.unauthorized("邮箱或密码错误");
+        }
+
+        String token = jwtProvider.generateToken(user.getId(), user.getEmail());
+        return new AuthDTO.AuthResponse(token, toUserDTO(user));
+    }
+
+    public AuthDTO.AuthResponse register(AuthDTO.RegisterRequest request) {
+        if (userMapper.countByEmail(request.getEmail()) > 0) {
+            throw AppException.badRequest("邮箱已被注册");
+        }
+        if (userMapper.countByUsername(request.getUsername()) > 0) {
+            throw AppException.badRequest("用户名已被占用");
+        }
+
+        User user = User.builder()
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .build();
+
+        userMapper.insert(user);
+        String token = jwtProvider.generateToken(user.getId(), user.getEmail());
+        return new AuthDTO.AuthResponse(token, toUserDTO(user));
+    }
+
+    private AuthDTO.UserDTO toUserDTO(User user) {
+        return new AuthDTO.UserDTO(user.getId(), user.getUsername(), user.getEmail(), user.getAvatar());
+    }
+}

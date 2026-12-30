@@ -27,3 +27,10 @@ backend/logs/
 
 # Temp
 design/write-template.js
+
+# Uploaded files
+uploads/
+backend/uploads/
+
+# Environment (真实密钥，不入库)
+.env

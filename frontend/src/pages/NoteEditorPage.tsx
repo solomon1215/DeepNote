@@ -10,13 +10,10 @@ import {
   ImportOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
+import * as Y from 'yjs';
+import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import Placeholder from '@tiptap/extension-placeholder';
-import TaskList from '@tiptap/extension-task-list';
-import TaskItem from '@tiptap/extension-task-item';
-import Link from '@tiptap/extension-link';
-import Highlight from '@tiptap/extension-highlight';
-import Typography from '@tiptap/extension-typography';
 import CharacterCount from '@tiptap/extension-character-count';
 import { useTranslation } from 'react-i18next';
 import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
@@ -25,13 +22,20 @@ import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
-import SpreadsheetEditorPage from './SpreadsheetEditorPage';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
+import { uploadImageFile } from '../utils/imageUpload';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
-import { useNoteCollaboration } from '../hooks/useNoteCollaboration';
+import { useYjsCollaboration } from '../collab/useYjsCollaboration';
+import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHtmlToYDoc } from '../collab/yjsHtml';
+import VersionHistoryModal from '../components/version/VersionHistoryModal';
+import { useCreateVersionMutation } from '../store/api/versionsApi';
 import './NoteEditorPage.css';
 
+// Univer 表格编辑器体积较大，按路由/笔记类型懒加载，避免拖慢富文本编辑首屏
+const SpreadsheetEditorPage = React.lazy(() => import('./SpreadsheetEditorPage'));
+
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
+const EMPTY_YDOC = new Y.Doc();
 
 const NoteEditorPage: React.FC = () => {
   const { t } = useTranslation();
@@ -53,66 +57,93 @@ const NoteEditorPage: React.FC = () => {
   const [showTagInput, setShowTagInput] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [versionModalOpen, setVersionModalOpen] = useState(false);
+  const [createVersionAuto] = useCreateVersionMutation();
+  const lastAutoSnapshotHtmlRef = useRef<string>('');
+  const lastAutoAttemptAtRef = useRef<number>(Date.now());
   const importFileRef = useRef<HTMLInputElement>(null);
 
   const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
   const currentUserId = currentUser.id || 0;
   const currentUsername = currentUser.username || 'User';
 
-  const handleRemoteContentChange = useCallback((content: string) => {
-    if (editorRef.current) {
-      editorRef.current.commands.setContent(content, false);
-    }
-  }, []);
-
-  const handleRemoteTitleChange = useCallback((remoteTitle: string) => {
-    setTitle(remoteTitle);
-  }, []);
-
-  const { broadcastContentChange, broadcastTitleChange, isConnected, onlineUsers } = useNoteCollaboration({
-    noteId: noteId || 0,
+  // 电子表格页会自行建立 Yjs 会话，避免同一页面出现两条连接导致在线人数重复
+  const {
+    ydoc,
+    provider,
+    color,
+    isConnected,
+    isSynced,
+    onlineUsers,
+    isAuthenticated: isCollabAuthenticated,
+    isReadOnly: isCollabReadOnly,
+  } = useYjsCollaboration({
+    noteId: note?.noteType === 'spreadsheet' ? 0 : (noteId || 0),
     userId: currentUserId,
     username: currentUsername,
-    onRemoteContentChange: handleRemoteContentChange,
-    onRemoteTitleChange: handleRemoteTitleChange,
   });
-  const broadcastRef = useRef(broadcastContentChange);
-  broadcastRef.current = broadcastContentChange;
-  const broadcastTitleRef = useRef(broadcastTitleChange);
-  broadcastTitleRef.current = broadcastTitleChange;
+
+  // 优先以协同服务握手返回的授权范围判定只读；握手前用 REST 返回的 myPermission 兜底
+  const isReadOnly = !isNew && (isCollabAuthenticated ? isCollabReadOnly : note?.myPermission === 'VIEW');
+  const isReadOnlyRef = useRef(isReadOnly);
+  isReadOnlyRef.current = isReadOnly;
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<any>(null);
   const titleRef = useRef(title);
   titleRef.current = title;
+  // 标题同步到当前笔记之前禁止保存，避免空标题或上一篇残留标题落库
+  const titleReadyRef = useRef(isNew);
+  const savePromiseRef = useRef<Promise<void> | null>(null);
   const noteTagsRef = useRef(noteTags);
   noteTagsRef.current = noteTags;
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
+  // 新建笔记首次落库后 history.replaceState 不会触发路由重挂载，用 ref 记录真实 ID 供图片归属使用
+  const createdNoteIdRef = useRef<number | null>(null);
   const isNewRef = useRef(isNew);
   isNewRef.current = isNew;
   const { registerSave } = useEditorSave();
 
   const save = useCallback(async () => {
+    if (isReadOnlyRef.current || !titleReadyRef.current) return;
+    // 已有保存在飞行中时串行等待，确保离开/切换笔记前的最后一次标题与正文一定落库
+    if (savePromiseRef.current) {
+      try {
+        await savePromiseRef.current;
+      } catch {
+        // 上一次保存失败不阻断本次重试
+      }
+    }
     const currentTitle = titleRef.current;
     const currentNoteId = noteIdRef.current;
     const currentIsNew = isNewRef.current;
-    if (saving || !editorRef.current) return;
+    if (!editorRef.current) return;
     setSaveStatus('saving');
     const html = editorRef.current.getHTML();
     const tagsData = noteTagsRef.current.map(t => ({ id: t.id, name: t.name, color: t.color }));
-    try {
-      if (currentIsNew || !currentNoteId) {
-        const created = await createNote({ title: currentTitle, content: html, tags: tagsData }).unwrap();
-        window.history.replaceState(null, '', `/editor/${created.id}`);
-      } else {
-        await updateNote({ id: currentNoteId, data: { title: currentTitle, content: html, tags: tagsData } }).unwrap();
+    const task = (async () => {
+      try {
+        if (currentIsNew || !currentNoteId) {
+          const created = await createNote({ title: currentTitle, content: html, tags: tagsData }).unwrap();
+          createdNoteIdRef.current = created.id;
+          window.history.replaceState(null, '', `/editor/${created.id}`);
+        } else {
+          await updateNote({ id: currentNoteId, data: { title: currentTitle, content: html, tags: tagsData } }).unwrap();
+        }
+        setSaveStatus('saved');
+      } catch (err: any) {
+        setSaveStatus('unsaved');
+        const msg = typeof err?.data === 'string' ? err.data : (t('editor.saveError') || '保存失败');
+        message.error(msg);
       }
-      setSaveStatus('saved');
-    } catch {
-      setSaveStatus('unsaved');
-      message.error(t('editor.saveError') || '保存失败');
+    })();
+    savePromiseRef.current = task;
+    try {
+      await task;
+    } finally {
+      if (savePromiseRef.current === task) savePromiseRef.current = null;
     }
-  }, [saving, isNew, noteId, createNote, updateNote, t, noteTags]);
+  }, [isNew, noteId, createNote, updateNote, t, noteTags]);
 
   const debouncedSave = useCallback(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -132,53 +163,207 @@ const NoteEditorPage: React.FC = () => {
     });
   }, [registerSave]);
 
+  // 上传一批图片并一次性插入编辑器（顺序上传保持文件顺序，避免 Yjs 里残留占位节点）
+  const imageFilesHandlerRef = useRef<(files: File[], insertPos?: number | null) => void>(() => {});
+  imageFilesHandlerRef.current = (files: File[], insertPos?: number | null) => {
+    if (isReadOnlyRef.current || files.length === 0) return;
+    const batch = files.slice(0, 5);
+    if (files.length > 5) {
+      message.info('单次最多上传 5 张图片');
+    }
+    message.loading({ content: '图片上传中...', key: 'note-image-upload', duration: 0 });
+    (async () => {
+      const targetNoteId = noteIdRef.current ?? createdNoteIdRef.current ?? undefined;
+      const nodes: { type: 'image'; attrs: { src: string; alt: string } }[] = [];
+      let firstError = '';
+      for (const file of batch) {
+        try {
+          const url = await uploadImageFile(file, targetNoteId);
+          nodes.push({ type: 'image', attrs: { src: url, alt: file.name } });
+        } catch (err: any) {
+          if (!firstError) firstError = err?.message || '图片上传失败';
+        }
+      }
+      const ed = editorRef.current;
+      if (ed && nodes.length > 0) {
+        if (insertPos != null) {
+          ed.chain().focus().insertContentAt(insertPos, nodes).run();
+        } else {
+          ed.chain().focus().insertContent(nodes).run();
+        }
+      }
+      if (firstError) {
+        message.error({ content: firstError, key: 'note-image-upload' });
+      } else {
+        message.success({ content: '图片已插入', key: 'note-image-upload' });
+      }
+    })();
+  };
+
+  const handleToolbarImageUpload = useCallback((file: File) => {
+    return uploadImageFile(file, noteIdRef.current ?? createdNoteIdRef.current ?? undefined);
+  }, []);
+
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
-      }),
+      ...createBaseExtensions(true),
       Placeholder.configure({
         placeholder: t('editor.placeholder') || '开始输入...',
       }),
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      Link.configure({ openOnClick: false }),
-      Highlight,
-      Typography,
       CharacterCount,
+      Collaboration.configure({ document: ydoc ?? EMPTY_YDOC }),
+      ...(provider
+        ? [CollaborationCaret.configure({ provider, user: { userId: currentUserId, name: currentUsername, color } })]
+        : []),
     ],
     content: '',
+    editorProps: {
+      handlePaste: (view, event) => {
+        if (isReadOnlyRef.current || !view.editable) return false;
+        const dt = event.clipboardData;
+        if (!dt) return false;
+        let files = Array.from(dt.files || []).filter(f => f.type.startsWith('image/'));
+        if (files.length === 0) {
+          files = Array.from(dt.items || [])
+            .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
+            .map(i => i.getAsFile())
+            .filter((f): f is File => !!f);
+        }
+        if (files.length === 0) return false;
+        event.preventDefault();
+        imageFilesHandlerRef.current(files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved || isReadOnlyRef.current || !view.editable) return false;
+        const files = Array.from(event.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
+        if (files.length === 0) return false;
+        event.preventDefault();
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null;
+        imageFilesHandlerRef.current(files, pos);
+        return true;
+      },
+    },
     onUpdate: () => {
+      if (isReadOnlyRef.current) return;
       setSaveStatus('unsaved');
       debouncedSave();
-      if (editorRef.current) {
-        broadcastRef.current(editorRef.current.getHTML(), titleRef.current);
-      }
     },
-  });
+  }, [ydoc, provider, color, currentUserId, currentUsername]);
 
   useEffect(() => {
     if (editor) {
       editorRef.current = editor;
+      editor.setEditable(!isReadOnly);
     }
-  }, [editor]);
+  }, [editor, isReadOnly]);
+
+  // 标题存入 Y.Map('meta')，与正文一样由 CRDT 同步
+  useEffect(() => {
+    if (isNew) {
+      titleReadyRef.current = true;
+      return;
+    }
+    if (!ydoc || !note) {
+      titleReadyRef.current = false;
+      return;
+    }
+    const meta = ydoc.getMap<string>('meta');
+    if (!meta.has('title') && note.title && !isReadOnlyRef.current) {
+      ydoc.transact(() => meta.set('title', note.title || ''));
+    }
+    const syncTitle = () => {
+      const next = meta.get('title') || '';
+      titleRef.current = next;
+      setTitle(next);
+    };
+    syncTitle();
+    titleReadyRef.current = true;
+    meta.observe(syncTitle);
+    return () => {
+      meta.unobserve(syncTitle);
+      titleReadyRef.current = false;
+    };
+  }, [ydoc, note?.id, isNew]);
 
   useEffect(() => {
-    if (note && editor) {
-      setTitle(note.title || '');
-      setNoteTags(note.tags || []);
-      const currentContent = editor.getHTML();
-      if (currentContent !== note.content) {
-        editor.commands.setContent(note.content || '');
-      }
-    }
-  }, [note, editor]);
+    if (note) setNoteTags(note.tags || []);
+  }, [note]);
+
+  // 存量笔记懒迁移：在 meta.htmlMigrated 事务保护下幂等写入；
+  // 所有者立即执行，非所有者短暂错峰等待对方迁移结果同步过来，避免多人同时首次打开重复插入快照。
+  useEffect(() => {
+    if (!ydoc || !isSynced || !note || isNew || isReadOnly || !note.content) return;
+    const isOwner = note.authorId === currentUserId;
+    const delay = isOwner ? 0 : 800 + (currentUserId % 5) * 200;
+    const timer = setTimeout(() => {
+      migrateLegacyHtmlOnce(ydoc, note.content || '');
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [ydoc, isSynced, note?.id, note?.authorId, isReadOnly, currentUserId]);
 
   useEffect(() => {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
+
+  // 初始化自动存档基准内容：刚打开的笔记以当前快照为基准，避免一打开就重复存档
+  useEffect(() => {
+    if (note?.id) {
+      lastAutoSnapshotHtmlRef.current = note.content || '';
+      lastAutoAttemptAtRef.current = Date.now();
+    }
+  }, [note?.id]);
+
+  // 定时自动存档：每分钟检查一次，距离上次尝试满 5 分钟且内容有变化时静默提交（服务端二次去重/冷却）
+  useEffect(() => {
+    if (isNew || !noteId || isReadOnly) return;
+    const timer = setInterval(() => {
+      const ed = editorRef.current;
+      if (!ed) return;
+      const now = Date.now();
+      if (now - lastAutoAttemptAtRef.current < 5 * 60 * 1000) return;
+      const html = ed.getHTML();
+      if (!html || html === lastAutoSnapshotHtmlRef.current) return;
+      lastAutoAttemptAtRef.current = now;
+      createVersionAuto({
+        noteId,
+        title: titleRef.current,
+        content: html,
+        source: 'AUTO',
+      }).unwrap().then(res => {
+        if (res.created) lastAutoSnapshotHtmlRef.current = html;
+      }).catch(() => {});
+    }, 60 * 1000);
+    return () => clearInterval(timer);
+  }, [isNew, noteId, isReadOnly, createVersionAuto]);
+
+  const handleRestoreVersionHtml = useCallback((restoredTitle: string, restoredHtml: string) => {
+    if (isReadOnlyRef.current) {
+      message.warning('只读权限不能恢复历史版本');
+      return;
+    }
+    if (ydoc) {
+      restoreHtmlToYDoc(ydoc, restoredTitle, restoredHtml);
+      if (restoredTitle) {
+        titleRef.current = restoredTitle;
+        setTitle(restoredTitle);
+      }
+      message.success('已恢复所选版本，正在实时同步给所有在线协作者');
+      debouncedSave();
+    } else if (editorRef.current) {
+      editorRef.current.commands.setContent(restoredHtml);
+      if (restoredTitle) {
+        titleRef.current = restoredTitle;
+        setTitle(restoredTitle);
+      }
+      message.success('已恢复所选版本');
+    }
+  }, [ydoc, debouncedSave]);
+
+  const getCurrentHtml = useCallback(() => editorRef.current?.getHTML() || '', []);
+  const getCurrentTitle = useCallback(() => titleRef.current || '', []);
 
   const addTag = async (tagName: string) => {
     const existing = userTags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
@@ -217,7 +402,17 @@ const NoteEditorPage: React.FC = () => {
   const charCount = editor ? editor.storage.characterCount?.characters?.() ?? 0 : 0;
 
   if (note?.noteType === 'spreadsheet' && !isNew) {
-    return <SpreadsheetEditorPage />;
+    return (
+      <React.Suspense
+        fallback={
+          <div className="note-editor-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Spin size="large" />
+          </div>
+        }
+      >
+        <SpreadsheetEditorPage />
+      </React.Suspense>
+    );
   }
 
   if (loadingNote && !isNew) {
@@ -232,17 +427,26 @@ const NoteEditorPage: React.FC = () => {
     <div className="note-editor-page">
       <EditorTopbar
         title={title}
-        onTitleChange={(v) => { setTitle(v); setSaveStatus('unsaved'); broadcastTitleRef.current(v); }}
+        readOnly={isReadOnly}
+        onTitleChange={(v) => {
+          if (isReadOnly) return;
+          titleRef.current = v;
+          setTitle(v);
+          setSaveStatus('unsaved');
+          if (ydoc) ydoc.getMap<string>('meta').set('title', v);
+          debouncedSave();
+        }}
         saveStatus={saveStatus}
         saving={saving}
         onSave={save}
-        onBack={async () => { await save(); navigate('/'); }}
+        onBack={async () => { if (!isReadOnly) await save(); navigate('/'); }}
         onShare={() => setShareModalOpen(true)}
+        onShowVersions={() => setVersionModalOpen(true)}
         onExportMarkdown={() => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML())}
         onExportHtml={() => editor && exportAsHtml(title || t('home.noTitle'), editor.getHTML())}
         onExportPlainText={() => editor && exportAsPlainText(title || t('home.noTitle'), editor.getHTML())}
         hideSaveStatus
-        importItems={[
+        importItems={isReadOnly ? [] : [
           {
             key: 'import-md',
             icon: <ImportOutlined />,
@@ -265,7 +469,7 @@ const NoteEditorPage: React.FC = () => {
             <div className="collab-avatars">
               {onlineUsers.map((user, index) => (
                 <img
-                  key={user.userId}
+                  key={user.username}
                   src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`}
                   alt={user.username}
                   className="collab-avatar-stacked"
@@ -281,14 +485,14 @@ const NoteEditorPage: React.FC = () => {
           <Tag
             key={tag.id}
             color={tag.color}
-            closable
-            onClose={() => removeTag(tag.id)}
+            closable={!isReadOnly}
+            onClose={() => { if (!isReadOnly) removeTag(tag.id); }}
             style={{ margin: '2px 4px' }}
           >
             {tag.name}
           </Tag>
         ))}
-        {showTagInput ? (
+        {isReadOnly ? null : showTagInput ? (
           <div className="tag-input-wrapper">
             <Input
               size="small"
@@ -338,7 +542,19 @@ const NoteEditorPage: React.FC = () => {
         )}
       </EditorTopbar>
 
-      {editor && <EditorToolbar editor={editor} />}
+      {isReadOnly && (
+        <div className="readonly-banner" style={{
+          padding: '8px 24px',
+          background: 'rgba(255, 152, 0, 0.08)',
+          color: '#ad6800',
+          fontSize: 13,
+          borderBottom: '1px solid rgba(255, 152, 0, 0.2)',
+        }}>
+          🔒 你当前以只读权限查看此笔记，可实时浏览他人协作与导出，不能修改内容
+        </div>
+      )}
+
+      {editor && !isReadOnly && <EditorToolbar editor={editor} onUploadImage={handleToolbarImageUpload} />}
 
       <div className="editor-content-wrapper">
         <EditorContent editor={editor} className="editor-content" />
@@ -366,6 +582,7 @@ const NoteEditorPage: React.FC = () => {
         type="file"
         style={{ display: 'none' }}
         onChange={async (e) => {
+          if (isReadOnly) return;
           const file = e.target.files?.[0];
           if (!file || !editor) return;
           try {
@@ -379,8 +596,14 @@ const NoteEditorPage: React.FC = () => {
               return;
             }
             setTitle(result.title);
-            editor.commands.setContent(result.content);
+            if (ydoc) {
+              applyHtmlToYDoc(ydoc, result.content);
+              ydoc.getMap<string>('meta').set('title', result.title);
+            } else {
+              editor.commands.setContent(result.content);
+            }
             setSaveStatus('unsaved');
+            debouncedSave();
             message.success(t('import.success'));
           } catch {
             message.error(t('import.error'));
@@ -394,6 +617,17 @@ const NoteEditorPage: React.FC = () => {
         onClose={() => setShareModalOpen(false)}
         noteId={noteId || 0}
         noteAuthorId={note?.authorId || 0}
+        myPermission={note?.myPermission}
+      />
+
+      <VersionHistoryModal
+        open={versionModalOpen}
+        onClose={() => setVersionModalOpen(false)}
+        noteId={noteId || 0}
+        myPermission={note?.myPermission}
+        getCurrentContent={getCurrentHtml}
+        getCurrentTitle={getCurrentTitle}
+        onRestoreHtml={handleRestoreVersionHtml}
       />
     </div>
   );

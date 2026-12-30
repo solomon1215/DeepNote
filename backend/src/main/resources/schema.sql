@@ -1,5 +1,5 @@
-CREATE DATABASE IF NOT EXISTS fullnotebook CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE fullnotebook;
+CREATE DATABASE IF NOT EXISTS deepnote CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE deepnote;
 
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -16,14 +16,15 @@ CREATE TABLE IF NOT EXISTS tags (
     name VARCHAR(50) NOT NULL,
     color VARCHAR(7) NOT NULL,
     user_id BIGINT NOT NULL,
-    INDEX idx_user_id (user_id)
+    UNIQUE KEY uk_user_tag (user_id, name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS notes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
     note_type VARCHAR(20) DEFAULT 'richtext',
-    content TEXT,
+    content MEDIUMTEXT,
+    content_text MEDIUMTEXT,
     author_id BIGINT NOT NULL,
     is_favorite TINYINT(1) NOT NULL DEFAULT 0,
     is_archived TINYINT(1) NOT NULL DEFAULT 0,
@@ -31,8 +32,27 @@ CREATE TABLE IF NOT EXISTS notes (
     deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_author_id (author_id),
+    INDEX idx_author_list (author_id, is_deleted, is_archived, is_favorite),
+    FULLTEXT INDEX ft_notes_text (title, content_text) WITH PARSER ngram,
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS file_assets (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    file_name VARCHAR(80) NOT NULL,
+    storage_path VARCHAR(200) DEFAULT NULL,
+    note_id BIGINT DEFAULT NULL,
+    uploader_id BIGINT NOT NULL,
+    mime_type VARCHAR(50) NOT NULL,
+    file_size BIGINT NOT NULL,
+    unreferenced_since DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_file_name (file_name),
+    INDEX idx_note_id (note_id),
+    INDEX idx_uploader_id (uploader_id),
+    INDEX idx_unref_since_id (unreferenced_since, id),
+    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
+    FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS note_tags (
@@ -46,6 +66,7 @@ CREATE TABLE IF NOT EXISTS note_tags (
 CREATE TABLE IF NOT EXISTS note_collaborators (
     note_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
+    permission VARCHAR(20) NOT NULL DEFAULT 'EDIT',
     PRIMARY KEY (note_id, user_id),
     FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -64,6 +85,7 @@ CREATE TABLE IF NOT EXISTS templates (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_category (category),
     INDEX idx_author_id (author_id),
+    INDEX idx_system_created (is_system, created_at),
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -78,3 +100,26 @@ INSERT IGNORE INTO templates (id, name, description, content, category, icon, is
 (8, '读书笔记', '阅读笔记与感想', '<h2>书籍信息</h2><p>书名：...</p><p>作者：...</p><h2>核心内容</h2><p>...</p><h2>精彩摘录</h2><p>...</p><h2>个人感想</h2><p>...</p>', '个人管理', '📚', 1),
 (9, '笔记', '空白笔记模板', '<p>开始记录...</p>', '基础模板', '📄', 1),
 (10, '待办事项', '简单待办列表', '<h2>待办</h2><ul><li>[ ] 任务1</li><li>[ ] 任务2</li></ul>', '基础模板', '📋', 1);
+
+CREATE TABLE IF NOT EXISTS note_yjs_states (
+    note_id BIGINT NOT NULL PRIMARY KEY,
+    state LONGBLOB NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS note_versions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    note_id BIGINT NOT NULL,
+    version_number INT NOT NULL,
+    title VARCHAR(500) DEFAULT '',
+    content LONGTEXT,
+    source VARCHAR(20) NOT NULL DEFAULT 'MANUAL',
+    summary VARCHAR(255) DEFAULT '',
+    creator_name VARCHAR(100) DEFAULT '',
+    char_count INT DEFAULT 0,
+    content_hash CHAR(64) DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_note_version (note_id, version_number DESC),
+    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

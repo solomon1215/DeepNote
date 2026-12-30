@@ -9,6 +9,7 @@ import {
   FileMarkdownOutlined,
   Html5Outlined,
   FileTextOutlined,
+  HistoryOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { MenuProps } from 'antd';
@@ -29,10 +30,12 @@ interface EditorTopbarProps {
   onSave: () => void;
   onBack: () => void;
   onShare: () => void;
+  onShowVersions?: () => void;
   onExportMarkdown: () => void;
   onExportHtml: () => void;
   onExportPlainText: () => void;
   importItems?: MenuProps['items'];
+  readOnly?: boolean;
   hideSaveStatus?: boolean;
   titlePlaceholder?: string;
   children?: React.ReactNode;
@@ -47,10 +50,12 @@ export default function EditorTopbar({
   onSave,
   onBack,
   onShare,
+  onShowVersions,
   onExportMarkdown,
   onExportHtml,
   onExportPlainText,
   importItems,
+  readOnly = false,
   hideSaveStatus,
   titlePlaceholder,
   children,
@@ -77,7 +82,7 @@ export default function EditorTopbar({
       label: t('export.plainText'),
       onClick: onExportPlainText,
     },
-    ...(importItems ? [{ type: 'divider' as const }, ...importItems] : []),
+    ...(importItems && importItems.length ? [{ type: 'divider' as const }, ...importItems] : []),
   ];
 
   return (
@@ -91,13 +96,14 @@ export default function EditorTopbar({
       <input
         className="editor-title-input"
         value={title}
+        readOnly={readOnly}
         onChange={(e) => onTitleChange(e.target.value)}
         placeholder={titlePlaceholder || t('editor.titlePlaceholder') || 'Untitled'}
       />
       {children && <div className="editor-tags">{children}</div>}
       <div className="editor-topbar-right">
         {extra}
-        {!hideSaveStatus && (
+        {!hideSaveStatus && !readOnly && (
           <>
             <span className={`save-dot ${saveStatus}`} />
             <span className="save-text">
@@ -105,18 +111,23 @@ export default function EditorTopbar({
             </span>
           </>
         )}
+        {onShowVersions && (
+          <Button icon={<HistoryOutlined />} onClick={onShowVersions}>时光机</Button>
+        )}
         <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
           <Button icon={<ExportOutlined />}>{t('export.title')}</Button>
         </Dropdown>
         <Button icon={<ShareAltOutlined />} onClick={onShare}>{t('editor.share')}</Button>
-        <Button
-          type="primary"
-          icon={<SaveOutlined />}
-          onClick={onSave}
-          loading={saving}
-        >
-          {t('editor.save')}
-        </Button>
+        {!readOnly && (
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            onClick={onSave}
+            loading={saving}
+          >
+            {t('editor.save')}
+          </Button>
+        )}
       </div>
     </div>
   );

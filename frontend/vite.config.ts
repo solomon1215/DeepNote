@@ -10,8 +10,8 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
-      '/ws': {
-        target: 'ws://localhost:8080',
+      '^/collab($|/)': {
+        target: 'ws://localhost:1234',
         ws: true,
         configure: (proxy) => {
           proxy.on('error', (err) => {

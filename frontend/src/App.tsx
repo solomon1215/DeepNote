@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
@@ -8,10 +8,13 @@ import AppLayout from './components/layout/AppLayout';
 import EditorLayout from './components/layout/EditorLayout';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import NoteEditorPage from './pages/NoteEditorPage';
-import TemplateEditorPage from './pages/TemplateEditorPage';
-import SettingsPage from './pages/SettingsPage';
+import PageLoading from './components/layout/PageLoading';
+
+// 路由级懒加载：登录/注册保持静态首屏可用，其余页面按需加载
+const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
+const NoteEditorPage = React.lazy(() => import('./pages/NoteEditorPage'));
+const TemplateEditorPage = React.lazy(() => import('./pages/TemplateEditorPage'));
+const SettingsPage = React.lazy(() => import('./pages/SettingsPage'));
 
 const AntdTheme = {
   token: {
@@ -27,50 +30,66 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+// 首页多个路由共用 DashboardPage，React Router 会复用组件实例；
+// 用 pathname 作为 key 强制重挂载，配合 refetchOnMountOrArgChange 保证每次切换都重新请求该路由列表，避免缓存导致的数据不一致。
+const DashboardRoute: React.FC = () => {
+  const { pathname } = useLocation();
+  return <DashboardPage key={pathname} />;
+};
+
+// 同一路由仅参数 id 变化时 React Router 会复用组件实例，
+// 这里用 key 强制重挂载编辑器，避免上一篇的标题/标签/协同文档残留到下一篇。
+const NoteEditorRoute: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  return <NoteEditorPage key={id} />;
+};
+
 const App: React.FC = () => {
   const language = useAppSelector((s) => s.app.language);
 
   return (
     <ConfigProvider theme={AntdTheme} locale={language === 'zh' ? zhCN : enUS}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <AppLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<DashboardPage />} />
-            <Route path="favorites" element={<DashboardPage />} />
-            <Route path="collaborate" element={<DashboardPage />} />
-            <Route path="archive" element={<DashboardPage />} />
-            <Route path="trash" element={<DashboardPage />} />
-            <Route path="settings" element={<SettingsPage />} />
-          </Route>
-          <Route
-            path="/editor/:id"
-            element={
-              <ProtectedRoute>
-                <EditorLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<NoteEditorPage />} />
-          </Route>
-          <Route
-            path="/template-editor/:id"
-            element={
-              <ProtectedRoute>
-                <TemplateEditorPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <React.Suspense fallback={<PageLoading />}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <AppLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<DashboardRoute />} />
+              <Route path="favorites" element={<DashboardRoute />} />
+              <Route path="collaborate" element={<DashboardRoute />} />
+              <Route path="archive" element={<DashboardRoute />} />
+              <Route path="trash" element={<DashboardRoute />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+            <Route
+              path="/editor/:id"
+              element={
+                <ProtectedRoute>
+                  <EditorLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<NoteEditorRoute />} />
+            </Route>
+            <Route
+              path="/template-editor/:id"
+              element={
+                <ProtectedRoute>
+                  <TemplateEditorPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </React.Suspense>
       </BrowserRouter>
     </ConfigProvider>
   );

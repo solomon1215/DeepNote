@@ -1,5 +1,5 @@
-import React from 'react';
-import { Tooltip, Space } from 'antd';
+import React, { useRef, useState } from 'react';
+import { Tooltip, Space, message } from 'antd';
 import {
   BoldOutlined,
   ItalicOutlined,
@@ -13,12 +13,15 @@ import {
   UndoOutlined,
   RedoOutlined,
   HighlightOutlined,
+  PictureOutlined,
+  LoadingOutlined,
 } from '@ant-design/icons';
 import type { Editor } from '@tiptap/react';
 import './EditorToolbar.css';
 
 interface Props {
   editor: Editor;
+  onUploadImage?: (file: File) => Promise<string>;
 }
 
 const ToolbarBtn = ({
@@ -46,11 +49,29 @@ const ToolbarBtn = ({
   </Tooltip>
 );
 
-const EditorToolbar: React.FC<Props> = ({ editor }) => {
+const EditorToolbar: React.FC<Props> = ({ editor, onUploadImage }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
   const addLink = () => {
     const url = window.prompt('URL');
     if (url) {
       editor.chain().focus().setLink({ href: url }).run();
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onUploadImage || uploading) return;
+    setUploading(true);
+    try {
+      const url = await onUploadImage(file);
+      editor.chain().focus().setImage({ src: url, alt: file.name }).run();
+    } catch (err: any) {
+      message.error(err?.message || '图片上传失败');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -144,6 +165,23 @@ const EditorToolbar: React.FC<Props> = ({ editor }) => {
           icon={<LinkOutlined />}
           title="Link"
         />
+        {onUploadImage && (
+          <>
+            <ToolbarBtn
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              icon={uploading ? <LoadingOutlined /> : <PictureOutlined />}
+              title="插入图片（也可直接粘贴或拖拽图片）"
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              style={{ display: 'none' }}
+              onChange={handleFileChange}
+            />
+          </>
+        )}
 
         <div className="toolbar-divider" />
 

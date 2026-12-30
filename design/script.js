@@ -2,7 +2,7 @@
 const i18nData = {
     zh: {
         // Login
-        'login.title': 'Full Notebook',
+        'login.title': 'DeepNote',
         'login.subtitle': '智能协作，高效记录',
         'login.email': '邮箱',
         'login.emailPlaceholder': '请输入邮箱',
@@ -58,7 +58,7 @@ const i18nData = {
         'editor.collaborating': '协作中',
         // Note items
         'note.1.title': '产品需求文档 v2.0',
-        'note.1.preview': '本文档定义了 Full Notebook 产品的核心功能需求...',
+        'note.1.preview': '本文档定义了 DeepNote 产品的核心功能需求...',
         'note.2.title': '前端技术选型笔记',
         'note.2.preview': 'React + TypeScript + Vite 是目前最佳的前端开发组合...',
         'note.3.title': '会议纪要 - 2024.03.15',
@@ -95,7 +95,7 @@ const i18nData = {
     },
     en: {
         // Login
-        'login.title': 'Full Notebook',
+        'login.title': 'DeepNote',
         'login.subtitle': 'Smart collaboration, efficient notes',
         'login.email': 'Email',
         'login.emailPlaceholder': 'Enter your email',

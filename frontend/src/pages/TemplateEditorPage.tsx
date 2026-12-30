@@ -10,6 +10,7 @@ import TaskItem from '@tiptap/extension-task-item';
 import Link from '@tiptap/extension-link';
 import Highlight from '@tiptap/extension-highlight';
 import Typography from '@tiptap/extension-typography';
+import Image from '@tiptap/extension-image';
 import { useTranslation } from 'react-i18next';
 import { useGetTemplateQuery, useUpdateTemplateMutation, useCreateTemplateMutation } from '../store/api/templatesApi';
 import EditorToolbar from '../components/editor/EditorToolbar';
@@ -70,6 +71,7 @@ const TemplateEditorPage: React.FC = () => {
       Link.configure({ openOnClick: false }),
       Highlight,
       Typography,
+      Image.configure({ inline: false, allowBase64: false }),
     ],
     content: '',
   });

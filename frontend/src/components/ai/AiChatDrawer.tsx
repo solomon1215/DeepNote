@@ -5,6 +5,9 @@ import { useParams } from 'react-router-dom';
 import { createChatStream } from '../../store/api/aiApi';
 import type { ChatMessage, ToolEvent, NoteRef, CurrentNoteContext } from '../../store/api/aiApi';
 import { useGetNoteQuery, useUpdateNoteMutation } from '../../store/api/notesApi';
+import { getActiveYjsSession } from '../../collab/activeYjsSession';
+import { applyHtmlToYDoc } from '../../collab/yjsHtml';
+import DOMPurify from 'dompurify';
 import AiChatMessage from './AiChatMessage';
 import './AiChat.css';
 
@@ -221,11 +224,26 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
   };
 
   const handleApplyProposal = async (msgId: string, proposal: NonNullable<ChatMessage['pendingUpdate']>) => {
+    if (currentNoteData?.id === proposal.noteId && currentNoteData.myPermission === 'VIEW') {
+      message.warning('你是该笔记的只读协作者，无法应用修改');
+      return;
+    }
     try {
-      await updateNote({
-        id: proposal.noteId,
-        data: { title: proposal.title, content: proposal.content },
-      }).unwrap();
+      const ydoc = getActiveYjsSession(proposal.noteId);
+      if (ydoc) {
+        // 笔记正在协作编辑：以 Yjs 事务应用修改，实时同步给所有协作者
+        const cleanHtml = DOMPurify.sanitize(proposal.content || '');
+        applyHtmlToYDoc(ydoc, cleanHtml);
+        if (proposal.title) ydoc.getMap<string>('meta').set('title', proposal.title);
+      } else {
+        await updateNote({
+          id: proposal.noteId,
+          data: {
+            title: proposal.title,
+            content: DOMPurify.sanitize(proposal.content || ''),
+          },
+        }).unwrap();
+      }
       patchMessage(msgId, {
         pendingUpdate: { ...proposal, status: 'applied', appliedAt: Date.now() },
       });
