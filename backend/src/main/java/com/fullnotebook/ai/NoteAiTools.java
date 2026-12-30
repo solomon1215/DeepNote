@@ -1,6 +1,5 @@
 package com.fullnotebook.ai;
 
-import com.fullnotebook.common.AppException;
 import com.fullnotebook.dto.NoteDTO;
 import com.fullnotebook.service.NoteService;
 import lombok.extern.slf4j.Slf4j;
@@ -119,15 +118,12 @@ public class NoteAiTools {
 
         emitToolEvent(toolContext, Map.of("tool", "getNoteDetail", "phase", "start", "detail", "查看笔记全文"));
 
-        String denied = checkAccess(noteId, userId);
-        if (denied != null) {
+        // 单次查库并完成读权限校验，替代原先 checkAccess + getNote 两次 requireReadableNote
+        NoteDTO note = noteService.findReadableNote(noteId, userId);
+        if (note == null) {
+            String denied = "无权访问笔记 " + noteId + "（笔记不存在或没有权限）";
             log.warn("[Tool结果] getNoteDetail | {}", denied);
             return denied;
-        }
-
-        NoteDTO note = noteService.getNote(noteId, userId);
-        if (note == null) {
-            return "笔记 " + noteId + " 不存在";
         }
 
         emitToolEvent(toolContext, Map.of("tool", "getNoteDetail", "phase", "result", "detail", "已获取《" + note.getTitle() + "》"));
@@ -218,12 +214,9 @@ public class NoteAiTools {
      * 权限门：校验用户是笔记作者或协作者，否则返回拒绝信息
      */
     private String checkAccess(Long noteId, Long userId) {
-        try {
-            noteService.assertCanRead(noteId, userId);
-            return null;
-        } catch (AppException e) {
-            return "无权访问笔记 " + noteId + "（笔记不存在或没有权限）";
-        }
+        return noteService.canRead(noteId, userId)
+                ? null
+                : "无权访问笔记 " + noteId + "（笔记不存在或没有权限）";
     }
 
     @SuppressWarnings("unchecked")

@@ -72,4 +72,45 @@ class NoteAiToolsTest {
 
         assertEquals("详情正文预览", result.get(0).get("preview"));
     }
+
+    @Test
+    void getNoteDetail_usesSingleReadableNoteLookup() {
+        when(toolContext.getContext()).thenReturn(Map.of("userId", 1L));
+        NoteDTO note = new NoteDTO();
+        note.setId(10L);
+        note.setTitle("详情");
+        note.setContent("<p>正文</p>");
+        when(noteService.findReadableNote(10L, 1L)).thenReturn(note);
+
+        Object result = noteAiTools.getNoteDetail(10L, toolContext);
+
+        assertSame(note, result);
+        verify(noteService, times(1)).findReadableNote(10L, 1L);
+        verify(noteService, never()).getNote(anyLong(), anyLong());
+        verify(noteService, never()).assertCanRead(anyLong(), anyLong());
+    }
+
+    @Test
+    void getNoteDetail_deniedReturnsMessage() {
+        when(toolContext.getContext()).thenReturn(Map.of("userId", 1L));
+        when(noteService.findReadableNote(10L, 1L)).thenReturn(null);
+
+        Object result = noteAiTools.getNoteDetail(10L, toolContext);
+
+        assertEquals("无权访问笔记 10（笔记不存在或没有权限）", result);
+        verify(noteService, never()).getNote(anyLong(), anyLong());
+    }
+
+    @Test
+    void proposeNoteUpdate_usesCanReadInsteadOfAssertCanRead() {
+        when(toolContext.getContext()).thenReturn(Map.of("userId", 1L));
+        when(noteService.canRead(10L, 1L)).thenReturn(true);
+
+        String result = noteAiTools.proposeNoteUpdate(10L, "新标题", "<p>正文</p>", "说明", toolContext);
+
+        assertTrue(result.contains("修改建议已生成"));
+        verify(noteService).canRead(10L, 1L);
+        verify(noteService, never()).assertCanRead(anyLong(), anyLong());
+        verify(noteService, never()).getNote(anyLong(), anyLong());
+    }
 }

@@ -32,7 +32,6 @@ CREATE TABLE IF NOT EXISTS notes (
     deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_author_id (author_id),
     INDEX idx_author_list (author_id, is_deleted, is_archived, is_favorite),
     FULLTEXT INDEX ft_notes_text (title, content_text) WITH PARSER ngram,
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE

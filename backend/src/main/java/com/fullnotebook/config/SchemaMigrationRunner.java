@@ -186,6 +186,17 @@ public class SchemaMigrationRunner implements ApplicationRunner {
             );
             log.info("已为 notes 增加列表分页联合索引 idx_author_list(author_id, is_deleted, is_archived, is_favorite)");
         }
+
+        // idx_author_list 最左前缀已覆盖 author_id（含外键所需索引），下线冗余单列索引
+        List<String> legacy = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND index_name = 'idx_author_id'",
+                String.class
+        );
+        if (!legacy.isEmpty()) {
+            jdbcTemplate.execute("DROP INDEX idx_author_id ON notes");
+            log.info("已下线 notes 冗余索引 idx_author_id（由 idx_author_list 最左前缀覆盖）");
+        }
     }
 
     private void ensureNotesContentMediumtext() {

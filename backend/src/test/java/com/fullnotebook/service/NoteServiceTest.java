@@ -264,6 +264,84 @@ class NoteServiceTest {
     }
 
     @Test
+    void updateNote_tagsUnchanged_shouldNotWriteNoteTags() {
+        NoteDTO inputDto = new NoteDTO();
+        inputDto.setTitle("Updated Title");
+        inputDto.setContent("Updated Content");
+        NoteDTO.TagDTO t1 = new NoteDTO.TagDTO();
+        t1.setId(1L);
+        t1.setName("重要");
+        NoteDTO.TagDTO t2 = new NoteDTO.TagDTO();
+        t2.setId(2L);
+        t2.setName("工作");
+        inputDto.setTags(List.of(t1, t2));
+
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.update(any(Note.class))).thenReturn(1);
+        when(noteMapper.findTagIdsByNoteId(1L)).thenReturn(List.of(1L, 2L));
+        when(tagMapper.findByUserAndNames(1L, List.of("重要", "工作")))
+                .thenReturn(List.of(
+                        Tag.builder().id(1L).name("重要").userId(1L).build(),
+                        Tag.builder().id(2L).name("工作").userId(1L).build()));
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        noteService.updateNote(1L, 1L, inputDto);
+
+        verify(noteMapper, never()).deleteNoteTags(1L);
+        verify(noteMapper, never()).deleteNoteTagsByIds(anyLong(), anyList());
+        verify(noteMapper, never()).insertNoteTags(anyLong(), anyList());
+    }
+
+    @Test
+    void updateNote_tagsDelta_shouldOnlyRemoveAndAddChangedTags() {
+        NoteDTO inputDto = new NoteDTO();
+        inputDto.setTitle("Updated Title");
+        inputDto.setContent("Updated Content");
+        NoteDTO.TagDTO t2 = new NoteDTO.TagDTO();
+        t2.setId(2L);
+        t2.setName("工作");
+        NoteDTO.TagDTO t3 = new NoteDTO.TagDTO();
+        t3.setName("新标签");
+        inputDto.setTags(List.of(t2, t3));
+
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.update(any(Note.class))).thenReturn(1);
+        when(noteMapper.findTagIdsByNoteId(1L)).thenReturn(List.of(1L, 2L));
+        when(tagMapper.findByUserAndNames(1L, List.of("工作", "新标签")))
+                .thenReturn(List.of(Tag.builder().id(2L).name("工作").userId(1L).build()));
+        when(tagMapper.insertBatch(anyList())).thenAnswer(inv -> {
+            List<Tag> tags = inv.getArgument(0);
+            tags.get(0).setId(3L);
+            return 1;
+        });
+        when(tagMapper.findByUserAndNamesForUpdate(1L, List.of("工作", "新标签")))
+                .thenReturn(List.of(
+                        Tag.builder().id(2L).name("工作").userId(1L).build(),
+                        Tag.builder().id(3L).name("新标签").userId(1L).build()));
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        noteService.updateNote(1L, 1L, inputDto);
+
+        verify(noteMapper, never()).deleteNoteTags(1L);
+        verify(noteMapper).deleteNoteTagsByIds(1L, List.of(1L));
+        verify(noteMapper).insertNoteTags(1L, List.of(3L));
+    }
+
+    @Test
+    void findReadableNote_singleQueryAndPermissionCheck() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        NoteDTO result = noteService.findReadableNote(1L, 1L);
+
+        assertNotNull(result);
+        assertEquals("OWNER", result.getMyPermission());
+        verify(noteMapper, times(1)).findById(1L);
+        verify(noteMapper, never()).isCollaborator(1L, 1L);
+        assertNull(noteService.findReadableNote(1L, 2L));
+    }
+
+    @Test
     void deleteNote_shouldSoftDeleteNote() {
         when(noteMapper.findById(1L)).thenReturn(testNote);
         when(noteMapper.softDeleteById(1L)).thenReturn(1);

@@ -21,11 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -68,6 +70,22 @@ public class NoteService {
 
     public void assertCanRead(Long noteId, Long userId) {
         requireReadableNote(noteId, userId);
+    }
+
+    /** AI 工具等需要自定义拒绝文案的场景：单次查库 + 权限校验，不存在或无权返回 null */
+    public NoteDTO findReadableNote(Long noteId, Long userId) {
+        Note note = noteMapper.findById(noteId);
+        if (note == null) {
+            return null;
+        }
+        String role = resolveRole(note, userId);
+        return role == null ? null : toDTO(note, userId, role);
+    }
+
+    /** 轻量读权限判定，只查笔记与角色，不查标签/正文 */
+    public boolean canRead(Long noteId, Long userId) {
+        Note note = noteMapper.findById(noteId);
+        return note != null && resolveRole(note, userId) != null;
     }
 
     /** 返回用户在指定笔记上的角色：OWNER / ADMIN / EDIT / VIEW / null（无权） */
@@ -207,8 +225,7 @@ public class NoteService {
         fileAssetService.claimUnboundImages(userId, noteId, note.getContent());
 
         if (dto.getTags() != null) {
-            noteMapper.deleteNoteTags(noteId);
-            attachTags(noteId, userId, dto.getTags());
+            syncNoteTags(noteId, userId, dto.getTags());
         }
 
         return getNote(noteId, userId);
@@ -437,12 +454,45 @@ public class NoteService {
     }
 
     /**
+     * 差量同步笔记标签：仅删除移除的关联、插入新增的关联，
+     * 标签不变时零关联写 SQL（原先每次保存都全删全插）。
+     */
+    private void syncNoteTags(Long noteId, Long userId, List<NoteDTO.TagDTO> tagDtos) {
+        List<Long> current = noteMapper.findTagIdsByNoteId(noteId);
+        List<Long> desired = resolveTagIds(userId, tagDtos);
+        Set<Long> currentSet = current == null ? Set.of() : new HashSet<>(current);
+        Set<Long> desiredSet = new HashSet<>(desired);
+
+        List<Long> toRemove = currentSet.stream()
+                .filter(id -> !desiredSet.contains(id))
+                .collect(Collectors.toList());
+        List<Long> toAdd = desired.stream()
+                .filter(id -> !currentSet.contains(id))
+                .distinct()
+                .collect(Collectors.toList());
+
+        if (!toRemove.isEmpty()) {
+            noteMapper.deleteNoteTagsByIds(noteId, toRemove);
+        }
+        if (!toAdd.isEmpty()) {
+            noteMapper.insertNoteTags(noteId, toAdd);
+        }
+    }
+
+    /**
      * 批量处理标签：无论传入多少个标签，最多 4 条 SQL（批量查重 → 批量建标签 → 回查 ID → 批量关联），
      * 替代原先逐标签 2~3 条 SQL；配合 tags(user_id,name) 唯一索引并发安全。
      */
     private void attachTags(Long noteId, Long userId, List<NoteDTO.TagDTO> tagDtos) {
+        List<Long> tagIds = resolveTagIds(userId, tagDtos);
+        if (!tagIds.isEmpty()) {
+            noteMapper.insertNoteTags(noteId, tagIds);
+        }
+    }
+
+    private List<Long> resolveTagIds(Long userId, List<NoteDTO.TagDTO> tagDtos) {
         if (tagDtos == null || tagDtos.isEmpty()) {
-            return;
+            return List.of();
         }
         // 按名称去重，保留首次出现的颜色
         Map<String, String> colorsByName = new LinkedHashMap<>();
@@ -479,13 +529,10 @@ public class NoteService {
             }
         }
 
-        List<Long> tagIds = names.stream()
+        return names.stream()
                 .map(name -> existing.get(name) == null ? null : existing.get(name).getId())
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
-        if (!tagIds.isEmpty()) {
-            noteMapper.insertNoteTags(noteId, tagIds);
-        }
     }
 
     private NoteDTO baseDto(Note note) {
@@ -504,8 +551,12 @@ public class NoteService {
     }
 
     private NoteDTO toDTO(Note note, Long viewerId) {
+        return toDTO(note, viewerId, resolveRole(note, viewerId));
+    }
+
+    private NoteDTO toDTO(Note note, Long viewerId, String role) {
         NoteDTO dto = baseDto(note);
-        dto.setMyPermission(resolveRole(note, viewerId));
+        dto.setMyPermission(role);
 
         List<Tag> tags = tagMapper.findByNoteId(note.getId());
         if (tags != null) {

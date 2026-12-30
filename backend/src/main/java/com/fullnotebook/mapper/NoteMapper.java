@@ -253,8 +253,19 @@ public interface NoteMapper {
             "</script>")
     int insertNoteTags(@Param("noteId") Long noteId, @Param("tagIds") List<Long> tagIds);
 
+    @Select("SELECT tag_id FROM note_tags WHERE note_id = #{noteId}")
+    List<Long> findTagIdsByNoteId(Long noteId);
+
     @Delete("DELETE FROM note_tags WHERE note_id = #{noteId}")
     int deleteNoteTags(Long noteId);
+
+    /** 差量移除标签关联，避免每次保存全删全插 */
+    @Delete("<script>" +
+            "DELETE FROM note_tags WHERE note_id = #{noteId} AND tag_id IN " +
+            "<foreach collection='tagIds' item='tagId' open='(' separator=',' close=')'>" +
+            "#{tagId}</foreach>" +
+            "</script>")
+    int deleteNoteTagsByIds(@Param("noteId") Long noteId, @Param("tagIds") List<Long> tagIds);
 
     // 可见性拆为互斥两段：本人笔记走 idx_author_list，协作笔记走 note_collaborators.user_id，
     // 用 UNION ALL 免去 OR + IN 子查询的 DEPENDENT SUBQUERY，且单字兜底不再扫全库正文。
