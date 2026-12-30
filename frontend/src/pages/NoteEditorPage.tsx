@@ -91,6 +91,9 @@ const NoteEditorPage: React.FC = () => {
   const editorRef = useRef<any>(null);
   const titleRef = useRef(title);
   titleRef.current = title;
+  // 标题同步到当前笔记之前禁止保存，避免空标题或上一篇残留标题落库
+  const titleReadyRef = useRef(isNew);
+  const savePromiseRef = useRef<Promise<void> | null>(null);
   const noteTagsRef = useRef(noteTags);
   noteTagsRef.current = noteTags;
   const noteIdRef = useRef(noteId);
@@ -102,29 +105,45 @@ const NoteEditorPage: React.FC = () => {
   const { registerSave } = useEditorSave();
 
   const save = useCallback(async () => {
-    if (isReadOnlyRef.current) return;
+    if (isReadOnlyRef.current || !titleReadyRef.current) return;
+    // 已有保存在飞行中时串行等待，确保离开/切换笔记前的最后一次标题与正文一定落库
+    if (savePromiseRef.current) {
+      try {
+        await savePromiseRef.current;
+      } catch {
+        // 上一次保存失败不阻断本次重试
+      }
+    }
     const currentTitle = titleRef.current;
     const currentNoteId = noteIdRef.current;
     const currentIsNew = isNewRef.current;
-    if (saving || !editorRef.current) return;
+    if (!editorRef.current) return;
     setSaveStatus('saving');
     const html = editorRef.current.getHTML();
     const tagsData = noteTagsRef.current.map(t => ({ id: t.id, name: t.name, color: t.color }));
-    try {
-      if (currentIsNew || !currentNoteId) {
-        const created = await createNote({ title: currentTitle, content: html, tags: tagsData }).unwrap();
-        createdNoteIdRef.current = created.id;
-        window.history.replaceState(null, '', `/editor/${created.id}`);
-      } else {
-        await updateNote({ id: currentNoteId, data: { title: currentTitle, content: html, tags: tagsData } }).unwrap();
+    const task = (async () => {
+      try {
+        if (currentIsNew || !currentNoteId) {
+          const created = await createNote({ title: currentTitle, content: html, tags: tagsData }).unwrap();
+          createdNoteIdRef.current = created.id;
+          window.history.replaceState(null, '', `/editor/${created.id}`);
+        } else {
+          await updateNote({ id: currentNoteId, data: { title: currentTitle, content: html, tags: tagsData } }).unwrap();
+        }
+        setSaveStatus('saved');
+      } catch (err: any) {
+        setSaveStatus('unsaved');
+        const msg = typeof err?.data === 'string' ? err.data : (t('editor.saveError') || '保存失败');
+        message.error(msg);
       }
-      setSaveStatus('saved');
-    } catch (err: any) {
-      setSaveStatus('unsaved');
-      const msg = typeof err?.data === 'string' ? err.data : (t('editor.saveError') || '保存失败');
-      message.error(msg);
+    })();
+    savePromiseRef.current = task;
+    try {
+      await task;
+    } finally {
+      if (savePromiseRef.current === task) savePromiseRef.current = null;
     }
-  }, [saving, isNew, noteId, createNote, updateNote, t, noteTags]);
+  }, [isNew, noteId, createNote, updateNote, t, noteTags]);
 
   const debouncedSave = useCallback(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -241,16 +260,31 @@ const NoteEditorPage: React.FC = () => {
 
   // 标题存入 Y.Map('meta')，与正文一样由 CRDT 同步
   useEffect(() => {
-    if (!ydoc || !note) return;
+    if (isNew) {
+      titleReadyRef.current = true;
+      return;
+    }
+    if (!ydoc || !note) {
+      titleReadyRef.current = false;
+      return;
+    }
     const meta = ydoc.getMap<string>('meta');
     if (!meta.has('title') && note.title && !isReadOnlyRef.current) {
       ydoc.transact(() => meta.set('title', note.title || ''));
     }
-    const syncTitle = () => setTitle(meta.get('title') || '');
+    const syncTitle = () => {
+      const next = meta.get('title') || '';
+      titleRef.current = next;
+      setTitle(next);
+    };
     syncTitle();
+    titleReadyRef.current = true;
     meta.observe(syncTitle);
-    return () => meta.unobserve(syncTitle);
-  }, [ydoc, note?.id]);
+    return () => {
+      meta.unobserve(syncTitle);
+      titleReadyRef.current = false;
+    };
+  }, [ydoc, note?.id, isNew]);
 
   useEffect(() => {
     if (note) setNoteTags(note.tags || []);
@@ -312,12 +346,18 @@ const NoteEditorPage: React.FC = () => {
     }
     if (ydoc) {
       restoreHtmlToYDoc(ydoc, restoredTitle, restoredHtml);
-      if (restoredTitle) setTitle(restoredTitle);
+      if (restoredTitle) {
+        titleRef.current = restoredTitle;
+        setTitle(restoredTitle);
+      }
       message.success('已恢复所选版本，正在实时同步给所有在线协作者');
       debouncedSave();
     } else if (editorRef.current) {
       editorRef.current.commands.setContent(restoredHtml);
-      if (restoredTitle) setTitle(restoredTitle);
+      if (restoredTitle) {
+        titleRef.current = restoredTitle;
+        setTitle(restoredTitle);
+      }
       message.success('已恢复所选版本');
     }
   }, [ydoc, debouncedSave]);
@@ -390,6 +430,7 @@ const NoteEditorPage: React.FC = () => {
         readOnly={isReadOnly}
         onTitleChange={(v) => {
           if (isReadOnly) return;
+          titleRef.current = v;
           setTitle(v);
           setSaveStatus('unsaved');
           if (ydoc) ydoc.getMap<string>('meta').set('title', v);

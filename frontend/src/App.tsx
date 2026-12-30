@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
@@ -28,6 +28,13 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const token = localStorage.getItem('notebook-token');
   if (!token) return <Navigate to="/login" replace />;
   return <>{children}</>;
+};
+
+// 同一路由仅参数 id 变化时 React Router 会复用组件实例，
+// 这里用 key 强制重挂载编辑器，避免上一篇的标题/标签/协同文档残留到下一篇。
+const NoteEditorRoute: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  return <NoteEditorPage key={id} />;
 };
 
 const App: React.FC = () => {
@@ -63,7 +70,7 @@ const App: React.FC = () => {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<NoteEditorPage />} />
+              <Route index element={<NoteEditorRoute />} />
             </Route>
             <Route
               path="/template-editor/:id"
