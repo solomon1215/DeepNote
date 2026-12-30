@@ -4,6 +4,7 @@ on:
   push:
     branches: [master, 'feat/**']
   pull_request:
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -43,3 +44,21 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+
+  collab:
+    name: Collab Server (node test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: collab-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: collab-server/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Unit tests
+        run: npm test
