@@ -35,6 +35,7 @@ class FileCleanupSchedulerTest {
         when(connection.prepareStatement("SELECT GET_LOCK(?, 0)")).thenReturn(getStmt);
         when(connection.prepareStatement("SELECT RELEASE_LOCK(?)")).thenReturn(releaseStmt);
         when(getStmt.executeQuery()).thenReturn(lockRs);
+        when(releaseStmt.executeQuery()).thenReturn(lockRs);
         when(lockRs.next()).thenReturn(true);
         when(lockRs.getInt(1)).thenReturn(1);
 
@@ -66,6 +67,7 @@ class FileCleanupSchedulerTest {
         when(connection.prepareStatement("SELECT GET_LOCK(?, 0)")).thenReturn(getStmt);
         when(connection.prepareStatement("SELECT RELEASE_LOCK(?)")).thenReturn(releaseStmt);
         when(getStmt.executeQuery()).thenReturn(lockRs);
+        when(releaseStmt.executeQuery()).thenReturn(lockRs);
         when(lockRs.next()).thenReturn(true);
         when(lockRs.getInt(1)).thenReturn(1);
         doThrow(new RuntimeException("boom")).when(cleanupService).runOnce();

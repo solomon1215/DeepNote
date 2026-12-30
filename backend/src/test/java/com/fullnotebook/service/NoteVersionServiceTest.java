@@ -71,6 +71,8 @@ class NoteVersionServiceTest {
         assertEquals("小明", result.getVersion().getCreatorName());
         assertEquals(5, result.getVersion().getCharCount());
         verify(versionMapper).insertVersion(argThat(v -> v.getNoteId().equals(10L) && "MANUAL".equals(v.getSource())));
+        verify(versionMapper).pruneAutoVersions(10L, 50);
+        verify(versionMapper).pruneManualVersions(10L, 100);
     }
 
     @Test

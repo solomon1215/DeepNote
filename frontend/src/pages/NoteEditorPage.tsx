@@ -22,7 +22,6 @@ import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
-import SpreadsheetEditorPage from './SpreadsheetEditorPage';
 import { exportAsMarkdown, exportAsHtml, exportAsPlainText } from '../utils/exportUtils';
 import { uploadImageFile } from '../utils/imageUpload';
 import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
@@ -31,6 +30,9 @@ import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHt
 import VersionHistoryModal from '../components/version/VersionHistoryModal';
 import { useCreateVersionMutation } from '../store/api/versionsApi';
 import './NoteEditorPage.css';
+
+// Univer 表格编辑器体积较大，按路由/笔记类型懒加载，避免拖慢富文本编辑首屏
+const SpreadsheetEditorPage = React.lazy(() => import('./SpreadsheetEditorPage'));
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
 const EMPTY_YDOC = new Y.Doc();
@@ -360,7 +362,17 @@ const NoteEditorPage: React.FC = () => {
   const charCount = editor ? editor.storage.characterCount?.characters?.() ?? 0 : 0;
 
   if (note?.noteType === 'spreadsheet' && !isNew) {
-    return <SpreadsheetEditorPage />;
+    return (
+      <React.Suspense
+        fallback={
+          <div className="note-editor-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Spin size="large" />
+          </div>
+        }
+      >
+        <SpreadsheetEditorPage />
+      </React.Suspense>
+    );
   }
 
   if (loadingNote && !isNew) {

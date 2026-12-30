@@ -34,6 +34,8 @@ public class FileCleanupService {
 
     private static final Logger log = LoggerFactory.getLogger(FileCleanupService.class);
     private static final String STORAGE_PREFIX = "images";
+    /** 正文扫描单批行数上限：正文为 MEDIUMTEXT，远小于 file_assets 的 batchSize，避免一次把大量 HTML 拉进堆 */
+    private static final int CONTENT_SCAN_BATCH = 50;
     private static final Pattern IMAGE_NAME_IN_URL =
             Pattern.compile("/api/files/images/([0-9a-f]{32}\\.(?:png|jpg|jpeg|gif|webp))");
     private static final Pattern SAFE_FILE_NAME =
@@ -136,8 +138,8 @@ public class FileCleanupService {
         long lastId = 0;
         while (true) {
             List<Map<String, Object>> rows = "notes".equals(source)
-                    ? cleanupMapper.scanNoteImageContents(lastId, FileAssetService.URL_PREFIX, batchSize)
-                    : cleanupMapper.scanVersionImageContents(lastId, FileAssetService.URL_PREFIX, batchSize);
+                    ? cleanupMapper.scanNoteImageContents(lastId, FileAssetService.URL_PREFIX, CONTENT_SCAN_BATCH)
+                    : cleanupMapper.scanVersionImageContents(lastId, FileAssetService.URL_PREFIX, CONTENT_SCAN_BATCH);
             if (rows == null || rows.isEmpty()) {
                 break;
             }
@@ -154,7 +156,7 @@ public class FileCleanupService {
                     }
                 }
             }
-            if (rows.size() < batchSize) {
+            if (rows.size() < CONTENT_SCAN_BATCH) {
                 break;
             }
         }
@@ -188,16 +190,19 @@ public class FileCleanupService {
         }
     }
 
+    /**
+     * 逐页处理已打标资产：每页内立即撤标/删除，不把全量到期列表攒在内存里。
+     * 内存峰值与 batchSize 成正比，与到期图片总量无关。
+     */
     private void processMarked(Set<String> referencedNames, LocalDateTime cutoffTime, long[] counts) {
         long lastId = 0;
-        List<Long> toRevive = new ArrayList<>();
-        List<FileAsset> expired = new ArrayList<>();
-
         while (true) {
             List<FileAsset> page = cleanupMapper.findMarkedPage(lastId, batchSize);
             if (page == null || page.isEmpty()) {
                 break;
             }
+            List<Long> toRevive = new ArrayList<>();
+            List<FileAsset> expired = new ArrayList<>();
             for (FileAsset asset : page) {
                 lastId = Math.max(lastId, asset.getId());
                 if (referencedNames.contains(asset.getFileName())) {
@@ -209,38 +214,40 @@ public class FileCleanupService {
                     counts[6] += asset.getFileSize() == null ? 0 : asset.getFileSize();
                 }
             }
+            if (!dryRun && !toRevive.isEmpty()) {
+                cleanupMapper.clearUnreferencedMarks(toRevive);
+            }
+            if (!expired.isEmpty()) {
+                if (dryRun) {
+                    counts[3] += expired.size();
+                } else {
+                    deleteExpiredBatch(expired, counts);
+                }
+            }
             if (page.size() < batchSize) {
                 break;
             }
         }
+    }
 
-        if (!dryRun && !toRevive.isEmpty()) {
-            cleanupMapper.clearUnreferencedMarks(toRevive);
-        }
-
-        if (!expired.isEmpty()) {
-            if (dryRun) {
-                counts[3] = expired.size();
-            } else {
-                for (int i = 0; i < expired.size(); i += 100) {
-                    List<FileAsset> chunk = expired.subList(i, Math.min(i + 100, expired.size()));
-                    List<Long> deletedIds = new ArrayList<>();
-                    for (FileAsset asset : chunk) {
-                        try {
-                            storageService.delete(FileAssetService.resolveStoragePath(asset));
-                            deletedIds.add(asset.getId());
-                            counts[5] += asset.getFileSize() == null ? 0 : asset.getFileSize();
-                        } catch (IOException | RuntimeException e) {
-                            counts[4]++;
-                            log.warn("孤儿图片物理删除失败 fileName={}: {}", asset.getFileName(), e.getMessage());
-                        }
-                    }
-                    if (!deletedIds.isEmpty()) {
-                        // 先删文件后删库行：若此处失败，库行下轮重删不存在的文件幂等成功后再删行
-                        cleanupMapper.deleteByIds(deletedIds);
-                    }
+    private void deleteExpiredBatch(List<FileAsset> expired, long[] counts) {
+        for (int i = 0; i < expired.size(); i += 100) {
+            List<FileAsset> chunk = expired.subList(i, Math.min(i + 100, expired.size()));
+            List<Long> deletedIds = new ArrayList<>();
+            for (FileAsset asset : chunk) {
+                try {
+                    storageService.delete(FileAssetService.resolveStoragePath(asset));
+                    deletedIds.add(asset.getId());
+                    counts[3]++;
+                    counts[5] += asset.getFileSize() == null ? 0 : asset.getFileSize();
+                } catch (IOException | RuntimeException e) {
+                    counts[4]++;
+                    log.warn("孤儿图片物理删除失败 fileName={}: {}", asset.getFileName(), e.getMessage());
                 }
-                counts[3] = expired.size() - counts[4];
+            }
+            if (!deletedIds.isEmpty()) {
+                // 先删文件后删库行：若此处失败，库行下轮重删不存在的文件幂等成功后再删行
+                cleanupMapper.deleteByIds(deletedIds);
             }
         }
     }

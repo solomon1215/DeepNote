@@ -23,6 +23,7 @@ public class NoteVersionService {
     private static final Set<String> CLIENT_SOURCES = Set.of("MANUAL", "AUTO");
     private static final long AUTO_COOLDOWN_MINUTES = 5;
     private static final int MAX_AUTO_VERSIONS_PER_NOTE = 50;
+    private static final int MAX_MANUAL_VERSIONS_PER_NOTE = 100;
 
     private final NoteVersionMapper versionMapper;
     private final NoteService noteService;
@@ -78,6 +79,7 @@ public class NoteVersionService {
             (summary == null || summary.isBlank()) ? defaultSummary : summary.trim(),
             creatorName, hash);
         versionMapper.pruneAutoVersions(noteId, MAX_AUTO_VERSIONS_PER_NOTE);
+        versionMapper.pruneManualVersions(noteId, MAX_MANUAL_VERSIONS_PER_NOTE);
 
         return NoteVersionDTO.CreateResult.builder()
             .created(true)

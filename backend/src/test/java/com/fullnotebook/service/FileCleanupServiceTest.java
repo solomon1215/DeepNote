@@ -215,5 +215,44 @@ class FileCleanupServiceTest {
         verify(cleanupMapper, never()).deleteByIds(anyList());
     }
 
+    @Test
+    void contentScan_usesSmallBoundedBatchEvenWhenAssetBatchIsLarge() {
+        when(cleanupMapper.scanNoteImageContents(anyLong(), anyString(), anyInt())).thenReturn(List.of());
+        when(cleanupMapper.scanVersionImageContents(anyLong(), anyString(), anyInt())).thenReturn(List.of());
+        when(cleanupMapper.findUnmarkedPage(anyLong(), anyInt())).thenReturn(List.of());
+        when(cleanupMapper.findMarkedPage(anyLong(), anyInt())).thenReturn(List.of());
+
+        // 资产分页 batchSize=500，但正文扫描必须远小于它，避免一次拉大量 MEDIUMTEXT
+        new FileCleanupService(cleanupMapper, storageService, false, 7, 500, CLOCK).runOnce();
+
+        org.mockito.ArgumentCaptor<Integer> noteLimit = org.mockito.ArgumentCaptor.forClass(Integer.class);
+        org.mockito.ArgumentCaptor<Integer> versionLimit = org.mockito.ArgumentCaptor.forClass(Integer.class);
+        verify(cleanupMapper).scanNoteImageContents(eq(0L), eq("/api/files/images/"), noteLimit.capture());
+        verify(cleanupMapper).scanVersionImageContents(eq(0L), eq("/api/files/images/"), versionLimit.capture());
+        assertEquals(50, noteLimit.getValue());
+        assertEquals(50, versionLimit.getValue());
+    }
+
+    @Test
+    void markedMultiPage_flushesEachPageBeforeFetchingNext() throws Exception {
+        emptyScans();
+        List<FileAsset> firstPage = new java.util.ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            firstPage.add(asset(100L + i, String.format("%032x.png", 100L + i), CUTOFF_LDT.minusDays(3)));
+        }
+        FileAsset last = asset(200L, "dddddddddddddddddddddddddddddddd.png", CUTOFF_LDT.minusDays(3));
+        when(cleanupMapper.findMarkedPage(eq(0L), eq(50))).thenReturn(firstPage);
+        when(cleanupMapper.findMarkedPage(eq(149L), eq(50))).thenReturn(List.of(last));
+
+        FileCleanupService.CleanupReport report = service(false).runOnce();
+
+        assertEquals(51, report.expiredDeleted());
+        InOrder order = inOrder(cleanupMapper);
+        order.verify(cleanupMapper).findMarkedPage(0L, 50);
+        order.verify(cleanupMapper).deleteByIds(argThat(ids -> ids.size() == 50));
+        order.verify(cleanupMapper).findMarkedPage(149L, 50);
+        order.verify(cleanupMapper).deleteByIds(List.of(200L));
+    }
+
     private record CleanupServiceReportWrapper(FileCleanupService.CleanupReport report) {}
 }
