@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
@@ -30,6 +30,13 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+// 首页多个路由共用 DashboardPage，React Router 会复用组件实例；
+// 用 pathname 作为 key 强制重挂载，配合 refetchOnMountOrArgChange 保证每次切换都重新请求该路由列表，避免缓存导致的数据不一致。
+const DashboardRoute: React.FC = () => {
+  const { pathname } = useLocation();
+  return <DashboardPage key={pathname} />;
+};
+
 // 同一路由仅参数 id 变化时 React Router 会复用组件实例，
 // 这里用 key 强制重挂载编辑器，避免上一篇的标题/标签/协同文档残留到下一篇。
 const NoteEditorRoute: React.FC = () => {
@@ -55,11 +62,11 @@ const App: React.FC = () => {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<DashboardPage />} />
-              <Route path="favorites" element={<DashboardPage />} />
-              <Route path="collaborate" element={<DashboardPage />} />
-              <Route path="archive" element={<DashboardPage />} />
-              <Route path="trash" element={<DashboardPage />} />
+              <Route index element={<DashboardRoute />} />
+              <Route path="favorites" element={<DashboardRoute />} />
+              <Route path="collaborate" element={<DashboardRoute />} />
+              <Route path="archive" element={<DashboardRoute />} />
+              <Route path="trash" element={<DashboardRoute />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
             <Route

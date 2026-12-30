@@ -38,11 +38,13 @@ const DashboardPage: React.FC = () => {
 
   const skipAll = isFavoritesPage || isCollaboratePage || isArchivePage || isTrashPage;
   const [page, setPage] = React.useState(1);
-  const { data: allNotesPage, isLoading: loadingAll } = useGetNotesQuery({ page, size: PAGE_SIZE }, { skip: skipAll });
-  const { data: favoritePage, isLoading: loadingFav } = useGetFavoriteNotesQuery({ page, size: PAGE_SIZE }, { skip: !isFavoritesPage });
-  const { data: collabPage, isLoading: loadingCollab } = useGetCollaboratedNotesQuery({ page, size: PAGE_SIZE }, { skip: !isCollaboratePage });
-  const { data: archivePage, isLoading: loadingArchive } = useGetArchivedNotesQuery({ page, size: PAGE_SIZE }, { skip: !isArchivePage });
-  const { data: trashPage, isLoading: loadingTrash } = useGetTrashNotesQuery({ page, size: PAGE_SIZE }, { skip: !isTrashPage });
+  // 每次切换路由重新挂载，强制重新请求当前列表，避免 RTK Query 缓存导致数据不一致
+  const queryOptions = { refetchOnMountOrArgChange: true };
+  const { data: allNotesPage, isLoading: loadingAll } = useGetNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: skipAll });
+  const { data: favoritePage, isLoading: loadingFav } = useGetFavoriteNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isFavoritesPage });
+  const { data: collabPage, isLoading: loadingCollab } = useGetCollaboratedNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isCollaboratePage });
+  const { data: archivePage, isLoading: loadingArchive } = useGetArchivedNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isArchivePage });
+  const { data: trashPage, isLoading: loadingTrash } = useGetTrashNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isTrashPage });
 
   const activePageData = isFavoritesPage ? favoritePage
     : isCollaboratePage ? collabPage
@@ -56,10 +58,6 @@ const DashboardPage: React.FC = () => {
     : isArchivePage ? loadingArchive
     : isTrashPage ? loadingTrash
     : loadingAll;
-
-  React.useEffect(() => {
-    setPage(1);
-  }, [location.pathname]);
 
   React.useEffect(() => {
     if (activePageData && activePageData.items.length === 0 && page > 1) {
