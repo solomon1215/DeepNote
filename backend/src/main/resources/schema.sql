@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS tags (
     name VARCHAR(50) NOT NULL,
     color VARCHAR(7) NOT NULL,
     user_id BIGINT NOT NULL,
-    INDEX idx_user_id (user_id)
+    UNIQUE KEY uk_user_tag (user_id, name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS notes (

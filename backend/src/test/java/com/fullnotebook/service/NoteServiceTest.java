@@ -348,7 +348,9 @@ class NoteServiceTest {
 
     @Test
     void searchNotes_shouldReturnMatchingNotes() {
-        testNote.setContent("<p>这是一段包含 Test 关键词的正文内容，用于验证摘要生成。</p>");
+        // 搜索 SQL 不查 content，只查 content_text
+        testNote.setContent(null);
+        testNote.setContentText("这是一段包含 Test 关键词的正文内容，用于验证摘要生成。");
         when(noteMapper.getNgramTokenSize()).thenReturn(2);
         when(noteMapper.searchByFulltext(1L, "+test", 50)).thenReturn(List.of(testNote));
 
@@ -357,6 +359,7 @@ class NoteServiceTest {
         assertEquals(1, results.size());
         assertTrue(results.get(0).getSnippet().contains("Test"));
         assertFalse(results.get(0).getSnippet().contains("<p>"));
+        assertNull(results.get(0).getContent());
         verify(noteMapper, never()).searchByKeyword(anyLong(), anyString(), anyInt());
     }
 
@@ -427,7 +430,7 @@ class NoteServiceTest {
     }
 
     @Test
-    void createNote_withTags_shouldSaveTags() {
+    void createNote_withTags_shouldSaveTagsInBatch() {
         NoteDTO inputDto = new NoteDTO();
         inputDto.setTitle("Tagged Note");
         inputDto.setContent("Content");
@@ -443,19 +446,73 @@ class NoteServiceTest {
             n.setId(2L);
             return 1;
         });
-        when(tagMapper.findByNameAndUserId("important", 1L)).thenReturn(null);
-        when(tagMapper.insert(any(Tag.class))).thenAnswer(invocation -> {
-            Tag t = invocation.getArgument(0);
-            t.setId(1L);
-            return 1;
-        });
+        when(tagMapper.findByUserAndNames(1L, List.of("important"))).thenReturn(Collections.emptyList());
+        when(tagMapper.findByUserAndNamesForUpdate(1L, List.of("important")))
+                .thenReturn(List.of(Tag.builder().id(1L).name("important").color("#FF0000").userId(1L).build()));
         when(noteMapper.findById(2L)).thenReturn(testNote);
         when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
 
         NoteDTO result = noteService.createNote(1L, inputDto);
 
         assertNotNull(result);
-        verify(noteMapper).insertNoteTag(eq(2L), eq(1L));
+        verify(tagMapper).insertBatch(argThat(tags ->
+                tags.size() == 1 && "important".equals(tags.get(0).getName())));
+        verify(noteMapper).insertNoteTags(2L, List.of(1L));
+        verify(tagMapper, never()).findByNameAndUserId(anyString(), anyLong());
+        verify(tagMapper, never()).insert(any(Tag.class));
+        verify(noteMapper, never()).insertNoteTag(anyLong(), anyLong());
+    }
+
+    @Test
+    void createNote_mixedExistingDuplicateAndNewTags_usesFixedBatchQueries() {
+        NoteDTO inputDto = new NoteDTO();
+        inputDto.setTitle("Batch Tags");
+        inputDto.setContent("Content");
+        inputDto.setTags(List.of(tag("已有"), tag("新标签"), tag("已有"), tag("新标签")));
+
+        Tag existing = Tag.builder().id(7L).name("已有").color("#111111").userId(1L).build();
+        Tag created = Tag.builder().id(8L).name("新标签").color("#222222").userId(1L).build();
+
+        when(userMapper.findById(1L)).thenReturn(testUser);
+        when(noteMapper.insert(any(Note.class))).thenAnswer(invocation -> {
+            Note n = invocation.getArgument(0);
+            n.setId(2L);
+            return 1;
+        });
+        when(tagMapper.findByUserAndNames(1L, List.of("已有", "新标签"))).thenReturn(List.of(existing));
+        when(tagMapper.findByUserAndNamesForUpdate(1L, List.of("已有", "新标签")))
+                .thenReturn(List.of(existing, created));
+        when(noteMapper.findById(2L)).thenReturn(testNote);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        noteService.createNote(1L, inputDto);
+
+        verify(tagMapper).findByUserAndNames(1L, List.of("已有", "新标签"));
+        verify(tagMapper).findByUserAndNamesForUpdate(1L, List.of("已有", "新标签"));
+        verify(tagMapper).insertBatch(argThat(tags ->
+                tags.size() == 1 && "新标签".equals(tags.get(0).getName())));
+        verify(noteMapper).insertNoteTags(2L, List.of(7L, 8L));
+        verify(noteMapper, never()).insertNoteTag(anyLong(), anyLong());
+    }
+
+    @Test
+    void getNotesPage_listDtoOmitsContent() {
+        Note listRow = Note.builder().id(5L).title("列表行").authorId(1L).contentText("纯文本摘要").build();
+        when(noteMapper.countByUserId(1L)).thenReturn(1L);
+        when(noteMapper.findByUserIdPage(1L, 0, 20)).thenReturn(List.of(listRow));
+        when(tagMapper.findByNoteIds(List.of(5L))).thenReturn(Collections.emptyList());
+        when(noteMapper.findCollaboratorPermissions(eq(1L), anyList())).thenReturn(Collections.emptyList());
+
+        NoteDTO dto = noteService.getNotesPage(1L, 1, 20).getItems().get(0);
+
+        assertEquals("列表行", dto.getTitle());
+        assertNull(dto.getContent());
+    }
+
+    private NoteDTO.TagDTO tag(String name) {
+        NoteDTO.TagDTO tagDto = new NoteDTO.TagDTO();
+        tagDto.setName(name);
+        return tagDto;
     }
 
     @Test

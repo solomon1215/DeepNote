@@ -248,7 +248,10 @@ public class NoteAiTools {
         summary.put("tags", note.getTags() == null ? List.of()
                 : note.getTags().stream().map(NoteDTO.TagDTO::getName).collect(Collectors.toList()));
         summary.put("updatedAt", note.getUpdatedAt() == null ? "" : note.getUpdatedAt().toString());
-        summary.put("preview", toPreview(note.getContent(), 150));
+        // 列表/搜索结果仅返回 snippet（不查完整 content），详情兜底走 toPreview
+        summary.put("preview", note.getSnippet() != null
+                ? note.getSnippet()
+                : toPreview(note.getContent(), 150));
         return summary;
     }
 

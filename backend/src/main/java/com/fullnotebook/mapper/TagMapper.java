@@ -21,6 +21,28 @@ public interface TagMapper {
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Tag tag);
 
+    @Select("<script>" +
+            "SELECT id, name, color, user_id FROM tags WHERE user_id = #{userId} AND name IN " +
+            "<foreach collection='names' item='name' open='(' separator=',' close=')'>#{name}</foreach>" +
+            "</script>")
+    List<Tag> findByUserAndNames(@Param("userId") Long userId, @Param("names") List<String> names);
+
+    /** 当前读：并发插入同名标签后回查 ID，避免 RR 快照读看不到其他事务刚提交的标签 */
+    @Select("<script>" +
+            "SELECT id, name, color, user_id FROM tags WHERE user_id = #{userId} AND name IN " +
+            "<foreach collection='names' item='name' open='(' separator=',' close=')'>#{name}</foreach>" +
+            " FOR UPDATE" +
+            "</script>")
+    List<Tag> findByUserAndNamesForUpdate(@Param("userId") Long userId, @Param("names") List<String> names);
+
+    /** 批量创建标签；ON DUPLICATE KEY UPDATE 使并发创建同 (user_id, name) 时安全幂等 */
+    @Insert("<script>" +
+            "INSERT INTO tags (name, color, user_id) VALUES " +
+            "<foreach collection='tags' item='tag' separator=','>(#{tag.name}, #{tag.color}, #{tag.userId})</foreach>" +
+            " ON DUPLICATE KEY UPDATE name = VALUES(name)" +
+            "</script>")
+    int insertBatch(@Param("tags") List<Tag> tags);
+
     @Update("UPDATE tags SET name = #{name}, color = #{color} WHERE id = #{id} AND user_id = #{userId}")
     int update(Tag tag);
 

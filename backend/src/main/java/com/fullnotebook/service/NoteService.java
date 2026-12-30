@@ -21,9 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -188,11 +190,7 @@ public class NoteService {
         noteMapper.insert(note);
         fileAssetService.claimUnboundImages(userId, note.getId(), note.getContent());
 
-        if (dto.getTags() != null) {
-            for (NoteDTO.TagDTO tagDto : dto.getTags()) {
-                attachTag(note.getId(), userId, tagDto);
-            }
-        }
+        attachTags(note.getId(), userId, dto.getTags());
 
         return getNote(note.getId(), userId);
     }
@@ -210,9 +208,7 @@ public class NoteService {
 
         if (dto.getTags() != null) {
             noteMapper.deleteNoteTags(noteId);
-            for (NoteDTO.TagDTO tagDto : dto.getTags()) {
-                attachTag(noteId, userId, tagDto);
-            }
+            attachTags(noteId, userId, dto.getTags());
         }
 
         return getNote(noteId, userId);
@@ -419,24 +415,56 @@ public class NoteService {
         collabNotifier.closeNoteConnections(noteId);
     }
 
-    private void attachTag(Long noteId, Long userId, NoteDTO.TagDTO tagDto) {
-        if (tagDto == null || tagDto.getName() == null || tagDto.getName().isBlank()) {
-            throw AppException.badRequest("标签名不能为空");
+    /**
+     * 批量处理标签：无论传入多少个标签，最多 4 条 SQL（批量查重 → 批量建标签 → 回查 ID → 批量关联），
+     * 替代原先逐标签 2~3 条 SQL；配合 tags(user_id,name) 唯一索引并发安全。
+     */
+    private void attachTags(Long noteId, Long userId, List<NoteDTO.TagDTO> tagDtos) {
+        if (tagDtos == null || tagDtos.isEmpty()) {
+            return;
         }
-        Tag tag = tagMapper.findByNameAndUserId(tagDto.getName(), userId);
-        if (tag == null) {
-            String color = tagDto.getColor();
-            if (color == null || color.isBlank()) {
-                color = DEFAULT_TAG_COLORS[(int) (Math.abs(tagDto.getName().hashCode()) % DEFAULT_TAG_COLORS.length)];
+        // 按名称去重，保留首次出现的颜色
+        Map<String, String> colorsByName = new LinkedHashMap<>();
+        for (NoteDTO.TagDTO tagDto : tagDtos) {
+            if (tagDto == null || tagDto.getName() == null || tagDto.getName().isBlank()) {
+                throw AppException.badRequest("标签名不能为空");
             }
-            tag = Tag.builder()
-                    .name(tagDto.getName())
-                    .color(color)
-                    .userId(userId)
-                    .build();
-            tagMapper.insert(tag);
+            colorsByName.putIfAbsent(tagDto.getName(), tagDto.getColor());
         }
-        noteMapper.insertNoteTag(noteId, tag.getId());
+        List<String> names = new ArrayList<>(colorsByName.keySet());
+
+        Map<String, Tag> existing = new HashMap<>();
+        for (Tag tag : tagMapper.findByUserAndNames(userId, names)) {
+            existing.put(tag.getName(), tag);
+        }
+
+        List<Tag> missing = new ArrayList<>();
+        for (Map.Entry<String, String> entry : colorsByName.entrySet()) {
+            if (existing.containsKey(entry.getKey())) {
+                continue;
+            }
+            String color = entry.getValue();
+            if (color == null || color.isBlank()) {
+                color = DEFAULT_TAG_COLORS[Math.floorMod(entry.getKey().hashCode(), DEFAULT_TAG_COLORS.length)];
+            }
+            missing.add(Tag.builder().name(entry.getKey()).color(color).userId(userId).build());
+        }
+        if (!missing.isEmpty()) {
+            // 并发下另一请求可能已插入同名标签，ON DUPLICATE KEY UPDATE 保证幂等不抛异常
+            tagMapper.insertBatch(missing);
+            // 并发下其他事务可能刚插入同名标签，必须用当前读拿 ID（快照读看不到）
+            for (Tag tag : tagMapper.findByUserAndNamesForUpdate(userId, names)) {
+                existing.put(tag.getName(), tag);
+            }
+        }
+
+        List<Long> tagIds = names.stream()
+                .map(name -> existing.get(name) == null ? null : existing.get(name).getId())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (!tagIds.isEmpty()) {
+            noteMapper.insertNoteTags(noteId, tagIds);
+        }
     }
 
     private NoteDTO baseDto(Note note) {

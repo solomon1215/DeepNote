@@ -19,7 +19,8 @@ public class NoteDTO {
     @Schema(description = "笔记类型", example = "richtext")
     private String noteType;
 
-    @Schema(description = "内容")
+    @Schema(description = "内容（仅笔记详情返回，列表与搜索结果不包含）")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private String content;
 
     @Schema(description = "作者ID")

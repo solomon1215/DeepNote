@@ -4,6 +4,7 @@ import com.fullnotebook.common.AppException;
 import com.fullnotebook.mapper.TagMapper;
 import com.fullnotebook.model.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,8 +27,17 @@ public class TagService {
             return existing;
         }
         tag.setUserId(userId);
-        tagMapper.insert(tag);
-        return tag;
+        try {
+            tagMapper.insert(tag);
+            return tag;
+        } catch (DuplicateKeyException e) {
+            // 并发创建同名标签时回查已存在记录，而不是直接失败
+            Tag concurrent = tagMapper.findByNameAndUserId(tag.getName(), userId);
+            if (concurrent != null) {
+                return concurrent;
+            }
+            throw e;
+        }
     }
 
     @Transactional
@@ -38,7 +48,11 @@ public class TagService {
         }
         tag.setId(tagId);
         tag.setUserId(userId);
-        tagMapper.update(tag);
+        try {
+            tagMapper.update(tag);
+        } catch (DuplicateKeyException e) {
+            throw AppException.badRequest("同名标签已存在");
+        }
         return tagMapper.findById(tagId);
     }
 

@@ -49,6 +49,62 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         ensureNotesListIndex();
         ensureFileAssetsTable();
         ensureFileAssetsCleanupColumns();
+        ensureTagsUniqueIndex();
+    }
+
+    /**
+     * tags 唯一约束：先合并存量重名标签（保留 id 最小的并把 note_tags 关联迁过去），
+     * 再建 uk_user_tag(user_id, name)，避免并发先查后插产生重名与 TooManyResultsException。
+     */
+    private void ensureTagsUniqueIndex() {
+        List<String> indexes = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'tags' AND index_name = 'uk_user_tag'",
+                String.class
+        );
+        if (!indexes.isEmpty()) {
+            return;
+        }
+
+        List<Map<String, Object>> dupGroups = jdbcTemplate.queryForList(
+                "SELECT user_id, name FROM tags GROUP BY user_id, name HAVING COUNT(*) > 1"
+        );
+        int merged = 0;
+        for (Map<String, Object> group : dupGroups) {
+            List<Long> ids = jdbcTemplate.queryForList(
+                    "SELECT id FROM tags WHERE user_id = ? AND name = ? ORDER BY id ASC",
+                    Long.class, group.get("user_id"), group.get("name")
+            );
+            if (ids.size() < 2) {
+                continue;
+            }
+            Long keepId = ids.get(0);
+            for (int i = 1; i < ids.size(); i++) {
+                Long dupId = ids.get(i);
+                jdbcTemplate.update(
+                        "INSERT IGNORE INTO note_tags (note_id, tag_id) SELECT note_id, ? FROM note_tags WHERE tag_id = ?",
+                        keepId, dupId
+                );
+                jdbcTemplate.update("DELETE FROM note_tags WHERE tag_id = ?", dupId);
+                jdbcTemplate.update("DELETE FROM tags WHERE id = ?", dupId);
+                merged++;
+            }
+        }
+        if (merged > 0) {
+            log.info("已合并 {} 条重名标签并迁移 note_tags 关联", merged);
+        }
+
+        List<String> legacyIdx = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'tags' AND index_name = 'idx_user_id'",
+                String.class
+        );
+        if (!legacyIdx.isEmpty()) {
+            // uk_user_tag(user_id, name) 的最左前缀已覆盖 idx_user_id(user_id)
+            jdbcTemplate.execute("DROP INDEX idx_user_id ON tags");
+        }
+        jdbcTemplate.execute("CREATE UNIQUE INDEX uk_user_tag ON tags (user_id, name)");
+        log.info("已为 tags 建立唯一索引 uk_user_tag(user_id, name)");
     }
 
     private void ensureFileAssetsTable() {

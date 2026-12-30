@@ -28,7 +28,7 @@ public interface NoteMapper {
     long countByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -67,7 +67,7 @@ public interface NoteMapper {
     long countFavoritesByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -99,7 +99,7 @@ public interface NoteMapper {
     long countCollaboratedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM note_collaborators nc
         INNER JOIN notes n ON n.id = nc.note_id
         LEFT JOIN users u ON n.author_id = u.id
@@ -129,7 +129,7 @@ public interface NoteMapper {
     long countArchivedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -168,7 +168,7 @@ public interface NoteMapper {
     long countDeletedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.deleted_at
             FROM notes n1
@@ -245,11 +245,19 @@ public interface NoteMapper {
     @Insert("INSERT INTO note_tags (note_id, tag_id) VALUES (#{noteId}, #{tagId})")
     int insertNoteTag(@Param("noteId") Long noteId, @Param("tagId") Long tagId);
 
+    /** 批量关联标签；主键冲突时忽略，保证重复提交幂等 */
+    @Insert("<script>" +
+            "INSERT INTO note_tags (note_id, tag_id) VALUES " +
+            "<foreach collection='tagIds' item='tagId' separator=','>(#{noteId}, #{tagId})</foreach>" +
+            " ON DUPLICATE KEY UPDATE note_id = VALUES(note_id)" +
+            "</script>")
+    int insertNoteTags(@Param("noteId") Long noteId, @Param("tagIds") List<Long> tagIds);
+
     @Delete("DELETE FROM note_tags WHERE note_id = #{noteId}")
     int deleteNoteTags(Long noteId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.content_text, n.author_id, u.username AS author_name,
+        SELECT n.id, n.title, n.note_type, n.content_text, n.author_id, u.username AS author_name,
                n.is_favorite, n.is_archived, n.created_at, n.updated_at,
                MATCH(n.title, n.content_text) AGAINST (#{matchQuery} IN BOOLEAN MODE) AS relevance_score
         FROM notes n
@@ -263,7 +271,7 @@ public interface NoteMapper {
     List<Note> searchByFulltext(@Param("userId") Long userId, @Param("matchQuery") String matchQuery, @Param("limit") int limit);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.content_text, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content_text, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE (n.author_id = #{userId} OR n.id IN (SELECT note_id FROM note_collaborators WHERE user_id = #{userId}))
