@@ -1,8 +1,11 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  cacheDir: 'node_modules/.vite-deepnote',
+  // 缓存放到系统临时目录：避免依赖变化重新预构建时触发工作区批量删除保护
+  cacheDir: join(tmpdir(), 'deepnote-vite-cache'),
   plugins: [react()],
   server: {
     port: 3000,

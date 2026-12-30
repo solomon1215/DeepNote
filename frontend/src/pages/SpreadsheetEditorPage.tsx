@@ -15,10 +15,7 @@ import ShareModal from '../components/share/ShareModal';
 import VersionHistoryModal from '../components/version/VersionHistoryModal';
 import { useCreateVersionMutation } from '../store/api/versionsApi';
 import {
-  exportSpreadsheetAsCsv,
-  exportSpreadsheetAsHtml,
-  exportSpreadsheetAsMarkdown,
-  exportSpreadsheetAsPlainText,
+  exportSpreadsheetAsPdf,
   exportSpreadsheetAsXlsx,
 } from '../utils/exportUtils';
 import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
@@ -254,10 +251,9 @@ export default function SpreadsheetEditorPage() {
         onExportXlsx={() => {
           exportSpreadsheetAsXlsx(getExportTitle(), getExportSnapshot()).catch(() => message.error('导出 Excel 失败'));
         }}
-        onExportCsv={() => exportSpreadsheetAsCsv(getExportTitle(), getExportSnapshot())}
-        onExportMarkdown={() => exportSpreadsheetAsMarkdown(getExportTitle(), getExportSnapshot())}
-        onExportHtml={() => exportSpreadsheetAsHtml(getExportTitle(), getExportSnapshot())}
-        onExportPlainText={() => exportSpreadsheetAsPlainText(getExportTitle(), getExportSnapshot())}
+        onExportPdf={() => {
+          exportSpreadsheetAsPdf(getExportTitle(), getExportSnapshot()).catch(() => message.error('导出 PDF 失败'));
+        }}
         titlePlaceholder="无标题表格"
       />
 

@@ -8,8 +8,7 @@ import {
   ImportOutlined,
   FileMarkdownOutlined,
   FileExcelOutlined,
-  Html5Outlined,
-  FileTextOutlined,
+  FilePdfOutlined,
   HistoryOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -25,11 +24,9 @@ interface EditorTopbarProps {
   onBack: () => void;
   onShare: () => void;
   onShowVersions?: () => void;
-  onExportMarkdown: () => void;
-  onExportHtml: () => void;
-  onExportPlainText: () => void;
+  onExportMarkdown?: () => void;
+  onExportPdf: () => void;
   onExportXlsx?: () => void;
-  onExportCsv?: () => void;
   exportMode?: 'richText' | 'spreadsheet';
   importItems?: MenuProps['items'];
   readOnly?: boolean;
@@ -49,10 +46,8 @@ export default function EditorTopbar({
   onShare,
   onShowVersions,
   onExportMarkdown,
-  onExportHtml,
-  onExportPlainText,
+  onExportPdf,
   onExportXlsx,
-  onExportCsv,
   exportMode = 'richText',
   importItems,
   readOnly = false,
@@ -63,49 +58,33 @@ export default function EditorTopbar({
 }: EditorTopbarProps) {
   const { t } = useTranslation();
 
-  const spreadsheetExportItems: NonNullable<MenuProps['items']> = [];
+  const exportMenuItems: MenuProps['items'] = [];
   if (exportMode === 'spreadsheet') {
     if (onExportXlsx) {
-      spreadsheetExportItems.push({
+      exportMenuItems.push({
         key: 'export-xlsx',
         icon: <FileExcelOutlined />,
         label: t('export.excel'),
         onClick: onExportXlsx,
       });
     }
-    if (onExportCsv) {
-      spreadsheetExportItems.push({
-        key: 'export-csv',
-        icon: <FileTextOutlined />,
-        label: t('export.csv'),
-        onClick: onExportCsv,
-      });
-    }
-  }
-
-  const exportMenuItems: MenuProps['items'] = [
-    ...spreadsheetExportItems,
-    ...(spreadsheetExportItems.length ? [{ type: 'divider' as const }] : []),
-    {
+  } else if (onExportMarkdown) {
+    exportMenuItems.push({
       key: 'export-md',
       icon: <FileMarkdownOutlined />,
       label: t('export.markdown'),
       onClick: onExportMarkdown,
-    },
-    {
-      key: 'export-html',
-      icon: <Html5Outlined />,
-      label: t('export.html'),
-      onClick: onExportHtml,
-    },
-    {
-      key: 'export-txt',
-      icon: <FileTextOutlined />,
-      label: t('export.plainText'),
-      onClick: onExportPlainText,
-    },
-    ...(importItems && importItems.length ? [{ type: 'divider' as const }, ...importItems] : []),
-  ];
+    });
+  }
+  exportMenuItems.push({
+    key: 'export-pdf',
+    icon: <FilePdfOutlined />,
+    label: t('export.pdf'),
+    onClick: onExportPdf,
+  });
+  if (importItems && importItems.length) {
+    exportMenuItems.push({ type: 'divider' as const }, ...importItems);
+  }
 
   return (
     <div className="editor-topbar">
