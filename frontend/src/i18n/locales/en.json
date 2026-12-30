@@ -183,5 +183,7 @@
   "import.html": "Import HTML file",
   "import.success": "Imported successfully",
   "import.error": "Import failed",
-  "import.invalidFile": "Invalid file format"
+  "import.invalidFile": "Invalid file format",
+  "export.excel": "Export as Excel",
+  "export.csv": "Export as CSV"
 }

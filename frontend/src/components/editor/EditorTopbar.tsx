@@ -7,6 +7,7 @@ import {
   ArrowLeftOutlined,
   ImportOutlined,
   FileMarkdownOutlined,
+  FileExcelOutlined,
   Html5Outlined,
   FileTextOutlined,
   HistoryOutlined,
@@ -14,13 +15,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { MenuProps } from 'antd';
 import './EditorTopbar.css';
-
-interface ExportItem {
-  key: string;
-  label: string;
-  icon?: React.ReactNode;
-  onClick: () => void;
-}
 
 interface EditorTopbarProps {
   title: string;
@@ -34,6 +28,9 @@ interface EditorTopbarProps {
   onExportMarkdown: () => void;
   onExportHtml: () => void;
   onExportPlainText: () => void;
+  onExportXlsx?: () => void;
+  onExportCsv?: () => void;
+  exportMode?: 'richText' | 'spreadsheet';
   importItems?: MenuProps['items'];
   readOnly?: boolean;
   hideSaveStatus?: boolean;
@@ -54,6 +51,9 @@ export default function EditorTopbar({
   onExportMarkdown,
   onExportHtml,
   onExportPlainText,
+  onExportXlsx,
+  onExportCsv,
+  exportMode = 'richText',
   importItems,
   readOnly = false,
   hideSaveStatus,
@@ -63,7 +63,29 @@ export default function EditorTopbar({
 }: EditorTopbarProps) {
   const { t } = useTranslation();
 
+  const spreadsheetExportItems: NonNullable<MenuProps['items']> = [];
+  if (exportMode === 'spreadsheet') {
+    if (onExportXlsx) {
+      spreadsheetExportItems.push({
+        key: 'export-xlsx',
+        icon: <FileExcelOutlined />,
+        label: t('export.excel'),
+        onClick: onExportXlsx,
+      });
+    }
+    if (onExportCsv) {
+      spreadsheetExportItems.push({
+        key: 'export-csv',
+        icon: <FileTextOutlined />,
+        label: t('export.csv'),
+        onClick: onExportCsv,
+      });
+    }
+  }
+
   const exportMenuItems: MenuProps['items'] = [
+    ...spreadsheetExportItems,
+    ...(spreadsheetExportItems.length ? [{ type: 'divider' as const }] : []),
     {
       key: 'export-md',
       icon: <FileMarkdownOutlined />,
