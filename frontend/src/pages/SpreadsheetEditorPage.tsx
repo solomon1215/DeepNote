@@ -1,6 +1,8 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { message } from 'antd';
+import { FileExcelOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { useGetNoteQuery, useCreateNoteMutation } from '../store/api/notesApi';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
 import {
@@ -18,6 +20,7 @@ import {
   exportSpreadsheetAsPdf,
   exportSpreadsheetAsXlsx,
 } from '../utils/exportUtils';
+import { importFromExcel } from '../utils/importUtils';
 import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
 import UniverPresetSheetsCoreZhCN from '@univerjs/preset-sheets-core/locales/zh-CN';
@@ -26,6 +29,7 @@ import './SpreadsheetEditorPage.css';
 
 export default function SpreadsheetEditorPage() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const isNew = id === 'new';
   const noteId = isNew ? undefined : Number(id);
@@ -44,6 +48,7 @@ export default function SpreadsheetEditorPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const cursorOverlayRef = useRef<HTMLDivElement>(null);
   const univerAPIRef = useRef<any>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
 
   const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
   const currentUserId = currentUser.id || 0;
@@ -214,6 +219,23 @@ export default function SpreadsheetEditorPage() {
   }, [getCurrentSheetJson, note?.content]);
   const getExportTitle = () => getCurrentSheetTitle() || '无标题表格';
 
+  const handleImportExcel = useCallback(async (file: File) => {
+    if (isReadOnlyRef.current) return;
+    if (!ydoc || !isSynced) {
+      message.warning('表格尚未同步完成，请稍后再试');
+      return;
+    }
+    try {
+      const result = await importFromExcel(file);
+      restoreSheetSnapshotToYDoc(ydoc, result.snapshot, result.title);
+      setTitle(result.title);
+      setSaveStatus('unsaved');
+      message.success(t('import.success'));
+    } catch {
+      message.error(t('import.error'));
+    }
+  }, [ydoc, isSynced, t]);
+
   const handleRestoreVersion = useCallback((restoredTitle: string, contentJson: string) => {
     if (isReadOnlyRef.current) {
       message.warning('只读权限不能恢复历史版本');
@@ -248,6 +270,20 @@ export default function SpreadsheetEditorPage() {
         onShare={() => setShareModalOpen(true)}
         onShowVersions={noteId ? () => setVersionModalOpen(true) : undefined}
         exportMode="spreadsheet"
+        importItems={isReadOnly ? [] : [
+          {
+            key: 'import-xlsx',
+            icon: <FileExcelOutlined />,
+            label: t('import.excel'),
+            onClick: () => {
+              if (importFileRef.current) {
+                importFileRef.current.accept = '.xlsx,.xls';
+                importFileRef.current.value = '';
+                importFileRef.current.click();
+              }
+            },
+          },
+        ]}
         onExportXlsx={() => {
           exportSpreadsheetAsXlsx(getExportTitle(), getExportSnapshot()).catch(() => message.error('导出 Excel 失败'));
         }}
@@ -286,6 +322,18 @@ export default function SpreadsheetEditorPage() {
           </div>
         )}
       </div>
+
+      <input
+        ref={importFileRef}
+        type="file"
+        style={{ display: 'none' }}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          await handleImportExcel(file);
+        }}
+      />
 
       {noteId && (
         <ShareModal

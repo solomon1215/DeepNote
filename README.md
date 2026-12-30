@@ -12,6 +12,7 @@ DeepNote 是一个全栈 AI 笔记应用，支持 Markdown 笔记、在线表格
 - **AI 写作助手**：接入 DeepSeek，在编辑器内对话生成与润色内容
 - **图片上传**：本地存储抽象，支持定时清理未被引用的图片文件
 - **实时协同**：基于 Yjs + Hocuspocus 的多端同步编辑
+- **导入导出**：富文本支持 Markdown 导入与 Markdown / PDF 导出，表格支持 Excel 导入与 Excel / PDF 导出
 
 ## 系统架构
 

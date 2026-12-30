@@ -24,7 +24,7 @@ import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
 import { exportAsMarkdown, exportAsPdf } from '../utils/exportUtils';
 import { uploadImageFile } from '../utils/imageUpload';
-import { importFromMarkdown, importFromHtml } from '../utils/importUtils';
+import { importFromMarkdown } from '../utils/importUtils';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
 import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHtmlToYDoc } from '../collab/yjsHtml';
 import VersionHistoryModal from '../components/version/VersionHistoryModal';
@@ -453,13 +453,13 @@ const NoteEditorPage: React.FC = () => {
             key: 'import-md',
             icon: <ImportOutlined />,
             label: t('import.markdown'),
-            onClick: () => { importFileRef.current && (importFileRef.current.accept = '.md,.markdown', importFileRef.current.click()); },
-          },
-          {
-            key: 'import-html',
-            icon: <ImportOutlined />,
-            label: t('import.html'),
-            onClick: () => { importFileRef.current && (importFileRef.current.accept = '.html,.htm', importFileRef.current.click()); },
+            onClick: () => {
+              if (importFileRef.current) {
+                importFileRef.current.accept = '.md,.markdown';
+                importFileRef.current.value = '';
+                importFileRef.current.click();
+              }
+            },
           },
         ]}
         extra={
@@ -591,8 +591,6 @@ const NoteEditorPage: React.FC = () => {
             let result;
             if (file.name.endsWith('.md') || file.name.endsWith('.markdown')) {
               result = await importFromMarkdown(file);
-            } else if (file.name.endsWith('.html') || file.name.endsWith('.htm')) {
-              result = await importFromHtml(file);
             } else {
               message.error(t('import.invalidFile'));
               return;
