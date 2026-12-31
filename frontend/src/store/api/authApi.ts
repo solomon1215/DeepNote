@@ -35,6 +35,12 @@ export const authApi = createApi({
     changePassword: builder.mutation<void, { oldPassword: string; newPassword: string }>({
       query: (body) => ({ url: '/user/password', method: 'PUT', body }),
     }),
+    forgotPassword: builder.mutation<void, { email: string }>({
+      query: (body) => ({ url: '/auth/forgot-password', method: 'POST', body }),
+    }),
+    resetPassword: builder.mutation<void, { token: string; newPassword: string }>({
+      query: (body) => ({ url: '/auth/reset-password', method: 'POST', body }),
+    }),
   }),
 });
 
@@ -44,4 +50,6 @@ export const {
   useGetProfileQuery,
   useUpdateProfileMutation,
   useChangePasswordMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
 } = authApi;

@@ -47,7 +47,7 @@ const LoginPage: React.FC = () => {
           </Form.Item>
           <div className="login-options">
             <Checkbox>{t('login.rememberMe')}</Checkbox>
-            <a className="login-forgot">{t('login.forgotPassword')}</a>
+            <a className="login-forgot" onClick={() => navigate('/forgot-password')}>{t('login.forgotPassword')}</a>
           </div>
           <Form.Item>
             <Button type="primary" htmlType="submit" block loading={isLoading}>

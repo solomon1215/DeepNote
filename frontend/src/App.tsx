@@ -16,6 +16,8 @@ const NoteEditorPage = React.lazy(() => import('./pages/NoteEditorPage'));
 const TemplateEditorPage = React.lazy(() => import('./pages/TemplateEditorPage'));
 const SettingsPage = React.lazy(() => import('./pages/SettingsPage'));
 const PublicSharePage = React.lazy(() => import('./pages/PublicSharePage'));
+const ForgotPasswordPage = React.lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = React.lazy(() => import('./pages/ResetPasswordPage'));
 
 const AntdTheme = {
   token: {
@@ -55,6 +57,9 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            {/* 免登录密码重置流程 */}
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             {/* 免登录公开分享只读页（在 Layout 与鉴权之外） */}
             <Route path="/share/:token" element={<PublicSharePage />} />
             <Route
