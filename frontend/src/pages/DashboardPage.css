@@ -272,3 +272,128 @@
   padding: 1px 8px;
   white-space: nowrap;
 }
+
+/* ===== 移动端适配（≤768px）：卡片化列表 ===== */
+@media (max-width: 768px) {
+  .welcome-section {
+    margin-bottom: 14px;
+  }
+
+  .welcome-title {
+    font-size: 20px;
+  }
+
+  .welcome-sub {
+    font-size: 13px;
+  }
+
+  .quick-actions {
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .quick-action-card {
+    padding: 12px 12px;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .qa-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+    border-radius: 8px;
+  }
+
+  .qa-text h3 {
+    font-size: 13px;
+  }
+
+  .qa-text p {
+    display: none;
+  }
+
+  /* 筛选区纵向堆叠，筛选标签横向滚动 */
+  .notes-section-header {
+    position: static;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+
+  .notes-section-header h2 {
+    font-size: 16px;
+  }
+
+  .notes-filter-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filter-tab {
+    padding: 8px 12px;
+    white-space: nowrap;
+  }
+
+  /* 笔记行卡片化：第一行 标题+时间，第二行 标签/路径 */
+  .notes-table {
+    gap: 8px;
+  }
+
+  .note-row {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 12px;
+    margin-bottom: 0;
+  }
+
+  .note-row:hover {
+    background: #fff;
+  }
+
+  .note-row-icon {
+    font-size: 16px;
+  }
+
+  .note-row-title {
+    font-size: 15px;
+    min-width: 0;
+  }
+
+  .note-row-time {
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .note-row-tags {
+    order: 5;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .note-row-path,
+  .note-row-expire {
+    padding: 3px 10px;
+  }
+
+  /* 触屏无 hover：操作按钮常显 */
+  .note-row-more {
+    opacity: 1;
+  }
+
+  .dashboard-pagination {
+    justify-content: center !important;
+  }
+
+  /* 面包屑横向滚动防溢出 */
+  .folder-breadcrumb {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

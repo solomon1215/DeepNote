@@ -492,3 +492,111 @@
 .collaboration-carets__selection {
   opacity: 0.25;
 }
+
+/* ===== 移动端适配（≤768px）===== */
+@media (max-width: 768px) {
+  .editor-content-wrapper {
+    padding: 16px 14px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .editor-content {
+    line-height: 1.85;
+  }
+
+  .editor-content h1 {
+    font-size: 22px;
+  }
+
+  .editor-content h2 {
+    font-size: 19px;
+  }
+}
+
+/* 移动端：工具栏按钮触控目标 36px（覆盖本文件 30px 定义） */
+@media (max-width: 768px) {
+  .toolbar-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* 移动端：协同徽标只留状态点，文字省出顶栏空间 */
+@media (max-width: 768px) {
+  .editor-topbar .collab-text {
+    display: none;
+  }
+
+  .editor-topbar .collab-status {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+}
+
+/* 移动端：顶栏进一步收纳（覆盖 EditorTopbar.css 同名规则，本文件加载在后） */
+@media (max-width: 768px) {
+  .editor-topbar {
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .editor-topbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor-topbar > .ant-btn:first-child {
+    margin-right: 4px;
+  }
+
+  /* 标签管理入口手机端隐藏（抽屉有完整列表入口），省出顶栏空间 */
+  .editor-topbar .editor-tags {
+    display: none;
+  }
+
+  .editor-topbar .editor-topbar-right {
+    gap: 4px;
+  }
+}
+
+/* 移动端：右侧图标按钮 32px、状态点紧凑，顶栏一行放下 */
+@media (max-width: 768px) {
+  .editor-topbar {
+    padding-left: 58px;
+    padding-right: 10px;
+  }
+
+  .editor-topbar .editor-topbar-right .ant-btn {
+    width: 32px;
+    min-width: 32px;
+    padding: 4px;
+  }
+
+  .editor-topbar .collab-status {
+    padding: 3px 6px;
+    gap: 3px;
+  }
+
+  .editor-topbar .collab-dot {
+    width: 8px;
+    height: 8px;
+  }
+}
+
+/* 移动端：顶栏两行式——第一行 汉堡+返回+标题，第二行 操作按钮组 */
+@media (max-width: 768px) {
+  .editor-topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    overflow-x: visible;
+  }
+
+  .editor-topbar .editor-title-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .editor-topbar .editor-topbar-right {
+    order: 5;
+    flex-basis: 100%;
+  }
+}

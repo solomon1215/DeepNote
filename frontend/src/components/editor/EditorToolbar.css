@@ -43,3 +43,22 @@
   background: #e0e0e0;
   margin: 0 4px;
 }
+
+/* ===== 移动端适配（≤768px）：加大触控目标 ===== */
+@media (max-width: 768px) {
+  .editor-toolbar {
+    padding: 6px 8px;
+    row-gap: 4px;
+  }
+
+  .toolbar-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+
+  .toolbar-divider {
+    height: 18px;
+    margin: 0 2px;
+  }
+}

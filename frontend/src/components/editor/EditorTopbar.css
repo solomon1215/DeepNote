@@ -94,3 +94,24 @@
 [data-theme="dark"] .editor-title-input::placeholder {
   color: var(--text-muted);
 }
+
+/* ===== 移动端适配（≤768px）：收紧间距防溢出 ===== */
+@media (max-width: 768px) {
+  .editor-topbar {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .editor-topbar > button,
+  .editor-topbar .ant-btn {
+    flex-shrink: 0;
+  }
+
+  .editor-title-input {
+    min-width: 0;
+  }
+
+  .editor-tags {
+    display: none;
+  }
+}

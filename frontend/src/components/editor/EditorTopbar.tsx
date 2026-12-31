@@ -14,6 +14,7 @@ import {
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { MenuProps } from 'antd';
+import useIsMobile from '../../hooks/useIsMobile';
 import './EditorTopbar.css';
 
 interface EditorTopbarProps {
@@ -58,6 +59,7 @@ export default function EditorTopbar({
   extra,
 }: EditorTopbarProps) {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
 
   const exportMenuItems: MenuProps['items'] = [];
   if (exportMode === 'spreadsheet') {
@@ -136,7 +138,8 @@ export default function EditorTopbar({
             onClick={onSave}
             loading={saving}
           >
-            {t('editor.save')}
+            {/* 移动端顶栏空间有限，保存改为纯图标 */}
+            {isMobile ? null : t('editor.save')}
           </Button>
         )}
       </div>

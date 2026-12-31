@@ -234,3 +234,14 @@
 [data-theme='dark'] .public-share-error h2 {
   color: #cbd5e0;
 }
+
+/* ===== 移动端适配（≤768px）===== */
+@media (max-width: 768px) {
+  .public-share-header {
+    padding: 10px 14px;
+  }
+
+  .public-share-main {
+    padding: 20px 14px calc(48px + env(safe-area-inset-bottom));
+  }
+}
