@@ -1,7 +1,7 @@
-/* 侧边栏文件夹树：复用侧边栏深蓝底配色 */
+/* 侧边栏文件夹树：匹配浅色侧边栏既有配色（导航项 #1e3a5f / #a0aec0 / #f8f9fa） */
 .folder-tree-section {
   padding: 4px 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid #e9ecef;
   margin-top: 6px;
 }
 
@@ -15,37 +15,40 @@
 .folder-tree-title {
   font-size: 11px;
   letter-spacing: 0.05em;
-  color: rgba(255, 255, 255, 0.45);
+  color: #a0aec0;
+  font-weight: 600;
 }
 
 .folder-tree-add {
-  color: rgba(255, 255, 255, 0.55);
+  color: #a0aec0;
   cursor: pointer;
   font-size: 12px;
   padding: 2px 4px;
   border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .folder-tree-add:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  color: #1e3a5f;
+  background: #f8f9fa;
 }
 
 .folder-tree-empty {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.4);
+  font-size: 12px;
+  color: #a0aec0;
   padding: 6px 8px;
   cursor: pointer;
   border-radius: 6px;
 }
 
 .folder-tree-empty:hover {
-  color: rgba(255, 255, 255, 0.8);
-  background: rgba(255, 255, 255, 0.08);
+  color: #1e3a5f;
+  background: #f8f9fa;
 }
 
 .folder-tree-body {
-  max-height: 220px;
+  max-height: 200px;
   overflow-y: auto;
 }
 
@@ -54,7 +57,7 @@
 }
 
 .folder-tree-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(45, 55, 72, 0.2);
   border-radius: 2px;
 }
 
@@ -65,25 +68,26 @@
   padding: 5px 8px;
   border-radius: 6px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.75);
+  color: #4a5568;
   cursor: pointer;
   user-select: none;
 }
 
 .folder-tree-row:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: #f8f9fa;
+  color: #2d3748;
 }
 
 .folder-tree-row.active {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  background: rgba(30, 58, 95, 0.08);
+  color: #1e3a5f;
   font-weight: 600;
 }
 
 .folder-caret {
   width: 0;
   height: 0;
-  border-left: 4px solid rgba(255, 255, 255, 0.5);
+  border-left: 4px solid rgba(74, 85, 104, 0.6);
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
   transition: transform 0.15s;
@@ -100,7 +104,7 @@
 
 .folder-icon {
   font-size: 13px;
-  color: #ffc96b;
+  color: #f6a623;
   flex-shrink: 0;
 }
 
@@ -113,7 +117,7 @@
 
 .folder-more {
   display: none;
-  color: rgba(255, 255, 255, 0.5);
+  color: #a0aec0;
   font-size: 12px;
   padding: 0 2px;
   border-radius: 4px;
@@ -124,6 +128,6 @@
 }
 
 .folder-more:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.15);
+  color: #1e3a5f;
+  background: rgba(30, 58, 95, 0.08);
 }
