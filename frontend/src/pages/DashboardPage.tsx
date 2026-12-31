@@ -1,6 +1,6 @@
 import React from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { Button, Tag, Spin, Empty, Dropdown, Modal, message, Pagination } from 'antd';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Button, Tag, Spin, Empty, Dropdown, Modal, message, Pagination, Input } from 'antd';
 import {
   FileAddOutlined,
   AppstoreOutlined,
@@ -16,10 +16,16 @@ import {
   ExclamationCircleOutlined,
   InboxOutlined,
   UndoOutlined,
+  FolderOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useGetNotesQuery, useGetFavoriteNotesQuery, useGetCollaboratedNotesQuery, useGetArchivedNotesQuery, useGetTrashNotesQuery, useCreateNoteMutation, useDeleteNoteMutation, useToggleFavoriteMutation, useTogglePinnedMutation, useToggleArchiveMutation, useRestoreNoteMutation, usePermanentDeleteNoteMutation } from '../store/api/notesApi';
+import { useGetNotesQuery, useGetFavoriteNotesQuery, useGetCollaboratedNotesQuery, useGetArchivedNotesQuery, useGetTrashNotesQuery, useCreateNoteMutation, useDeleteNoteMutation, useToggleFavoriteMutation, useTogglePinnedMutation, useToggleArchiveMutation, useRestoreNoteMutation, usePermanentDeleteNoteMutation, useMoveNoteToFolderMutation } from '../store/api/notesApi';
+import { useGetFoldersQuery, useCreateFolderMutation } from '../store/api/foldersApi';
+import type { Note } from '../store/api/notesApi';
+import type { Folder } from '../store/api/foldersApi';
 import TemplateDrawer from '../components/templates/TemplateDrawer';
+import MoveNoteModal from '../components/notes/MoveNoteModal';
+import '../components/notes/MoveNoteModal.css';
 import { onIdle, prefetchNoteEditor, prefetchSpreadsheetEditor } from '../utils/prefetchModules';
 import './DashboardPage.css';
 
@@ -32,12 +38,36 @@ const DashboardPage: React.FC = () => {
   const location = useLocation();
   const [filter, setFilter] = React.useState('edited');
   const [templateDrawerOpen, setTemplateDrawerOpen] = React.useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [moveNoteTarget, setMoveNoteTarget] = React.useState<Note | null>(null);
+  const [breadcrumbCreateOpen, setBreadcrumbCreateOpen] = React.useState(false);
+  const [breadcrumbName, setBreadcrumbName] = React.useState('');
   const currentUserId = JSON.parse(localStorage.getItem('notebook-user') || '{}').id;
 
   const isFavoritesPage = location.pathname === '/favorites';
   const isCollaboratePage = location.pathname === '/collaborate';
   const isArchivePage = location.pathname === '/archive';
   const isTrashPage = location.pathname === '/trash';
+
+  // 文件夹视图：/?folder=<id>；仅首页支持
+  const activeFolderId = Number(searchParams.get('folder')) || null;
+  const isFolderView = !isFavoritesPage && !isCollaboratePage && !isArchivePage && !isTrashPage && activeFolderId != null;
+
+  const { data: folders = [] } = useGetFoldersQuery();
+  const folderById = React.useMemo(() => new Map(folders.map((f: Folder) => [f.id, f])), [folders]);
+  // 面包屑路径：从当前文件夹向上回溯
+  const folderPath = React.useMemo(() => {
+    const path: Folder[] = [];
+    let cursor = activeFolderId;
+    let guard = 0;
+    while (cursor != null && guard++ < 15) {
+      const f = folderById.get(cursor);
+      if (!f) break;
+      path.unshift(f);
+      cursor = f.parentId;
+    }
+    return path;
+  }, [activeFolderId, folderById]);
 
   const skipAll = isFavoritesPage || isCollaboratePage || isArchivePage || isTrashPage;
   const [page, setPage] = React.useState(1);
@@ -55,11 +85,17 @@ const DashboardPage: React.FC = () => {
   const { data: collabPage, isLoading: loadingCollab } = useGetCollaboratedNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isCollaboratePage });
   const { data: archivePage, isLoading: loadingArchive } = useGetArchivedNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isArchivePage });
   const { data: trashPage, isLoading: loadingTrash } = useGetTrashNotesQuery({ page, size: PAGE_SIZE }, { ...queryOptions, skip: !isTrashPage });
+  // 文件夹视图独立查询（仅本人笔记，按文件夹过滤；排序固定按最近编辑）
+  const { data: folderPage, isLoading: loadingFolder } = useGetNotesQuery(
+    { page, size: PAGE_SIZE, sort: 'updated', folderId: activeFolderId! },
+    { ...queryOptions, skip: !isFolderView }
+  );
 
   const activePageData = isFavoritesPage ? favoritePage
     : isCollaboratePage ? collabPage
     : isArchivePage ? archivePage
     : isTrashPage ? trashPage
+    : isFolderView ? folderPage
     : filter === 'favorites' ? favoritePage
     : allNotesPage;
   const notes = activePageData?.items ?? [];
@@ -68,6 +104,7 @@ const DashboardPage: React.FC = () => {
     : isCollaboratePage ? loadingCollab
     : isArchivePage ? loadingArchive
     : isTrashPage ? loadingTrash
+    : isFolderView ? loadingFolder
     : filter === 'favorites' ? loadingFav
     : loadingAll;
 
@@ -93,6 +130,8 @@ const DashboardPage: React.FC = () => {
   const [toggleArchive] = useToggleArchiveMutation();
   const [restoreNote] = useRestoreNoteMutation();
   const [permanentDeleteNote] = usePermanentDeleteNoteMutation();
+  const [moveNoteToFolder] = useMoveNoteToFolderMutation();
+  const [createFolderInBreadcrumb] = useCreateFolderMutation();
 
   const quickActions = [
     {
@@ -103,7 +142,7 @@ const DashboardPage: React.FC = () => {
       color: '#1E3A5F',
       onClick: async () => {
         try {
-          const note = await createNote({ title: t('home.noTitleNote'), content: '', noteType: 'richtext' }).unwrap();
+          const note = await createNote({ title: t('home.noTitleNote'), content: '', noteType: 'richtext', folderId: activeFolderId ?? undefined }).unwrap();
           navigate(`/editor/${note.id}`);
         } catch {
           // error handled by RTK
@@ -118,7 +157,7 @@ const DashboardPage: React.FC = () => {
       color: '#4CAF50',
       onClick: async () => {
         try {
-          const note = await createNote({ title: '无标题表格', content: '', noteType: 'spreadsheet' }).unwrap();
+          const note = await createNote({ title: '无标题表格', content: '', noteType: 'spreadsheet', folderId: activeFolderId ?? undefined }).unwrap();
           navigate(`/editor/${note.id}`);
         } catch {
           // error handled by RTK
@@ -150,6 +189,10 @@ const DashboardPage: React.FC = () => {
   };
 
   const getPageTitle = () => {
+    if (isFolderView) {
+      const current = activeFolderId != null ? folderById.get(activeFolderId) : null;
+      return `${t('folder.title')}：${current?.name ?? ''}`;
+    }
     if (isFavoritesPage) return t('nav.favorites');
     if (isCollaboratePage) return t('nav.collaborate');
     if (isArchivePage) return t('nav.archive');
@@ -157,6 +200,25 @@ const DashboardPage: React.FC = () => {
     return filter === 'favorites' ? t('home.filterFavorites')
       : filter === 'all' ? t('home.filterAll')
       : t('home.filterEdited');
+  };
+
+  const navigateToFolder = (folderId: number | null) => {
+    setPage(1);
+    if (folderId == null) setSearchParams({}, { replace: false });
+    else setSearchParams({ folder: String(folderId) }, { replace: false });
+  };
+
+  const handleBreadcrumbCreate = async () => {
+    const name = breadcrumbName.trim();
+    if (!name || activeFolderId == null) return;
+    try {
+      await createFolderInBreadcrumb({ name, parentId: activeFolderId }).unwrap();
+      message.success(t('folder.createSuccess'));
+      setBreadcrumbCreateOpen(false);
+      setBreadcrumbName('');
+    } catch (err: any) {
+      message.error(typeof err?.data === 'string' ? err.data : t('folder.error'));
+    }
   };
 
   return (
@@ -187,7 +249,25 @@ const DashboardPage: React.FC = () => {
       <div className="notes-section">
         <div className="notes-section-header">
           <h2>{getPageTitle()}</h2>
-          {!isFavoritesPage && !isCollaboratePage && !isArchivePage && !isTrashPage && (
+          {isFolderView && (
+            <div className="folder-breadcrumb">
+              <a className="crumb-root" onClick={() => navigateToFolder(null)}>{t('folder.allNotes')}</a>
+              {folderPath.map((f) => (
+                <React.Fragment key={f.id}>
+                  <span className="crumb-sep">›</span>
+                  {f.id === activeFolderId ? (
+                    <span className="crumb-cur">{f.name}</span>
+                  ) : (
+                    <a className="crumb-item" onClick={() => navigateToFolder(f.id)}>{f.name}</a>
+                  )}
+                </React.Fragment>
+              ))}
+              <a className="crumb-new" onClick={() => { setBreadcrumbCreateOpen(true); setBreadcrumbName(''); }}>
+                ＋ {t('folder.newSub')}
+              </a>
+            </div>
+          )}
+          {!isFavoritesPage && !isCollaboratePage && !isArchivePage && !isTrashPage && !isFolderView && (
             <div className="notes-filter-tabs">
               {filters.map((f) => (
                 <button
@@ -231,6 +311,9 @@ const DashboardPage: React.FC = () => {
                 </span>
                 {!isTrashPage && (
                   <div className="note-row-tags">
+                    {!isFolderView && note.folderId != null && folderById.has(note.folderId) && (
+                      <span className="note-row-path">📁 {folderById.get(note.folderId)!.name}</span>
+                    )}
                     {(note.tags || []).map((tag, i) => (
                       <Tag key={i} color={tag.color} style={{ margin: 0 }}>
                         {tag.name}
@@ -327,6 +410,15 @@ const DashboardPage: React.FC = () => {
                             }
                           },
                         },
+                        {
+                          key: 'move',
+                          icon: <FolderOutlined />,
+                          label: t('folder.moveMenu'),
+                          onClick: (e) => {
+                            e.domEvent.stopPropagation();
+                            setMoveNoteTarget(note);
+                          },
+                        },
                         { type: 'divider' },
                         {
                           key: 'delete',
@@ -387,6 +479,32 @@ const DashboardPage: React.FC = () => {
         open={templateDrawerOpen}
         onClose={() => setTemplateDrawerOpen(false)}
       />
+
+      <MoveNoteModal
+        open={moveNoteTarget != null}
+        note={moveNoteTarget}
+        onClose={() => setMoveNoteTarget(null)}
+      />
+
+      <Modal
+        title={t('folder.newSub')}
+        open={breadcrumbCreateOpen}
+        onOk={handleBreadcrumbCreate}
+        onCancel={() => setBreadcrumbCreateOpen(false)}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
+        okButtonProps={{ disabled: !breadcrumbName.trim() }}
+        destroyOnClose
+      >
+        <Input
+          value={breadcrumbName}
+          onChange={(e) => setBreadcrumbName(e.target.value)}
+          placeholder={t('folder.namePlaceholder')}
+          maxLength={100}
+          onPressEnter={handleBreadcrumbCreate}
+          autoFocus
+        />
+      </Modal>
     </div>
   );
 };

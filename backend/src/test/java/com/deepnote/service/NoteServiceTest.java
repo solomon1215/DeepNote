@@ -44,6 +44,9 @@ class NoteServiceTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock
+    private FolderService folderService;
+
     @InjectMocks
     private NoteService noteService;
 

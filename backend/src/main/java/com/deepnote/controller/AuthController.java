@@ -4,6 +4,7 @@ import com.deepnote.common.Result;
 import com.deepnote.dto.AuthDTO;
 import com.deepnote.security.LoginRateLimiter;
 import com.deepnote.service.AuthService;
+import com.deepnote.service.PasswordResetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,6 +20,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final LoginRateLimiter loginRateLimiter;
+    private final PasswordResetService passwordResetService;
     private final com.deepnote.security.AuthCookieSupport authCookieSupport;
 
     @PostMapping("/login")
@@ -41,6 +43,23 @@ public class AuthController {
         AuthDTO.AuthResponse result = authService.register(request);
         writeCookie(response, authCookieSupport.buildLoginCookie(result.getToken()));
         return Result.ok(result);
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "发起密码重置：发送重置邮件（邮箱不存在时不报错，防止账号枚举）")
+    public Result<Void> forgotPassword(
+            @Valid @RequestBody AuthDTO.ForgotPasswordRequest request,
+            HttpServletRequest httpRequest) {
+        loginRateLimiter.check("pwd:" + httpRequest.getRemoteAddr() + ":" + request.getEmail());
+        passwordResetService.forgotPassword(request.getEmail());
+        return Result.ok();
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "使用邮件链接中的令牌重置密码")
+    public Result<Void> resetPassword(@Valid @RequestBody AuthDTO.ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.getToken(), request.getNewPassword());
+        return Result.ok();
     }
 
     @PostMapping("/logout")

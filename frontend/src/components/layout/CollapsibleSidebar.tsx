@@ -25,6 +25,7 @@ import { toggleSidebar, setLanguage, setTheme } from '../../store/slices/appSlic
 import { useSearchNotesQuery } from '../../store/api/notesApi';
 import HighlightText from '../common/HighlightText';
 import NotificationBell from './NotificationBell';
+import FolderTree from './FolderTree';
 import './CollapsibleSidebar.css';
 
 const CollapsibleSidebar: React.FC = () => {
@@ -221,6 +222,8 @@ const CollapsibleSidebar: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {expanded && <FolderTree />}
 
       <div className="sidebar-bottom">
         {bottomItems.map((item) => (

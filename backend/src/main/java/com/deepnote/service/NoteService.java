@@ -54,6 +54,7 @@ public class NoteService {
     private final CollabNotifier collabNotifier;
     private final FileAssetService fileAssetService;
     private final NotificationService notificationService;
+    private final FolderService folderService;
 
     private volatile int ngramTokenSize = -1;
 
@@ -159,6 +160,25 @@ public class NoteService {
                         : noteMapper.findByUserIdPage(userId, offset, limit));
     }
 
+    /** 文件夹视图：仅作者本人在该文件夹（直接归属）的笔记 */
+    public PageResult<NoteDTO> getFolderNotesPage(Long userId, Long folderId, int page, int size) {
+        return queryPage(userId, page, size,
+                () -> noteMapper.countByFolder(userId, folderId),
+                (offset, limit) -> noteMapper.findByFolderPage(userId, folderId, offset, limit));
+    }
+
+    /** 移动笔记到指定文件夹（null 移回根目录）；仅笔记作者可移动 */
+    public void moveNoteToFolder(Long userId, Long noteId, Long folderId) {
+        Note note = noteMapper.findById(noteId);
+        if (note == null || Boolean.TRUE.equals(note.getIsDeleted())) {
+            throw AppException.notFound("笔记不存在");
+        }
+        if (!note.getAuthorId().equals(userId)) {
+            throw AppException.forbidden("只有笔记作者可以移动笔记");
+        }
+        folderService.moveNoteToFolder(userId, noteId, folderId);
+    }
+
     public PageResult<NoteDTO> getFavoriteNotesPage(Long userId, int page, int size) {
         return queryPage(userId, page, size,
                 () -> noteMapper.countFavoritesByUserId(userId),
@@ -210,12 +230,17 @@ public class NoteService {
         }
 
         String noteType = dto.getNoteType() != null ? dto.getNoteType() : "richtext";
+        // 建到文件夹里：校验目标文件夹属于当前用户（null 表示根目录，不校验）
+        if (dto.getFolderId() != null) {
+            folderService.assertOwnedFolder(userId, dto.getFolderId());
+        }
         Note note = Note.builder()
                 .title(dto.getTitle())
                 .noteType(noteType)
                 .content(dto.getContent())
                 .contentText(PlainTextExtractor.extract(noteType, dto.getContent()))
                 .authorId(userId)
+                .folderId(dto.getFolderId())
                 .build();
 
         noteMapper.insert(note);
@@ -609,6 +634,7 @@ public class NoteService {
         dto.setIsFavorite(Boolean.TRUE.equals(note.getIsFavorite()));
         dto.setIsPinned(Boolean.TRUE.equals(note.getIsPinned()));
         dto.setIsArchived(Boolean.TRUE.equals(note.getIsArchived()));
+        dto.setFolderId(note.getFolderId());
         dto.setCreatedAt(note.getCreatedAt());
         dto.setUpdatedAt(note.getUpdatedAt());
         return dto;

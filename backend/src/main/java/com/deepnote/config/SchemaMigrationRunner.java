@@ -53,6 +53,73 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         ensureTagsUniqueIndex();
         ensureTemplatesSystemIndex();
         ensureCommentsAndNotificationsTables();
+        ensurePasswordResetTokensTable();
+        ensureFoldersTableAndNotesFolderColumn();
+    }
+
+    /**
+     * 文件夹层级：folders 表 + notes.folder_id 列（存量库自动补建）。
+     * notes.folder_id 外键 ON DELETE SET NULL，删除文件夹时其中笔记自动回到根目录。
+     */
+    private void ensureFoldersTableAndNotesFolderColumn() {
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS folders (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    name VARCHAR(100) NOT NULL,
+                    parent_id BIGINT DEFAULT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    INDEX idx_folders_user (user_id, parent_id),
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                    FOREIGN KEY (parent_id) REFERENCES folders(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        if (!hasColumn("notes", "folder_id")) {
+            jdbcTemplate.execute("ALTER TABLE notes ADD COLUMN folder_id BIGINT DEFAULT NULL AFTER is_archived");
+            log.info("已为 notes 增加 folder_id 列");
+        }
+        List<String> fk = jdbcTemplate.queryForList(
+                "SELECT constraint_name FROM information_schema.table_constraints " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND constraint_type = 'FOREIGN KEY' " +
+                        "AND constraint_name = 'fk_notes_folder'",
+                String.class
+        );
+        if (fk.isEmpty()) {
+            jdbcTemplate.execute(
+                    "ALTER TABLE notes ADD CONSTRAINT fk_notes_folder FOREIGN KEY (folder_id) " +
+                            "REFERENCES folders(id) ON DELETE SET NULL"
+            );
+            log.info("已为 notes.folder_id 建立外键 fk_notes_folder(ON DELETE SET NULL)");
+        }
+        List<String> idx = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND index_name = 'idx_author_folder'",
+                String.class
+        );
+        if (idx.isEmpty()) {
+            jdbcTemplate.execute(
+                    "CREATE INDEX idx_author_folder ON notes (author_id, folder_id, is_deleted, is_archived)"
+            );
+            log.info("已为 notes 建立文件夹过滤索引 idx_author_folder(author_id, folder_id, is_deleted, is_archived)");
+        }
+    }
+
+    /** 密码重置令牌表：存量库自动补建（CREATE TABLE IF NOT EXISTS 幂等） */
+    private void ensurePasswordResetTokensTable() {
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    token_hash CHAR(64) NOT NULL,
+                    expires_at DATETIME NOT NULL,
+                    used_at DATETIME DEFAULT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uk_prt_token (token_hash),
+                    INDEX idx_prt_user (user_id, created_at),
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
     }
 
     /** 评论与通知表：存量库自动补建（CREATE TABLE IF NOT EXISTS 幂等） */

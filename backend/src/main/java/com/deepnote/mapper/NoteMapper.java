@@ -28,7 +28,7 @@ public interface NoteMapper {
     long countByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -51,7 +51,7 @@ public interface NoteMapper {
 
     /** 全部笔记 tab：按创建时间倒序，与最近编辑（updated_at）区分 */
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.created_at
             FROM notes n1
@@ -90,7 +90,7 @@ public interface NoteMapper {
     long countFavoritesByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -122,7 +122,7 @@ public interface NoteMapper {
     long countCollaboratedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.created_at, n.updated_at
         FROM note_collaborators nc
         INNER JOIN notes n ON n.id = nc.note_id
         LEFT JOIN users u ON n.author_id = u.id
@@ -152,7 +152,7 @@ public interface NoteMapper {
     long countArchivedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -191,7 +191,7 @@ public interface NoteMapper {
     long countDeletedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.deleted_at
             FROM notes n1
@@ -213,14 +213,14 @@ public interface NoteMapper {
     List<Note> findDeletedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.share_token, n.share_enabled, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.share_token, n.share_enabled, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE n.id = #{id}
     """)
     Note findById(Long id);
 
-    @Insert("INSERT INTO notes (title, note_type, content, content_text, author_id, created_at, updated_at) VALUES (#{title}, #{noteType}, #{content}, #{contentText}, #{authorId}, NOW(), NOW())")
+    @Insert("INSERT INTO notes (title, note_type, content, content_text, author_id, folder_id, created_at, updated_at) VALUES (#{title}, #{noteType}, #{content}, #{contentText}, #{authorId}, #{folderId}, NOW(), NOW())")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Note note);
 
@@ -410,4 +410,31 @@ public interface NoteMapper {
 
     @Select("SELECT @@global.ngram_token_size")
     Integer getNgramTokenSize();
+
+    /** 文件夹视图：仅作者本人的笔记按文件夹过滤（协作者的笔记归在原作者文件夹，不参与本视图） */
+    @Select("""
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.created_at, n.updated_at
+        FROM notes n
+        LEFT JOIN users u ON n.author_id = u.id
+        WHERE n.author_id = #{userId}
+          AND n.folder_id = #{folderId}
+          AND n.is_archived = 0 AND n.is_deleted = 0
+        ORDER BY n.is_pinned DESC, n.updated_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    """)
+    List<Note> findByFolderPage(@Param("userId") Long userId, @Param("folderId") Long folderId,
+                                @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("""
+        SELECT COUNT(*)
+        FROM notes n
+        WHERE n.author_id = #{userId}
+          AND n.folder_id = #{folderId}
+          AND n.is_archived = 0 AND n.is_deleted = 0
+    """)
+    long countByFolder(@Param("userId") Long userId, @Param("folderId") Long folderId);
+
+    /** 移动笔记到文件夹：folderId 为 NULL 表示移回根目录 */
+    @Update("UPDATE notes SET folder_id = #{folderId}, updated_at = NOW() WHERE id = #{id}")
+    int updateFolder(@Param("id") Long id, @Param("folderId") Long folderId);
 }

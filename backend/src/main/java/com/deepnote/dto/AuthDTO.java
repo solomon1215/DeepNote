@@ -42,6 +42,28 @@ public class AuthDTO {
     }
 
     @Data
+    @Schema(description = "忘记密码请求")
+    public static class ForgotPasswordRequest {
+        @NotBlank(message = "邮箱不能为空")
+        @Email(message = "邮箱格式不正确")
+        @Schema(description = "注册邮箱", example = "test@example.com")
+        private String email;
+    }
+
+    @Data
+    @Schema(description = "重置密码请求")
+    public static class ResetPasswordRequest {
+        @NotBlank(message = "重置令牌不能为空")
+        @Schema(description = "邮件链接中的重置令牌")
+        private String token;
+
+        @NotBlank(message = "密码不能为空")
+        @Size(min = 6, message = "密码长度不能小于6位")
+        @Schema(description = "新密码", example = "123456")
+        private String newPassword;
+    }
+
+    @Data
     @Schema(description = "认证响应")
     public static class AuthResponse {
         @Schema(description = "JWT Token")

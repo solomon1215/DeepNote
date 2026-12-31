@@ -19,6 +19,7 @@ export interface Note {
   relevanceScore?: number;
   shareEnabled?: boolean;
   shareToken?: string;
+  folderId?: number | null;
 }
 
 export interface NotePage {
@@ -36,6 +37,7 @@ export interface NotePageParams {
 
 export interface GetNotesParams extends NotePageParams {
   sort?: 'updated' | 'created';
+  folderId?: number;
 }
 
 export interface SearchNotesParams extends NotePageParams {
@@ -58,7 +60,12 @@ export const notesApi = createApi({
     getNotes: builder.query<NotePage, GetNotesParams | void>({
       query: (params) => ({
         url: '/notes',
-        params: { page: params?.page ?? 1, size: params?.size ?? 20, sort: params?.sort ?? 'updated' },
+        params: {
+          page: params?.page ?? 1,
+          size: params?.size ?? 20,
+          sort: params?.sort ?? 'updated',
+          ...(params?.folderId ? { folderId: params.folderId } : {}),
+        },
       }),
       providesTags: ['Notes'],
     }),
@@ -89,6 +96,14 @@ export const notesApi = createApi({
     updateShareSettings: builder.mutation<Note, { id: number; enabled: boolean }>({
       query: ({ id, enabled }) => ({ url: `/notes/${id}/share`, method: 'PUT', body: { enabled } }),
       invalidatesTags: (_r, _e, { id }) => ['Notes', { type: 'Notes', id }],
+    }),
+    moveNoteToFolder: builder.mutation<Note, { id: number; folderId: number | null }>({
+      query: ({ id, folderId }) => ({
+        url: `/notes/${id}/folder`,
+        method: 'PUT',
+        body: { folderId },
+      }),
+      invalidatesTags: ['Notes'],
     }),
     getFavoriteNotes: builder.query<NotePage, NotePageParams | void>({
       query: (params) => ({
@@ -176,6 +191,7 @@ export const {
   useToggleFavoriteMutation,
   useTogglePinnedMutation,
   useUpdateShareSettingsMutation,
+  useMoveNoteToFolderMutation,
   useGetFavoriteNotesQuery,
   useGetCollaboratedNotesQuery,
   useGetArchivedNotesQuery,

@@ -63,6 +63,17 @@ app:
   collab:
     admin-url: ${COLLAB_ADMIN_URL:http://127.0.0.1:1235}
     internal-token: ${COLLAB_INTERNAL_TOKEN:}
+  mail:
+    # 邮件服务商切换：aliyun=阿里云邮件推送；logging=仅打日志（开发默认）
+    provider: ${MAIL_PROVIDER:logging}
+    from: ${MAIL_FROM:}
+    from-alias: ${MAIL_FROM_ALIAS:DeepNote}
+    frontend-url: ${FRONTEND_URL:http://localhost:3000}
+    reset-token-ttl-minutes: ${RESET_TOKEN_TTL_MINUTES:30}
+    aliyun:
+      region: ${ALIYUN_DM_REGION:cn-hangzhou}
+      access-key-id: ${ALIYUN_ACCESS_KEY_ID:}
+      access-key-secret: ${ALIYUN_ACCESS_KEY_SECRET:}
 
 springdoc:
   swagger-ui:
