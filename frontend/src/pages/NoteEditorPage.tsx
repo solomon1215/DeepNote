@@ -22,6 +22,7 @@ import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
 import EditorTopbar from '../components/editor/EditorTopbar';
 import ShareModal from '../components/share/ShareModal';
+import CommentButton from '../components/comments/CommentButton';
 import { exportAsMarkdown, exportAsPdf } from '../utils/exportUtils';
 import { uploadImageFile } from '../utils/imageUpload';
 import { importFromMarkdown } from '../utils/importUtils';
@@ -463,24 +464,27 @@ const NoteEditorPage: React.FC = () => {
           },
         ]}
         extra={
-          <div className="collab-status">
-            <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
-            <span className="collab-text">
-              {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
-            </span>
-            <div className="collab-avatars">
-              {onlineUsers.map((user, index) => (
-                <img
-                  key={user.username}
-                  src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`}
-                  alt={user.username}
-                  className="collab-avatar-stacked"
-                  title={user.username}
-                  style={{ zIndex: onlineUsers.length - index }}
-                />
-              ))}
+          <>
+            <CommentButton noteId={isNew ? 0 : Number(noteId)} canComment={!isReadOnly} authorName={note?.authorName} />
+            <div className="collab-status">
+              <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
+              <span className="collab-text">
+                {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
+              </span>
+              <div className="collab-avatars">
+                {onlineUsers.map((user, index) => (
+                  <img
+                    key={user.username}
+                    src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`}
+                    alt={user.username}
+                    className="collab-avatar-stacked"
+                    title={user.username}
+                    style={{ zIndex: onlineUsers.length - index }}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          </>
         }
       >
         {noteTags.map(tag => (

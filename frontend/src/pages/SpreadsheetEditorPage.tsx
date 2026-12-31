@@ -13,6 +13,7 @@ import {
 } from '../collab/yjsSheet';
 import { attachUniverSheetCursors } from '../collab/yjsSheetCursors';
 import EditorTopbar from '../components/editor/EditorTopbar';
+import CommentButton from '../components/comments/CommentButton';
 import ShareModal from '../components/share/ShareModal';
 import VersionHistoryModal from '../components/version/VersionHistoryModal';
 import { useCreateVersionMutation } from '../store/api/versionsApi';
@@ -307,6 +308,7 @@ export default function SpreadsheetEditorPage() {
           exportSpreadsheetAsPdf(getExportTitle(), getExportSnapshot(), getExportValueResolver()).catch(() => message.error('导出 PDF 失败'));
         }}
         titlePlaceholder="无标题表格"
+        extra={<CommentButton noteId={noteId ? Number(noteId) : 0} canComment={!isReadOnly} authorName={note?.authorName} />}
       />
 
       <div className="spreadsheet-body">

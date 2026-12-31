@@ -10,6 +10,7 @@ import com.deepnote.mapper.UserMapper;
 import com.deepnote.model.Note;
 import com.deepnote.model.NotePermissionRow;
 import com.deepnote.model.NoteTagRow;
+import com.deepnote.model.Notification;
 import com.deepnote.model.Tag;
 import com.deepnote.model.User;
 import com.deepnote.util.PlainTextExtractor;
@@ -52,6 +53,7 @@ public class NoteService {
     private final UserMapper userMapper;
     private final CollabNotifier collabNotifier;
     private final FileAssetService fileAssetService;
+    private final NotificationService notificationService;
 
     private volatile int ngramTokenSize = -1;
 
@@ -473,6 +475,7 @@ public class NoteService {
             throw AppException.badRequest("用户已是协作者");
         }
         noteMapper.insertCollaborator(noteId, user.getId(), normalized);
+        notificationService.create(user.getId(), requesterId, Notification.TYPE_COLLAB_INVITE, noteId, note.getTitle());
         return getNote(noteId, requesterId);
     }
 
