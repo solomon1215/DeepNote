@@ -27,4 +27,7 @@ public interface UserMapper {
 
     @Update("UPDATE users SET password = #{password}, updated_at = NOW() WHERE id = #{id}")
     int updatePassword(@Param("id") Long id, @Param("password") String password);
+
+    @Update("UPDATE users SET avatar = #{avatar}, updated_at = NOW() WHERE id = #{id}")
+    int updateAvatar(@Param("id") Long id, @Param("avatar") String avatar);
 }

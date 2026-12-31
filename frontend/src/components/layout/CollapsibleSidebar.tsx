@@ -18,11 +18,13 @@ import {
   MailOutlined,
   BulbOutlined,
   BulbFilled,
+  CameraOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { toggleSidebar, setLanguage, setTheme } from '../../store/slices/appSlice';
 import { useSearchNotesQuery } from '../../store/api/notesApi';
+import { useUploadAvatarMutation, useRemoveAvatarMutation } from '../../store/api/authApi';
 import HighlightText from '../common/HighlightText';
 import NotificationBell from './NotificationBell';
 import FolderTree from './FolderTree';
@@ -41,8 +43,54 @@ const CollapsibleSidebar: React.FC = () => {
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [activeSearchIndex, setActiveSearchIndex] = useState(-1);
+  const [avatar, setAvatar] = useState<string | null>(user.avatar ?? null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  const [uploadAvatar, { isLoading: uploadingAvatar }] = useUploadAvatarMutation();
+  const [removeAvatarMutation, { isLoading: removingAvatar }] = useRemoveAvatarMutation();
+
+  const persistUserAvatar = (url: string | null) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('notebook-user') || '{}');
+      stored.avatar = url;
+      localStorage.setItem('notebook-user', JSON.stringify(stored));
+    } catch { /* 忽略解析失败 */ }
+    setAvatar(url);
+  };
+
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|gif|webp)$/.test(file.type)) {
+      message.error(t('avatar.badType'));
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      message.error(t('avatar.tooLarge'));
+      return;
+    }
+    try {
+      const res = await uploadAvatar(file).unwrap();
+      persistUserAvatar(res.avatar ?? null);
+      message.success(t('avatar.changeSuccess'));
+    } catch (err: any) {
+      message.error(typeof err?.data === 'string' ? err.data : t('avatar.error'));
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    try {
+      await removeAvatarMutation().unwrap();
+      persistUserAvatar(null);
+      message.success(t('avatar.removeSuccess'));
+    } catch (err: any) {
+      message.error(typeof err?.data === 'string' ? err.data : t('avatar.error'));
+    }
+  };
+
 
   const { data: searchPage, isFetching: searching } = useSearchNotesQuery(
     { keyword: debouncedKeyword, page: 1, size: 8 },
@@ -132,9 +180,24 @@ const CollapsibleSidebar: React.FC = () => {
         <MailOutlined /> {user.email || ''}
       </div>
       <div className="popup-divider" />
+      <button className="popup-logout-btn" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar}>
+        <CameraOutlined /> {t('avatar.change')}
+      </button>
+      {avatar && (
+        <button className="popup-logout-btn" onClick={handleRemoveAvatar} disabled={removingAvatar}>
+          <DeleteOutlined /> {t('avatar.remove')}
+        </button>
+      )}
       <button className="popup-logout-btn" onClick={handleLogout}>
         <LogoutOutlined /> {t('sidebar.logout')}
       </button>
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        style={{ display: 'none' }}
+        onChange={handleAvatarFileChange}
+      />
     </div>
   );
 
@@ -248,8 +311,8 @@ const CollapsibleSidebar: React.FC = () => {
           <NotificationBell />
           <Popover content={avatarContent} trigger="hover" placement="topRight" overlayClassName="user-profile-overlay">
             <div className="sidebar-avatar">
-              {user.avatar ? (
-                <img src={user.avatar} alt={user.username || 'User'} />
+              {avatar ? (
+                <img src={avatar} alt={user.username || 'User'} />
               ) : (
                 <div className="sidebar-avatar-placeholder">
                   {(user.username || 'U').charAt(0).toUpperCase()}

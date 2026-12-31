@@ -32,6 +32,18 @@ export const authApi = createApi({
       query: (body) => ({ url: '/user/profile', method: 'PUT', body }),
       invalidatesTags: ['User'],
     }),
+    uploadAvatar: builder.mutation<UserProfile, File>({
+      query: (file) => {
+        const body = new FormData();
+        body.append('file', file);
+        return { url: '/user/avatar', method: 'POST', body };
+      },
+      invalidatesTags: ['User'],
+    }),
+    removeAvatar: builder.mutation<UserProfile, void>({
+      query: () => ({ url: '/user/avatar', method: 'DELETE' }),
+      invalidatesTags: ['User'],
+    }),
     changePassword: builder.mutation<void, { oldPassword: string; newPassword: string }>({
       query: (body) => ({ url: '/user/password', method: 'PUT', body }),
     }),
@@ -49,6 +61,8 @@ export const {
   useRegisterMutation,
   useGetProfileQuery,
   useUpdateProfileMutation,
+  useUploadAvatarMutation,
+  useRemoveAvatarMutation,
   useChangePasswordMutation,
   useForgotPasswordMutation,
   useResetPasswordMutation,
