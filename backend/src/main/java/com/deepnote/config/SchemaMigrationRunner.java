@@ -52,6 +52,38 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         ensureFileAssetsCleanupColumns();
         ensureTagsUniqueIndex();
         ensureTemplatesSystemIndex();
+        ensureCommentsAndNotificationsTables();
+    }
+
+    /** 评论与通知表：存量库自动补建（CREATE TABLE IF NOT EXISTS 幂等） */
+    private void ensureCommentsAndNotificationsTables() {
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS note_comments (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    note_id BIGINT NOT NULL,
+                    user_id BIGINT NOT NULL,
+                    content TEXT NOT NULL,
+                    reply_to_id BIGINT DEFAULT NULL,
+                    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    INDEX idx_comments_note (note_id, is_deleted, id),
+                    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS notifications (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    actor_id BIGINT NOT NULL,
+                    type VARCHAR(32) NOT NULL,
+                    note_id BIGINT DEFAULT NULL,
+                    content VARCHAR(500) DEFAULT '',
+                    is_read TINYINT(1) NOT NULL DEFAULT 0,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_notifications_user (user_id, is_read, id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
     }
 
     /** notes 置顶与公开分享列：is_pinned / share_token / share_enabled 及 share_token 唯一索引 */

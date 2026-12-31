@@ -24,6 +24,7 @@ import { useAppDispatch, useAppSelector } from '../../store';
 import { toggleSidebar, setLanguage, setTheme } from '../../store/slices/appSlice';
 import { useSearchNotesQuery } from '../../store/api/notesApi';
 import HighlightText from '../common/HighlightText';
+import NotificationBell from './NotificationBell';
 import './CollapsibleSidebar.css';
 
 const CollapsibleSidebar: React.FC = () => {
@@ -241,6 +242,7 @@ const CollapsibleSidebar: React.FC = () => {
           <button className={`theme-toggle-btn ${theme}`} title={t('sidebar.switchTheme')} onClick={toggleTheme}>
             {theme === 'light' ? <BulbOutlined /> : <BulbFilled />}
           </button>
+          <NotificationBell />
           <Popover content={avatarContent} trigger="hover" placement="topRight" overlayClassName="user-profile-overlay">
             <div className="sidebar-avatar">
               {user.avatar ? (
