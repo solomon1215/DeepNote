@@ -1,0 +1,278 @@
+.writing-stats {
+  padding: 26px 30px;
+  max-width: 1080px;
+  margin: 0 auto;
+  overflow-y: auto;
+}
+
+.stats-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+}
+
+.stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.stats-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #2d3748;
+}
+
+.stats-sub {
+  font-size: 13px;
+  color: #718096;
+  margin-top: 4px;
+}
+
+/* 概览卡片 */
+.stat-cards {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  flex: 1;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #718096;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(30, 58, 95, 0.08);
+  color: #1e3a5f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: #1e3a5f;
+  margin-top: 8px;
+}
+
+.stat-value small {
+  font-size: 13px;
+  font-weight: 500;
+  color: #718096;
+}
+
+.stat-delta {
+  font-size: 12px;
+  margin-top: 6px;
+  color: #38a169;
+}
+
+.stat-delta.gray {
+  color: #718096;
+}
+
+/* 面板 */
+.stats-row {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.row-1 {
+  grid-template-columns: 1.9fr 1fr;
+}
+
+.row-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 960px) {
+  .row-1,
+  .row-2 {
+    grid-template-columns: 1fr;
+  }
+  .stat-cards {
+    flex-wrap: wrap;
+  }
+  .stat-card {
+    flex: 1 1 45%;
+  }
+}
+
+.stats-panel {
+  background: #fff;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
+  padding: 18px 20px;
+  min-width: 0;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.panel-head h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #2d3748;
+}
+
+.panel-tip {
+  font-size: 12px;
+  color: #a0aec0;
+}
+
+.chart-note {
+  font-size: 12px;
+  color: #718096;
+  margin-top: 8px;
+}
+
+/* 热力图 */
+.heatmap-wrap {
+  margin-top: 8px;
+}
+
+.heatmap-wrap svg {
+  width: 100%;
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 12px;
+  color: #718096;
+  margin-top: 10px;
+}
+
+.heatmap-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+/* 标签条形图 */
+.bar-list {
+  margin-top: 4px;
+}
+
+.bl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.bl-name {
+  width: 84px;
+  font-size: 13px;
+  color: #4a5568;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bl-track {
+  flex: 1;
+  height: 10px;
+  background: #f1f3f5;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.bl-fill {
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #8fb0d4, #1e3a5f);
+  transition: width 0.3s ease;
+}
+
+.bl-val {
+  width: 34px;
+  font-size: 12px;
+  color: #718096;
+}
+
+/* Top 笔记列表 */
+.top-list {
+  margin-top: 2px;
+}
+
+.tl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid #f1f3f5;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tl-row:last-child {
+  border-bottom: none;
+}
+
+.tl-row:hover .tl-name {
+  color: #1e3a5f;
+}
+
+.tl-rank {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: rgba(30, 58, 95, 0.08);
+  color: #1e3a5f;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tl-name {
+  flex: 1;
+  color: #2d3748;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-meta {
+  color: #718096;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.empty-hint {
+  padding: 32px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #a0aec0;
+}

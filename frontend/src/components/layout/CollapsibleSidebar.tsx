@@ -4,6 +4,7 @@ import { Input, Spin, Popover, Button, message } from 'antd';
 import {
   HomeOutlined,
   StarOutlined,
+  BarChartOutlined,
   TeamOutlined,
   InboxOutlined,
   DeleteOutlined,
@@ -206,6 +207,7 @@ const CollapsibleSidebar: React.FC = () => {
     { key: '/favorites', icon: <StarOutlined />, label: t('nav.favorites') },
     { key: '/collaborate', icon: <TeamOutlined />, label: t('nav.collaborate') },
     { key: '/archive', icon: <InboxOutlined />, label: t('nav.archive') },
+    { key: '/stats', icon: <BarChartOutlined />, label: t('nav.stats') },
     { key: '/trash', icon: <DeleteOutlined />, label: t('trash.title') },
   ];
 

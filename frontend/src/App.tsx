@@ -18,6 +18,7 @@ const SettingsPage = React.lazy(() => import('./pages/SettingsPage'));
 const PublicSharePage = React.lazy(() => import('./pages/PublicSharePage'));
 const ForgotPasswordPage = React.lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = React.lazy(() => import('./pages/ResetPasswordPage'));
+const WritingStatsPage = React.lazy(() => import('./pages/WritingStatsPage'));
 
 const AntdTheme = {
   token: {
@@ -75,6 +76,7 @@ const App: React.FC = () => {
               <Route path="collaborate" element={<DashboardRoute />} />
               <Route path="archive" element={<DashboardRoute />} />
               <Route path="trash" element={<DashboardRoute />} />
+              <Route path="stats" element={<WritingStatsPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
             <Route
