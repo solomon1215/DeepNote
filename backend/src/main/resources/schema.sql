@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS notes (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_author_list (author_id, is_deleted, is_archived, is_favorite),
+    INDEX idx_trash_expired (is_deleted, deleted_at),
     UNIQUE INDEX uk_notes_share_token (share_token),
     FULLTEXT INDEX ft_notes_text (title, content_text) WITH PARSER ngram,
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE

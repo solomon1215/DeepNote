@@ -637,6 +637,7 @@ public class NoteService {
         dto.setFolderId(note.getFolderId());
         dto.setCreatedAt(note.getCreatedAt());
         dto.setUpdatedAt(note.getUpdatedAt());
+        dto.setDeletedAt(note.getDeletedAt());
         return dto;
     }
 

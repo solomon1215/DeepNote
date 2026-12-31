@@ -60,6 +60,10 @@ app:
     cron: ${FILE_CLEANUP_CRON:0 0 4 * * ?}
     grace-days: ${FILE_CLEANUP_GRACE_DAYS:7}
     batch-size: ${FILE_CLEANUP_BATCH_SIZE:500}
+  trash-cleanup:
+    enabled: ${TRASH_CLEANUP_ENABLED:true}
+    cron: ${TRASH_CLEANUP_CRON:0 30 4 * * ?}
+    retention-days: ${TRASH_RETENTION_DAYS:30}
   collab:
     admin-url: ${COLLAB_ADMIN_URL:http://127.0.0.1:1235}
     internal-token: ${COLLAB_INTERNAL_TOKEN:}

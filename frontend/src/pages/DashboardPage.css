@@ -255,3 +255,20 @@
   padding: 1px 8px;
   white-space: nowrap;
 }
+
+/* 回收站保留期说明 */
+.trash-retention-hint {
+  font-size: 12px;
+  color: #a0aec0;
+  margin-top: 2px;
+}
+
+/* 回收站行剩余天数提示 */
+.note-row-expire {
+  font-size: 11px;
+  color: #e6a23c;
+  background: rgba(230, 162, 60, 0.08);
+  border-radius: 4px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}

@@ -191,7 +191,7 @@ public interface NoteMapper {
     long countDeletedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.folder_id, n.deleted_at, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.deleted_at
             FROM notes n1
@@ -259,6 +259,14 @@ public interface NoteMapper {
 
     @Delete("DELETE FROM notes WHERE id = #{id}")
     int permanentDeleteById(Long id);
+
+    /** 回收站过期查询：软删除且超过保留期的笔记 id（userId 为空时清理全部用户），按删除时间升序分批处理 */
+    @Select("<script>" +
+            "SELECT id FROM notes WHERE is_deleted = 1 AND deleted_at &lt; #{cutoff}" +
+            " <if test='userId != null'> AND author_id = #{userId}</if>" +
+            " ORDER BY deleted_at ASC LIMIT 500" +
+            "</script>")
+    List<Long> findExpiredTrashedIds(@Param("cutoff") java.time.LocalDateTime cutoff, @Param("userId") Long userId);
 
     @Insert("INSERT INTO note_collaborators (note_id, user_id, permission) VALUES (#{noteId}, #{userId}, #{permission})")
     int insertCollaborator(@Param("noteId") Long noteId, @Param("userId") Long userId, @Param("permission") String permission);

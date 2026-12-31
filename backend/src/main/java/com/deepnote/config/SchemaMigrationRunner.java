@@ -55,6 +55,7 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         ensureCommentsAndNotificationsTables();
         ensurePasswordResetTokensTable();
         ensureFoldersTableAndNotesFolderColumn();
+        ensureTrashCleanupIndex();
     }
 
     /**
@@ -432,5 +433,20 @@ public class SchemaMigrationRunner implements ApplicationRunner {
                 indexName
         );
         return !indexes.isEmpty();
+    }
+
+    /** 回收站过期清理索引：(is_deleted, deleted_at)，支撑定时任务的范围扫描 */
+    private void ensureTrashCleanupIndex() {
+        List<String> idx = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND index_name = 'idx_trash_expired'",
+                String.class
+        );
+        if (idx.isEmpty()) {
+            jdbcTemplate.execute(
+                    "CREATE INDEX idx_trash_expired ON notes (is_deleted, deleted_at)"
+            );
+            log.info("已为 notes 建立回收站清理索引 idx_trash_expired(is_deleted, deleted_at)");
+        }
     }
 }

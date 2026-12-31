@@ -61,6 +61,9 @@ public class NoteDTO {
     @Schema(description = "更新时间")
     private LocalDateTime updatedAt;
 
+    @Schema(description = "进入回收站的时间（仅回收站视图返回）")
+    private LocalDateTime deletedAt;
+
     @Schema(description = "搜索结果正文摘要（已剥离 HTML）")
     private String snippet;
 

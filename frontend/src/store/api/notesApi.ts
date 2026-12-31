@@ -13,6 +13,7 @@ export interface Note {
   isArchived: boolean;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
   tags: { id: number; name: string; color: string }[];
   myPermission?: 'OWNER' | 'ADMIN' | 'EDIT' | 'VIEW' | null;
   snippet?: string;

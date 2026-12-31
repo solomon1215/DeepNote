@@ -173,6 +173,12 @@ const DashboardPage: React.FC = () => {
     { key: 'all', label: t('home.filterAll') },
   ];
 
+  // 回收站剩余保留天数（30 天自动清除）
+  const remainDays = (deletedAt: string) => {
+    const diff = 30 - Math.floor((Date.now() - new Date(deletedAt).getTime()) / 86400000);
+    return Math.max(0, Math.min(30, diff));
+  };
+
   const formatTime = (dateStr: string) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
@@ -249,6 +255,9 @@ const DashboardPage: React.FC = () => {
       <div className="notes-section">
         <div className="notes-section-header">
           <h2>{getPageTitle()}</h2>
+          {isTrashPage && (
+            <div className="trash-retention-hint">{t('trash.retentionHint')}</div>
+          )}
           {isFolderView && (
             <div className="folder-breadcrumb">
               <a className="crumb-root" onClick={() => navigateToFolder(null)}>{t('folder.allNotes')}</a>
@@ -321,7 +330,10 @@ const DashboardPage: React.FC = () => {
                     ))}
                   </div>
                 )}
-                <span className="note-row-time">{formatTime(isTrashPage ? (note as any).deletedAt || note.updatedAt : note.updatedAt)}</span>
+                <span className="note-row-time">{formatTime(isTrashPage && note.deletedAt ? note.deletedAt : note.updatedAt)}</span>
+                {isTrashPage && note.deletedAt && (
+                  <span className="note-row-expire">{t('trash.willBeDeleted', { days: remainDays(note.deletedAt) })}</span>
+                )}
                 {isTrashPage ? (
                   <div className="note-row-actions" style={{ display: 'flex', gap: 4 }}>
                     <Button

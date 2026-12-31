@@ -21,6 +21,7 @@ import java.util.Map;
 public class NoteController {
 
     private final NoteService noteService;
+    private final com.deepnote.service.TrashCleanupService trashCleanupService;
 
     @GetMapping
     @Operation(summary = "分页获取笔记列表（可按文件夹过滤）")
@@ -127,6 +128,12 @@ public class NoteController {
     public Result<Void> permanentDeleteNote(@PathVariable Long id, @RequestAttribute Long userId) {
         noteService.permanentDeleteNote(id, userId);
         return Result.ok();
+    }
+
+    @PostMapping("/trash/cleanup-expired")
+    @Operation(summary = "立即清理当前用户超过保留期（默认30天）的回收站笔记")
+    public Result<Integer> cleanupExpiredTrash(@RequestAttribute Long userId) {
+        return Result.ok(trashCleanupService.cleanupExpired(userId));
     }
 
     @PutMapping("/{id}/favorite")

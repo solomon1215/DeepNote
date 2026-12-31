@@ -210,6 +210,7 @@
   "trash.deleteSuccess": "已永久删除",
   "trash.confirmDelete": "确定永久删除？此操作不可恢复",
   "trash.willBeDeleted": "将在 {{days}} 天后自动删除",
+  "trash.retentionHint": "回收站内容保留 30 天，到期自动彻底删除",
   "trash.empty": "回收站为空",
   "comments.title": "评论",
   "comments.empty": "还没有评论",

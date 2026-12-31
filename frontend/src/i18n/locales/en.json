@@ -210,6 +210,7 @@
   "trash.deleteSuccess": "Permanently deleted",
   "trash.confirmDelete": "Delete permanently? This cannot be undone",
   "trash.willBeDeleted": "Auto-deleted in {{days}} days",
+  "trash.retentionHint": "Trash is kept for 30 days, then permanently deleted automatically",
   "trash.empty": "Trash is empty",
   "comments.title": "Comments",
   "comments.empty": "No comments yet",
