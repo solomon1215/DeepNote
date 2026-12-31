@@ -439,6 +439,76 @@ export function attachUniverYjsAdapter({
     return { workbook, sheet, unitId: workbook.getId(), subUnitId: sheet.getSheetId() };
   };
 
+  // 公式单元格的缓存计算值同步：Univer 输入公式时命令只携带 f，
+  // 计算结果不经过 SetRangeValues 命令，需要延迟从 Univer 回读并写回 Yjs，
+  // 否则导出（Excel/PDF）只能拿到公式文本而不是计算结果。
+  const pendingValueSync = new Map<string, number>();
+  let valueSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const syncComputedValues = () => {
+    valueSyncTimer = null;
+    if (pendingValueSync.size === 0) return;
+    const target = getTarget();
+    if (!target) {
+      pendingValueSync.clear();
+      return;
+    }
+    const { sheet } = target;
+    const rowIds = orderedIds(rows);
+    const colIds = orderedIds(cols);
+    const rowIndex = new Map(rowIds.map((id, i) => [id, i]));
+    const colIndex = new Map(colIds.map((id, i) => [id, i]));
+
+    const updates: Array<{ cellMap: Y.Map<any>; value: unknown }> = [];
+    const retries: string[] = [];
+    for (const [key, attempt] of Array.from(pendingValueSync.entries())) {
+      pendingValueSync.delete(key);
+      const sep = key.indexOf(':');
+      if (sep < 0) continue;
+      const r = rowIndex.get(key.slice(0, sep));
+      const c = colIndex.get(key.slice(sep + 1));
+      if (r === undefined || c === undefined) continue;
+      const cellMap = cells.get(key);
+      if (!cellMap || !cellMap.get('f')) continue;
+      let value: unknown = null;
+      try {
+        const range = sheet.getRange(r, c);
+        value = range ? range.getValue() : null;
+      } catch {
+        continue;
+      }
+      if (value === null || value === undefined) {
+        // 公式可能尚未完成计算，有限次重试
+        if (attempt < 3) retries.push(key);
+        continue;
+      }
+      if (typeof value === 'object') continue;
+      const current = cellMap.get('v');
+      if (current === value) continue;
+      updates.push({ cellMap, value });
+    }
+
+    if (retries.length) {
+      retries.forEach((key) => pendingValueSync.set(key, (pendingValueSync.get(key) ?? 0) + 1));
+      valueSyncTimer = setTimeout(syncComputedValues, 1000);
+    }
+    if (!updates.length) return;
+    ydoc.transact(() => {
+      updates.forEach(({ cellMap, value }) => cellMap.set('v', value));
+    }, LOCAL_ORIGIN);
+  };
+
+  const scheduleValueSync = (keys: Iterable<string>) => {
+    let added = false;
+    for (const key of keys) {
+      if (!pendingValueSync.has(key)) pendingValueSync.set(key, 0);
+      added = true;
+    }
+    if (!added) return;
+    if (valueSyncTimer) clearTimeout(valueSyncTimer);
+    valueSyncTimer = setTimeout(syncComputedValues, 600);
+  };
+
   const applyRemote = async () => {
     const target = getTarget();
     if (!target || applyingRemote) return;
@@ -566,6 +636,17 @@ export function attachUniverYjsAdapter({
           { unitId, subUnitId, value: diff },
           { fromCollab: true },
         );
+        const syncKeys: string[] = [];
+        Object.entries(diff).forEach(([rStr, rowObj]) => {
+          Object.entries(rowObj as Record<string, any>).forEach(([cStr, cell]) => {
+            if (cell && typeof cell.f === 'string' && cell.f.trim()) {
+              const rowId = rowIds[Number(rStr)];
+              const colId = colIds[Number(cStr)];
+              if (rowId && colId) syncKeys.push(`${rowId}:${colId}`);
+            }
+          });
+        });
+        scheduleValueSync(syncKeys);
       }
     } catch (err) {
       console.warn('[YjsSheet] 远端同步失败:', err);
@@ -599,9 +680,16 @@ export function attachUniverYjsAdapter({
     const id = event.id;
 
     if (id === CMD_SET_RANGE_VALUES) {
+      const syncKeys: string[] = [];
       normalizeSetRangeValues(params).forEach(({ r, c, cell }) => {
         updateCellMap(ydoc, cells, rowIds, colIds, r, c, (cellMap) => writeCellFields(cellMap, cell, styles));
+        if (cell && typeof cell.f === 'string' && cell.f.trim()) {
+          const rowId = rowIds[r];
+          const colId = colIds[c];
+          if (rowId && colId) syncKeys.push(`${rowId}:${colId}`);
+        }
       });
+      scheduleValueSync(syncKeys);
     } else if (id === CMD_SET_STYLE) {
       const { range, style } = params;
       if (!range || !style?.type) return;
@@ -686,8 +774,17 @@ export function attachUniverYjsAdapter({
   cols.observe(observeCols);
   cells.observeDeep(observeCells);
 
+  // 打开已有表格时，回填历史数据里缺失的公式计算值
+  const initialFormulaKeys: string[] = [];
+  cells.forEach((cellMap, key) => {
+    const v = cellMap.get('v');
+    if (cellMap.get('f') && (v === null || v === undefined)) initialFormulaKeys.push(key);
+  });
+  scheduleValueSync(initialFormulaKeys);
+
   return () => {
     if (remoteTimer) clearTimeout(remoteTimer);
+    if (valueSyncTimer) clearTimeout(valueSyncTimer);
     commandDisposable?.dispose?.();
     rows.unobserve(observeRows);
     cols.unobserve(observeCols);
