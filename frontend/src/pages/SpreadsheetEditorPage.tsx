@@ -22,6 +22,8 @@ import {
   exportSpreadsheetAsXlsx,
 } from '../utils/exportUtils';
 import { importFromExcel } from '../utils/importUtils';
+import useIsMobile from '../hooks/useIsMobile';
+import MobileSheetPreview from '../components/spreadsheet/MobileSheetPreview';
 import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
 import UniverPresetSheetsCoreZhCN from '@univerjs/preset-sheets-core/locales/zh-CN';
@@ -74,6 +76,10 @@ export default function SpreadsheetEditorPage() {
   const isReadOnlyRef = useRef(isReadOnly);
   isReadOnlyRef.current = isReadOnly;
 
+  // 移动端：不加载 Univer（约 5.5MB 且无触控适配），只渲染轻量只读预览
+  const isMobile = useIsMobile();
+  const [mobileSheetData, setMobileSheetData] = useState<any>(null);
+
   // 标题通过 Yjs 与富文本笔记一致地同步
   useEffect(() => {
     if (!ydoc || !note) return;
@@ -89,6 +95,7 @@ export default function SpreadsheetEditorPage() {
 
   useEffect(() => {
     if (!ydoc || !isSynced || !containerRef.current) return;
+    if (isMobile) return; // 移动端不挂 Univer，只渲染预览
     if (!isNew && note === undefined) return;
 
     const getFallbackWorkbookData = () => {
@@ -136,7 +143,32 @@ export default function SpreadsheetEditorPage() {
       if (workbook) univerAPI.disposeUnit?.(workbook.getId());
       univerAPIRef.current = null;
     };
-  }, [ydoc, provider, isSynced, isNew, note?.id, currentUserId, currentUsername, color]);
+  }, [ydoc, provider, isSynced, isNew, note?.id, currentUserId, currentUsername, color, isMobile]);
+
+  // 移动端：从 ydoc（协同实时）+ 快照兜底构建预览数据，ydoc 变化自动刷新
+  useEffect(() => {
+    if (!isMobile || !ydoc) return;
+    const getFallbackWorkbookData = () => {
+      if (!note?.content) return {};
+      try {
+        const raw = note.content.replace(/<[^>]+>/g, '').trim();
+        return JSON.parse(raw) || {};
+      } catch {
+        return {};
+      }
+    };
+    const build = () => {
+      try {
+        setMobileSheetData(createWorkbookDataFromYjs(ydoc, getFallbackWorkbookData));
+      } catch {
+        setMobileSheetData(null);
+      }
+    };
+    build();
+    const root = ydoc.getMap('sheet');
+    root.observeDeep(build);
+    return () => root.unobserveDeep(build);
+  }, [isMobile, ydoc, note?.content]);
 
   useEffect(() => {
     if (note) {
@@ -273,9 +305,9 @@ export default function SpreadsheetEditorPage() {
     <div className="spreadsheet-layout">
       <EditorTopbar
         title={title}
-        readOnly={isReadOnly}
+        readOnly={isReadOnly || isMobile}
         onTitleChange={(v) => {
-          if (isReadOnly) return;
+          if (isReadOnly || isMobile) return;
           setTitle(v);
           setSaveStatus('unsaved');
           if (ydoc) ydoc.getMap<string>('meta').set('title', v);
@@ -312,15 +344,21 @@ export default function SpreadsheetEditorPage() {
       />
 
       <div className="spreadsheet-body">
-        <div className="spreadsheet-container" ref={containerRef} />
-        <div className="sheet-cursors-overlay" ref={cursorOverlayRef} />
-        {noteId && (
+        {isMobile ? (
+          <MobileSheetPreview workbookData={mobileSheetData} />
+        ) : (
+          <>
+            <div className="spreadsheet-container" ref={containerRef} />
+            <div className="sheet-cursors-overlay" ref={cursorOverlayRef} />
+          </>
+        )}
+        {noteId && !isMobile && (
           <div className="spreadsheet-collab-badge">
             <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
             {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
           </div>
         )}
-        {isReadOnly && (
+        {isReadOnly && !isMobile && (
           <div style={{
             position: 'absolute',
             top: 52,
