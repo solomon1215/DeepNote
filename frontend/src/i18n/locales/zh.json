@@ -403,5 +403,20 @@
   "home.sheetTypeDesc": "新建电子表格",
   "stats.heatTitle": "{{date}} · {{chars}} 字",
   "stats.legendLess": "少",
-  "stats.legendMore": "多"
+  "stats.legendMore": "多",
+  "register.emailSendFailed": "注册成功，但验证邮件发送失败，请稍后在登录页点击重发",
+  "verifyEmail.sentTitle": "验证邮件已发送",
+  "verifyEmail.sentSubtitle": "我们已向 {{email}} 发送验证邮件，请点击邮件中的链接完成邮箱验证（24 小时内有效）",
+  "verifyEmail.sentHint": "没收到？检查一下垃圾邮件箱，或稍后点击重新发送。",
+  "verifyEmail.resend": "重新发送验证邮件",
+  "verifyEmail.resendSent": "验证邮件已重新发送，请查收",
+  "verifyEmail.resendFailed": "发送失败，请稍后重试",
+  "verifyEmail.goLogin": "返回登录",
+  "verifyEmail.verifying": "正在验证你的邮箱…",
+  "verifyEmail.successTitle": "邮箱验证成功",
+  "verifyEmail.successSubtitle": "你的邮箱已完成验证，现在可以登录 DeepNote 了",
+  "verifyEmail.failedTitle": "验证失败",
+  "verifyEmail.invalidLink": "验证链接无效或已过期（链接有效期为 24 小时），请登录触发重新发送",
+  "verifyEmail.missingToken": "链接缺少验证令牌，请通过邮件中的链接打开本页面",
+  "verifyEmail.backRegister": "返回注册"
 }

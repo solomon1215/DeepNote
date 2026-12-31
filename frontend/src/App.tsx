@@ -17,6 +17,7 @@ const TemplateEditorPage = React.lazy(() => import('./pages/TemplateEditorPage')
 const SettingsPage = React.lazy(() => import('./pages/SettingsPage'));
 const PublicSharePage = React.lazy(() => import('./pages/PublicSharePage'));
 const ForgotPasswordPage = React.lazy(() => import('./pages/ForgotPasswordPage'));
+const VerifyEmailPage = React.lazy(() => import('./pages/VerifyEmailPage'));
 const ResetPasswordPage = React.lazy(() => import('./pages/ResetPasswordPage'));
 const WritingStatsPage = React.lazy(() => import('./pages/WritingStatsPage'));
 
@@ -61,6 +62,8 @@ const App: React.FC = () => {
             {/* 免登录密码重置流程 */}
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            {/* 免登录邮箱验证落地页 */}
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             {/* 免登录公开分享只读页（在 Layout 与鉴权之外） */}
             <Route path="/share/:token" element={<PublicSharePage />} />
             <Route

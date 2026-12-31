@@ -74,6 +74,7 @@ app:
     from-alias: ${MAIL_FROM_ALIAS:DeepNote}
     frontend-url: ${FRONTEND_URL:http://localhost:3000}
     reset-token-ttl-minutes: ${RESET_TOKEN_TTL_MINUTES:30}
+    verification-token-ttl-hours: ${VERIFICATION_TOKEN_TTL_HOURS:24}
     aliyun:
       region: ${ALIYUN_DM_REGION:cn-hangzhou}
       access-key-id: ${ALIYUN_ACCESS_KEY_ID:}

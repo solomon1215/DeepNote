@@ -403,5 +403,20 @@
   "home.sheetTypeDesc": "Create a spreadsheet",
   "stats.heatTitle": "{{date}} · {{chars}} chars",
   "stats.legendLess": "Less",
-  "stats.legendMore": "More"
+  "stats.legendMore": "More",
+  "register.emailSendFailed": "Registered, but failed to send the verification email. You can resend it from the login page later.",
+  "verifyEmail.sentTitle": "Verification email sent",
+  "verifyEmail.sentSubtitle": "We have sent a verification email to {{email}}. Click the link in the email to verify your address (valid for 24 hours).",
+  "verifyEmail.sentHint": "Did not receive it? Check your spam folder, or click resend later.",
+  "verifyEmail.resend": "Resend verification email",
+  "verifyEmail.resendSent": "Verification email resent, please check your inbox",
+  "verifyEmail.resendFailed": "Failed to send, please try again later",
+  "verifyEmail.goLogin": "Back to login",
+  "verifyEmail.verifying": "Verifying your email…",
+  "verifyEmail.successTitle": "Email verified",
+  "verifyEmail.successSubtitle": "Your email has been verified. You can now sign in to DeepNote.",
+  "verifyEmail.failedTitle": "Verification failed",
+  "verifyEmail.invalidLink": "The verification link is invalid or expired (valid for 24 hours). Sign in to trigger a new email.",
+  "verifyEmail.missingToken": "The link is missing a verification token. Please open this page from the email link.",
+  "verifyEmail.backRegister": "Back to register"
 }

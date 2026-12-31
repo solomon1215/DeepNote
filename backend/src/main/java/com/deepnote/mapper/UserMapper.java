@@ -6,10 +6,10 @@ import org.apache.ibatis.annotations.*;
 @Mapper
 public interface UserMapper {
 
-    @Select("SELECT id, username, email, password, avatar, created_at, updated_at FROM users WHERE email = #{email}")
+    @Select("SELECT id, username, email, password, avatar, email_verified, created_at, updated_at FROM users WHERE email = #{email}")
     User findByEmail(String email);
 
-    @Select("SELECT id, username, email, password, avatar, created_at, updated_at FROM users WHERE id = #{id}")
+    @Select("SELECT id, username, email, password, avatar, email_verified, created_at, updated_at FROM users WHERE id = #{id}")
     User findById(Long id);
 
     @Select("SELECT COUNT(*) FROM users WHERE email = #{email}")
@@ -30,4 +30,7 @@ public interface UserMapper {
 
     @Update("UPDATE users SET avatar = #{avatar}, updated_at = NOW() WHERE id = #{id}")
     int updateAvatar(@Param("id") Long id, @Param("avatar") String avatar);
+
+    @Update("UPDATE users SET email_verified = 1, updated_at = NOW() WHERE id = #{id}")
+    int markEmailVerified(@Param("id") Long id);
 }

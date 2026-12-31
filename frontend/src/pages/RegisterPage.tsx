@@ -1,28 +1,69 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Form, Input, Button, message } from 'antd';
-import { LockOutlined, MailOutlined, UserOutlined } from '@ant-design/icons';
+import { Form, Input, Button, message, Result } from 'antd';
+import { LockOutlined, MailOutlined, UserOutlined, SendOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useRegisterMutation } from '../store/api/authApi';
+import { useRegisterMutation, useResendVerificationMutation } from '../store/api/authApi';
 import './LoginPage.css';
 
 const RegisterPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [register, { isLoading }] = useRegisterMutation();
+  const [resendVerification, { isLoading: resending }] = useResendVerificationMutation();
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
 
   const onFinish = async (values: { username: string; email: string; password: string }) => {
     try {
       const result = await register(values).unwrap();
-      localStorage.setItem('notebook-token', result.token);
-      localStorage.setItem('notebook-user', JSON.stringify(result.user));
-      message.success(t('register.success'));
-      navigate('/');
+      // 注册不再直接登录：引导用户查收验证邮件
+      if (result.emailSent) {
+        message.success(t('register.success'));
+      } else {
+        message.warning(t('register.emailSendFailed'));
+      }
+      setPendingEmail(result.email);
     } catch (err: any) {
       const msg = err?.data || err?.message || t('register.error');
       message.error(typeof msg === 'string' ? msg : t('register.error'));
     }
   };
+
+  const handleResend = async () => {
+    if (!pendingEmail) return;
+    try {
+      await resendVerification({ email: pendingEmail }).unwrap();
+      message.success(t('verifyEmail.resendSent'));
+    } catch (err: any) {
+      const msg = err?.data || err?.message || t('verifyEmail.resendFailed');
+      message.error(typeof msg === 'string' ? msg : t('verifyEmail.resendFailed'));
+    }
+  };
+
+  if (pendingEmail) {
+    return (
+      <div className="login-page">
+        <div className="login-card">
+          <Result
+            status="success"
+            title={t('verifyEmail.sentTitle')}
+            subTitle={t('verifyEmail.sentSubtitle', { email: pendingEmail })}
+            extra={
+              <>
+                <Button type="primary" icon={<SendOutlined />} loading={resending} onClick={handleResend}>
+                  {t('verifyEmail.resend')}
+                </Button>
+                <Button onClick={() => navigate('/login')}>{t('verifyEmail.goLogin')}</Button>
+              </>
+            }
+          />
+          <p className="login-signup">
+            {t('verifyEmail.sentHint')}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="login-page">

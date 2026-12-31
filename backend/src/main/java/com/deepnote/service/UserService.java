@@ -16,6 +16,11 @@ public class UserService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
 
+    /** 邮箱验证场景的内部查找：返回完整模型（含 email_verified），不存在时返回 null */
+    public User findByEmailForVerification(String email) {
+        return userMapper.findByEmail(email);
+    }
+
     public AuthDTO.UserDTO getProfile(Long userId) {
         User user = userMapper.findById(userId);
         if (user == null) {
@@ -68,6 +73,7 @@ public class UserService {
     }
 
     private AuthDTO.UserDTO toDTO(User user) {
-        return new AuthDTO.UserDTO(user.getId(), user.getUsername(), user.getEmail(), user.getAvatar());
+        return new AuthDTO.UserDTO(user.getId(), user.getUsername(), user.getEmail(), user.getAvatar(),
+                Boolean.TRUE.equals(user.getEmailVerified()));
     }
 }

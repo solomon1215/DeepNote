@@ -21,6 +21,8 @@ public class AuthController {
     private final AuthService authService;
     private final LoginRateLimiter loginRateLimiter;
     private final PasswordResetService passwordResetService;
+    private final com.deepnote.service.EmailVerificationService emailVerificationService;
+    private final com.deepnote.service.UserService userService;
     private final com.deepnote.security.AuthCookieSupport authCookieSupport;
 
     @PostMapping("/login")
@@ -36,13 +38,35 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    @Operation(summary = "用户注册")
-    public Result<AuthDTO.AuthResponse> register(
-            @Valid @RequestBody AuthDTO.RegisterRequest request,
-            jakarta.servlet.http.HttpServletResponse response) {
-        AuthDTO.AuthResponse result = authService.register(request);
-        writeCookie(response, authCookieSupport.buildLoginCookie(result.getToken()));
-        return Result.ok(result);
+    @Operation(summary = "用户注册：创建未验证账号并发送激活邮件，不再直接登录")
+    public Result<AuthDTO.RegisterResponse> register(
+            @Valid @RequestBody AuthDTO.RegisterRequest request) {
+        return Result.ok(authService.register(request));
+    }
+
+    @PostMapping("/verify-email")
+    @Operation(summary = "使用激活邮件链接中的令牌完成邮箱验证")
+    public Result<Void> verifyEmail(@Valid @RequestBody AuthDTO.VerifyEmailRequest request) {
+        emailVerificationService.verifyEmail(request.getToken());
+        return Result.ok();
+    }
+
+    @PostMapping("/resend-verification")
+    @Operation(summary = "重新发送验证邮件：无论邮箱是否注册均返回成功，防止账号枚举")
+    public Result<Void> resendVerification(
+            @Valid @RequestBody AuthDTO.ResendVerificationRequest request,
+            HttpServletRequest httpRequest) {
+        loginRateLimiter.check("verify:" + httpRequest.getRemoteAddr() + ":" + request.getEmail());
+        var user = userService.findByEmailForVerification(request.getEmail());
+        // 静默语义：未注册或已验证时同样返回成功，不暴露账号信息
+        if (user != null && !Boolean.TRUE.equals(user.getEmailVerified())) {
+            try {
+                emailVerificationService.sendVerification(user);
+            } catch (com.deepnote.common.AppException e) {
+                // 限流时静默，保持防枚举语义
+            }
+        }
+        return Result.ok();
     }
 
     @PostMapping("/forgot-password")

@@ -13,6 +13,12 @@ interface AuthResponse {
   user: UserProfile;
 }
 
+export interface RegisterResponse {
+  email: string;
+  /** 验证邮件是否发送成功（false 时可稍后重新发送） */
+  emailSent: boolean;
+}
+
 export const authApi = createApi({
   reducerPath: 'authApi',
   baseQuery: baseQueryWithResult,
@@ -21,8 +27,14 @@ export const authApi = createApi({
     login: builder.mutation<AuthResponse, { email: string; password: string }>({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
     }),
-    register: builder.mutation<AuthResponse, { username: string; email: string; password: string }>({
+    register: builder.mutation<RegisterResponse, { username: string; email: string; password: string }>({
       query: (body) => ({ url: '/auth/register', method: 'POST', body }),
+    }),
+    verifyEmail: builder.mutation<void, { token: string }>({
+      query: (body) => ({ url: '/auth/verify-email', method: 'POST', body }),
+    }),
+    resendVerification: builder.mutation<void, { email: string }>({
+      query: (body) => ({ url: '/auth/resend-verification', method: 'POST', body }),
     }),
     getProfile: builder.query<UserProfile, void>({
       query: () => '/user/profile',
@@ -59,6 +71,8 @@ export const authApi = createApi({
 export const {
   useLoginMutation,
   useRegisterMutation,
+  useVerifyEmailMutation,
+  useResendVerificationMutation,
   useGetProfileQuery,
   useUpdateProfileMutation,
   useUploadAvatarMutation,
