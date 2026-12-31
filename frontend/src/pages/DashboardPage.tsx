@@ -20,6 +20,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useGetNotesQuery, useGetFavoriteNotesQuery, useGetCollaboratedNotesQuery, useGetArchivedNotesQuery, useGetTrashNotesQuery, useCreateNoteMutation, useDeleteNoteMutation, useToggleFavoriteMutation, useTogglePinnedMutation, useToggleArchiveMutation, useRestoreNoteMutation, usePermanentDeleteNoteMutation } from '../store/api/notesApi';
 import TemplateDrawer from '../components/templates/TemplateDrawer';
+import { onIdle, prefetchNoteEditor, prefetchSpreadsheetEditor } from '../utils/prefetchModules';
 import './DashboardPage.css';
 
 const TAG_COLORS = ['#1E3A5F', '#FF6B35', '#4CAF50', '#2196F3', '#9C27B0', '#E53E3E', '#00BCD4', '#FF9800'];
@@ -75,6 +76,15 @@ const DashboardPage: React.FC = () => {
       setPage(page - 1);
     }
   }, [activePageData, page]);
+
+  // 首屏渲染后空闲预热编辑器 chunk（表格编辑器约 1.5MB gzip，提前加载可让打开表格秒开）
+  React.useEffect(() => {
+    const cancel = onIdle(() => {
+      prefetchSpreadsheetEditor();
+      prefetchNoteEditor();
+    }, 4000);
+    return cancel;
+  }, []);
 
   const [createNote] = useCreateNoteMutation();
   const [deleteNote] = useDeleteNoteMutation();
@@ -206,6 +216,11 @@ const DashboardPage: React.FC = () => {
                 key={note.id}
                 className="note-row"
                 onClick={() => isTrashPage ? undefined : navigate(`/editor/${note.id}`)}
+                onMouseEnter={() => {
+                  if (isTrashPage) return;
+                  if (note.noteType === 'spreadsheet') prefetchSpreadsheetEditor();
+                  else prefetchNoteEditor();
+                }}
               >
                 <div className="note-row-icon" style={{ color: TAG_COLORS[idx % TAG_COLORS.length] }}>
                   <FileTextOutlined />
