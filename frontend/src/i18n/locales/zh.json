@@ -264,6 +264,7 @@
   "export.success": "导出成功",
   "import.title": "导入",
   "import.markdown": "导入 Markdown 文件",
+  "import.word": "导入 Word 文档（.docx）",
   "import.excel": "导入 Excel 文件",
   "import.success": "导入成功",
   "import.error": "导入失败",

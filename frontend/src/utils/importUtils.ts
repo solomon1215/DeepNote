@@ -36,6 +36,38 @@ export async function importFromMarkdown(file: File): Promise<ImportResult> {
   });
 }
 
+export async function importFromWord(file: File): Promise<ImportResult> {
+  if (!/\.docx$/i.test(file.name)) {
+    throw new Error('不是有效的 Word 文件');
+  }
+
+  // 显式使用浏览器构建（lib 入口的 Node 版不认 arrayBuffer 入参）；
+  // CJS 互操作下命名空间可能是 mammoth 对象本身或挂在 default 上，做兼容
+  const mod = await import('mammoth/mammoth.browser');
+  const mammoth = mod.default ?? (mod as unknown as typeof mod.default);
+  let html: string;
+  try {
+    const buffer = await readFileAsArrayBuffer(file);
+    const bytes = new Uint8Array(buffer);
+    // .docx 为 ZIP 容器；拦住 .doc（OLE 复合文档）与纯文本等伪装文件
+    const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+    if (!isZip) throw new Error('不是有效的 Word 文件');
+    const result = await mammoth.convertToHtml({ arrayBuffer: buffer });
+    html = result.value ?? '';
+  } catch (err) {
+    if (err instanceof Error && err.message === '不是有效的 Word 文件') throw err;
+    throw new Error('无法解析 Word 文件');
+  }
+
+  // 编辑器 Image 扩展 allowBase64: false，mammoth 输出的内嵌 base64 图片无法渲染，直接剥离
+  html = html.replace(/<img\b[^>]*>/gi, '');
+
+  const baseName = file.name.replace(/^.*[\\/]/, '').replace(/\.docx$/i, '').trim();
+  const title = baseName || '无标题文档';
+
+  return { title, content: html };
+}
+
 function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
   if (typeof file.arrayBuffer === 'function') {
     return file.arrayBuffer();

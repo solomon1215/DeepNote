@@ -8,6 +8,7 @@ import {
   PlusOutlined,
   CloseOutlined,
   ImportOutlined,
+  FileWordOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
 import * as Y from 'yjs';
@@ -25,7 +26,7 @@ import ShareModal from '../components/share/ShareModal';
 import CommentButton from '../components/comments/CommentButton';
 import { exportAsMarkdown, exportAsPdf } from '../utils/exportUtils';
 import { uploadImageFile } from '../utils/imageUpload';
-import { importFromMarkdown } from '../utils/importUtils';
+import { importFromMarkdown, importFromWord } from '../utils/importUtils';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
 import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHtmlToYDoc } from '../collab/yjsHtml';
 import VersionHistoryModal from '../components/version/VersionHistoryModal';
@@ -462,6 +463,18 @@ const NoteEditorPage: React.FC = () => {
               }
             },
           },
+          {
+            key: 'import-docx',
+            icon: <FileWordOutlined />,
+            label: t('import.word'),
+            onClick: () => {
+              if (importFileRef.current) {
+                importFileRef.current.accept = '.docx';
+                importFileRef.current.value = '';
+                importFileRef.current.click();
+              }
+            },
+          },
         ]}
         extra={
           <>
@@ -595,6 +608,8 @@ const NoteEditorPage: React.FC = () => {
             let result;
             if (file.name.endsWith('.md') || file.name.endsWith('.markdown')) {
               result = await importFromMarkdown(file);
+            } else if (/\.docx$/i.test(file.name)) {
+              result = await importFromWord(file);
             } else {
               message.error(t('import.invalidFile'));
               return;

@@ -34,7 +34,7 @@ DeepNote 是一个全栈 AI 笔记应用：富文本与在线表格双编辑器�
 
 ### 导入导出与分享
 
-- 富文本：Markdown 导入，Markdown / PDF 导出
+- 富文本：Word (.docx) / Markdown 导入，Markdown / PDF 导出
 - 表格：Excel 导入，Excel / PDF 导出
 - 公开分享：为单篇笔记生成只读分享页
 
@@ -148,7 +148,6 @@ CI 在每次 push 到 `master` 或 `feat/**` 分支、以及提交 PR 时自动�
 
 ## 路线图
 
-- [ ] Word (.docx) 导入
 - [ ] 注册邮箱验证（复用现有邮件链路）
 - [ ] 命令面板（Ctrl+K）
 - [ ] 双向链接 `[[笔记]]`（含反链索引与面板）

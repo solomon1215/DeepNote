@@ -264,6 +264,7 @@
   "export.success": "Exported successfully",
   "import.title": "Import",
   "import.markdown": "Import Markdown file",
+  "import.word": "Import Word document (.docx)",
   "import.excel": "Import Excel file",
   "import.success": "Imported successfully",
   "import.error": "Import failed",
