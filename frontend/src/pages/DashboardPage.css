@@ -164,6 +164,14 @@
   text-overflow: ellipsis;
 }
 
+.note-row-pin {
+  color: #1E3A5F;
+  font-size: 13px;
+  margin-right: 6px;
+  transform: rotate(-45deg);
+  display: inline-block;
+}
+
 .note-row-tags {
   display: flex;
   gap: 6px;

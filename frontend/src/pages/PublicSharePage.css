@@ -1,0 +1,236 @@
+.public-share-page {
+  min-height: 100vh;
+  background: #f7fafc;
+}
+
+.public-share-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.public-share-brand {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1e3a5f;
+  letter-spacing: 0.5px;
+}
+
+.public-share-author {
+  font-size: 13px;
+  color: #718096;
+}
+
+.public-share-main {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+.public-share-loading {
+  display: flex;
+  justify-content: center;
+  padding: 80px 0;
+}
+
+.public-share-error {
+  text-align: center;
+  padding: 80px 0;
+  color: #4a5568;
+}
+
+.public-share-error h2 {
+  font-size: 20px;
+  color: #2d3748;
+  margin-bottom: 8px;
+}
+
+.public-share-article {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 36px 40px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.public-share-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 26px;
+  color: #1a202c;
+  margin: 0 0 8px;
+  word-break: break-word;
+}
+
+.public-share-title .anticon {
+  color: #1e3a5f;
+  flex-shrink: 0;
+}
+
+.public-share-meta {
+  font-size: 13px;
+  color: #a0aec0;
+  margin-bottom: 28px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #edf2f7;
+}
+
+/* 富文本正文基础排版 */
+.public-share-content {
+  font-size: 15px;
+  line-height: 1.8;
+  color: #2d3748;
+  word-break: break-word;
+}
+
+.public-share-content h1,
+.public-share-content h2,
+.public-share-content h3,
+.public-share-content h4 {
+  color: #1a202c;
+  margin: 1.2em 0 0.5em;
+}
+
+.public-share-content p {
+  margin: 0.6em 0;
+}
+
+.public-share-content ul,
+.public-share-content ol {
+  padding-left: 1.6em;
+  margin: 0.6em 0;
+}
+
+.public-share-content blockquote {
+  border-left: 3px solid #cbd5e0;
+  margin: 0.8em 0;
+  padding: 4px 16px;
+  color: #4a5568;
+  background: #f7fafc;
+}
+
+.public-share-content pre {
+  background: #1a202c;
+  color: #e2e8f0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 13px;
+}
+
+.public-share-content code {
+  background: rgba(30, 58, 95, 0.08);
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.public-share-content pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.public-share-content img {
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+
+.public-share-content a {
+  color: #1e3a5f;
+}
+
+.public-share-content table {
+  border-collapse: collapse;
+  margin: 0.8em 0;
+}
+
+.public-share-content table td,
+.public-share-content table th {
+  border: 1px solid #e2e8f0;
+  padding: 6px 12px;
+}
+
+/* 表格笔记快照 */
+.public-sheet-block {
+  margin: 20px 0;
+  overflow-x: auto;
+}
+
+.public-sheet-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #4a5568;
+  margin-bottom: 8px;
+}
+
+.public-sheet-table {
+  border-collapse: collapse;
+  min-width: 50%;
+}
+
+.public-sheet-table td {
+  border: 1px solid #e2e8f0;
+  padding: 7px 14px;
+  font-size: 14px;
+  color: #2d3748;
+  min-width: 72px;
+}
+
+.public-sheet-table td:first-child {
+  background: #f7fafc;
+  font-weight: 500;
+}
+
+.public-sheet-empty {
+  color: #a0aec0;
+  font-size: 14px;
+}
+
+/* 暗色主题 */
+[data-theme='dark'] .public-share-page {
+  background: #1a202c;
+}
+
+[data-theme='dark'] .public-share-header {
+  background: #232b3b;
+  border-color: #4a5568;
+}
+
+[data-theme='dark'] .public-share-brand {
+  color: #90cdf4;
+}
+
+[data-theme='dark'] .public-share-article {
+  background: #232b3b;
+  border-color: #4a5568;
+}
+
+[data-theme='dark'] .public-share-title {
+  color: #e2e8f0;
+}
+
+[data-theme='dark'] .public-share-content,
+[data-theme='dark'] .public-sheet-table td {
+  color: #cbd5e0;
+}
+
+[data-theme='dark'] .public-share-content blockquote {
+  background: #2d3748;
+}
+
+[data-theme='dark'] .public-sheet-table td:first-child {
+  background: #2d3748;
+}
+
+[data-theme='dark'] .public-share-error,
+[data-theme='dark'] .public-share-error h2 {
+  color: #cbd5e0;
+}

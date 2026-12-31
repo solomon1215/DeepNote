@@ -28,7 +28,7 @@ public interface NoteMapper {
     long countByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -44,14 +44,14 @@ public interface NoteMapper {
         ) t
         INNER JOIN notes n ON n.id = t.id
         LEFT JOIN users u ON n.author_id = u.id
-        ORDER BY t.updated_at DESC, t.id DESC
+        ORDER BY n.is_pinned DESC, t.updated_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
     """)
     List<Note> findByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     /** 全部笔记 tab：按创建时间倒序，与最近编辑（updated_at）区分 */
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.created_at
             FROM notes n1
@@ -67,7 +67,7 @@ public interface NoteMapper {
         ) t
         INNER JOIN notes n ON n.id = t.id
         LEFT JOIN users u ON n.author_id = u.id
-        ORDER BY t.created_at DESC, t.id DESC
+        ORDER BY n.is_pinned DESC, t.created_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
     """)
     List<Note> findByUserIdPageByCreated(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
@@ -90,7 +90,7 @@ public interface NoteMapper {
     long countFavoritesByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -106,7 +106,7 @@ public interface NoteMapper {
         ) t
         INNER JOIN notes n ON n.id = t.id
         LEFT JOIN users u ON n.author_id = u.id
-        ORDER BY t.updated_at DESC, t.id DESC
+        ORDER BY n.is_pinned DESC, t.updated_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
     """)
     List<Note> findFavoritesByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
@@ -122,14 +122,14 @@ public interface NoteMapper {
     long countCollaboratedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
         FROM note_collaborators nc
         INNER JOIN notes n ON n.id = nc.note_id
         LEFT JOIN users u ON n.author_id = u.id
         WHERE nc.user_id = #{userId}
           AND n.author_id != #{userId}
           AND n.is_archived = 0 AND n.is_deleted = 0
-        ORDER BY n.updated_at DESC, n.id DESC
+        ORDER BY n.is_pinned DESC, n.updated_at DESC, n.id DESC
         LIMIT #{limit} OFFSET #{offset}
     """)
     List<Note> findCollaboratedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
@@ -152,7 +152,7 @@ public interface NoteMapper {
     long countArchivedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.updated_at
             FROM notes n1
@@ -191,7 +191,7 @@ public interface NoteMapper {
     long countDeletedByUserId(Long userId);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.created_at, n.updated_at
         FROM (
             SELECT n1.id, n1.deleted_at
             FROM notes n1
@@ -213,7 +213,7 @@ public interface NoteMapper {
     List<Note> findDeletedByUserIdPage(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
 
     @Select("""
-        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_archived, n.created_at, n.updated_at
+        SELECT n.id, n.title, n.note_type, n.content, n.author_id, u.username AS author_name, n.is_favorite, n.is_pinned, n.is_archived, n.share_token, n.share_enabled, n.created_at, n.updated_at
         FROM notes n
         LEFT JOIN users u ON n.author_id = u.id
         WHERE n.id = #{id}
@@ -229,6 +229,24 @@ public interface NoteMapper {
 
     @Update("UPDATE notes SET is_favorite = NOT is_favorite, updated_at = NOW() WHERE id = #{id}")
     int toggleFavorite(Long id);
+
+    /** 置顶切换不改 updated_at（显式赋旧值抑制 ON UPDATE 自动刷新），避免打乱最近编辑排序 */
+    @Update("UPDATE notes SET is_pinned = NOT is_pinned, updated_at = updated_at WHERE id = #{id}")
+    int togglePinned(Long id);
+
+    /** 开启分享时写入新令牌；关闭时清空令牌（重新开启会生成新链接，旧链接立即失效） */
+    @Update("UPDATE notes SET share_token = #{token}, share_enabled = #{enabled} WHERE id = #{id}")
+    int updateShareState(@Param("id") Long id, @Param("token") String token, @Param("enabled") boolean enabled);
+
+    @Select("""
+        SELECT n.id, n.title, n.note_type, n.content, u.username AS author_name, n.updated_at
+        FROM notes n
+        LEFT JOIN users u ON n.author_id = u.id
+        WHERE n.share_token = #{token}
+          AND n.share_enabled = 1
+          AND n.is_deleted = 0 AND n.is_archived = 0
+    """)
+    Note findShareableByToken(String token);
 
     @Update("UPDATE notes SET is_archived = NOT is_archived, updated_at = NOW() WHERE id = #{id}")
     int toggleArchive(Long id);

@@ -35,8 +35,19 @@ public class NoteDTO {
     @Schema(description = "是否收藏")
     private Boolean isFavorite;
 
+    @Schema(description = "是否置顶")
+    private Boolean isPinned;
+
     @Schema(description = "是否归档")
     private Boolean isArchived;
+
+    @Schema(description = "是否已开启公开分享链接（仅所有者/管理员可见该状态）")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Boolean shareEnabled;
+
+    @Schema(description = "公开分享令牌（仅所有者/管理员且已开启时返回）")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private String shareToken;
 
     @Schema(description = "当前用户对该笔记的权限", example = "OWNER", allowableValues = {"OWNER", "ADMIN", "EDIT", "VIEW"})
     private String myPermission;

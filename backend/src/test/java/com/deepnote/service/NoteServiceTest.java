@@ -394,6 +394,109 @@ class NoteServiceTest {
     }
 
     @Test
+    void togglePinned_owner_shouldToggle() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        NoteDTO note = noteService.togglePinned(1L, 1L);
+
+        verify(noteMapper).togglePinned(1L);
+        assertNotNull(note);
+    }
+
+    @Test
+    void togglePinned_nonOwner_shouldThrowForbidden() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+
+        AppException ex = assertThrows(AppException.class, () -> noteService.togglePinned(1L, 2L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(noteMapper, never()).togglePinned(anyLong());
+    }
+
+    @Test
+    void setShareEnabled_ownerEnable_shouldGenerateToken() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        NoteDTO note = noteService.setShareEnabled(1L, 1L, true);
+
+        org.mockito.ArgumentCaptor<String> tokenCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(noteMapper).updateShareState(org.mockito.ArgumentMatchers.eq(1L), tokenCaptor.capture(), org.mockito.ArgumentMatchers.eq(true));
+        assertEquals(48, tokenCaptor.getValue().length());
+    }
+
+    @Test
+    void setShareEnabled_keepTokenWhenAlreadyEnabled() {
+        Note shared = Note.builder().id(1L).title("t").authorId(1L)
+                .shareToken("a".repeat(48)).shareEnabled(true).build();
+        when(noteMapper.findById(1L)).thenReturn(shared);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        noteService.setShareEnabled(1L, 1L, true);
+
+        verify(noteMapper).updateShareState(org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.eq("a".repeat(48)), org.mockito.ArgumentMatchers.eq(true));
+    }
+
+    @Test
+    void setShareEnabled_disable_shouldClearToken() {
+        Note shared = Note.builder().id(1L).title("t").authorId(1L)
+                .shareToken("a".repeat(48)).shareEnabled(true).build();
+        when(noteMapper.findById(1L)).thenReturn(shared);
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        noteService.setShareEnabled(1L, 1L, false);
+
+        verify(noteMapper).updateShareState(org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq(false));
+    }
+
+    @Test
+    void setShareEnabled_adminCollaborator_canManage() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.isCollaborator(1L, 2L)).thenReturn(1);
+        when(noteMapper.findCollaboratorPermission(1L, 2L)).thenReturn("ADMIN");
+        when(tagMapper.findByNoteId(1L)).thenReturn(Collections.emptyList());
+
+        noteService.setShareEnabled(1L, 2L, true);
+
+        verify(noteMapper).updateShareState(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(true));
+    }
+
+    @Test
+    void setShareEnabled_viewCollaborator_shouldThrowForbidden() {
+        when(noteMapper.findById(1L)).thenReturn(testNote);
+        when(noteMapper.findCollaboratorPermission(1L, 2L)).thenReturn("VIEW");
+
+        AppException ex = assertThrows(AppException.class, () -> noteService.setShareEnabled(1L, 2L, true));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(noteMapper, never()).updateShareState(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void getSharedNote_shouldReturnPublicContent() {
+        Note shared = Note.builder().id(5L).title("公开笔记").noteType("richtext")
+                .content("<p>hi</p>").authorName("solomon").build();
+        when(noteMapper.findShareableByToken("tok")).thenReturn(shared);
+
+        com.deepnote.dto.PublicNoteDTO dto = noteService.getSharedNote("tok");
+
+        assertEquals("公开笔记", dto.getTitle());
+        assertEquals("richtext", dto.getNoteType());
+        assertEquals("<p>hi</p>", dto.getContent());
+        assertEquals("solomon", dto.getAuthorName());
+    }
+
+    @Test
+    void getSharedNote_invalidOrBlankToken_shouldThrowWithoutQuery() {
+        AppException blank = assertThrows(AppException.class, () -> noteService.getSharedNote("  "));
+        assertEquals(HttpStatus.NOT_FOUND, blank.getStatus());
+        AppException tooLong = assertThrows(AppException.class, () -> noteService.getSharedNote("x".repeat(65)));
+        assertEquals(HttpStatus.NOT_FOUND, tooLong.getStatus());
+        verify(noteMapper, never()).findShareableByToken(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
     void getNotes_batchLoadsTagsAndPermissionsWithoutNPlusOne() {
         Note shared1 = Note.builder().id(2L).title("Shared1").content("c2").authorId(9L).build();
         Note shared2 = Note.builder().id(3L).title("Shared2").content("c3").authorId(9L).build();

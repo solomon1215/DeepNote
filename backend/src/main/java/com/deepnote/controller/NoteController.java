@@ -3,6 +3,7 @@ package com.deepnote.controller;
 import com.deepnote.common.Result;
 import com.deepnote.dto.NoteDTO;
 import com.deepnote.dto.PageResult;
+import com.deepnote.dto.ShareStateRequest;
 import com.deepnote.model.User;
 import com.deepnote.service.NoteService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -127,6 +128,22 @@ public class NoteController {
     @Operation(summary = "收藏/取消收藏笔记")
     public Result<NoteDTO> toggleFavorite(@PathVariable Long id, @RequestAttribute Long userId) {
         return Result.ok(noteService.toggleFavorite(id, userId));
+    }
+
+    @PutMapping("/{id}/pin")
+    @Operation(summary = "置顶/取消置顶笔记（仅所有者）")
+    public Result<NoteDTO> togglePinned(@PathVariable Long id, @RequestAttribute Long userId) {
+        return Result.ok(noteService.togglePinned(id, userId));
+    }
+
+    @PutMapping("/{id}/share")
+    @Operation(summary = "开启/关闭公开分享链接（所有者或管理员）")
+    public Result<NoteDTO> updateShareState(
+            @PathVariable Long id,
+            @RequestAttribute Long userId,
+            @RequestBody ShareStateRequest request) {
+        boolean enabled = request != null && Boolean.TRUE.equals(request.getEnabled());
+        return Result.ok(noteService.setShareEnabled(id, userId, enabled));
     }
 
     @PutMapping("/{id}/archive")

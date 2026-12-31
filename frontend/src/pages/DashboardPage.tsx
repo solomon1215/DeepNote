@@ -10,13 +10,15 @@ import {
   MoreOutlined,
   StarOutlined,
   StarFilled,
+  PushpinOutlined,
+  PushpinFilled,
   DeleteOutlined,
   ExclamationCircleOutlined,
   InboxOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useGetNotesQuery, useGetFavoriteNotesQuery, useGetCollaboratedNotesQuery, useGetArchivedNotesQuery, useGetTrashNotesQuery, useCreateNoteMutation, useDeleteNoteMutation, useToggleFavoriteMutation, useToggleArchiveMutation, useRestoreNoteMutation, usePermanentDeleteNoteMutation } from '../store/api/notesApi';
+import { useGetNotesQuery, useGetFavoriteNotesQuery, useGetCollaboratedNotesQuery, useGetArchivedNotesQuery, useGetTrashNotesQuery, useCreateNoteMutation, useDeleteNoteMutation, useToggleFavoriteMutation, useTogglePinnedMutation, useToggleArchiveMutation, useRestoreNoteMutation, usePermanentDeleteNoteMutation } from '../store/api/notesApi';
 import TemplateDrawer from '../components/templates/TemplateDrawer';
 import './DashboardPage.css';
 
@@ -77,6 +79,7 @@ const DashboardPage: React.FC = () => {
   const [createNote] = useCreateNoteMutation();
   const [deleteNote] = useDeleteNoteMutation();
   const [toggleFavorite] = useToggleFavoriteMutation();
+  const [togglePinned] = useTogglePinnedMutation();
   const [toggleArchive] = useToggleArchiveMutation();
   const [restoreNote] = useRestoreNoteMutation();
   const [permanentDeleteNote] = usePermanentDeleteNoteMutation();
@@ -207,7 +210,10 @@ const DashboardPage: React.FC = () => {
                 <div className="note-row-icon" style={{ color: TAG_COLORS[idx % TAG_COLORS.length] }}>
                   <FileTextOutlined />
                 </div>
-                <span className="note-row-title">{note.title || t('home.noTitle')}</span>
+                <span className="note-row-title">
+                  {!isTrashPage && note.isPinned && <PushpinFilled className="note-row-pin" />}
+                  {note.title || t('home.noTitle')}
+                </span>
                 {!isTrashPage && (
                   <div className="note-row-tags">
                     {(note.tags || []).map((tag, i) => (
@@ -267,6 +273,19 @@ const DashboardPage: React.FC = () => {
                   <Dropdown
                     menu={{
                       items: currentUserId === note.authorId ? [
+                        {
+                          key: 'pin',
+                          icon: note.isPinned ? <PushpinFilled style={{ color: '#1E3A5F' }} /> : <PushpinOutlined />,
+                          label: note.isPinned ? t('home.unpin') : t('home.pin'),
+                          onClick: async (e) => {
+                            e.domEvent.stopPropagation();
+                            try {
+                              await togglePinned(note.id).unwrap();
+                            } catch {
+                              message.error(t('home.operationFailed'));
+                            }
+                          },
+                        },
                         {
                           key: 'favorite',
                           icon: note.isFavorite ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />,
