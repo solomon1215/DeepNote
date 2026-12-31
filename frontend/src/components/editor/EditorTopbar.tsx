@@ -4,6 +4,7 @@ import {
   SaveOutlined,
   ShareAltOutlined,
   ExportOutlined,
+  SwapOutlined,
   ArrowLeftOutlined,
   ImportOutlined,
   FileMarkdownOutlined,
@@ -116,7 +117,9 @@ export default function EditorTopbar({
           <Button icon={<HistoryOutlined />} onClick={onShowVersions}>时光机</Button>
         )}
         <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
-          <Button icon={<ExportOutlined />}>{t('export.title')}</Button>
+          <Button icon={importItems?.length ? <SwapOutlined /> : <ExportOutlined />}>
+            {importItems?.length ? t('export.importExport') : t('export.title')}
+          </Button>
         </Dropdown>
         <Button icon={<ShareAltOutlined />} onClick={onShare}>{t('editor.share')}</Button>
         {!readOnly && (

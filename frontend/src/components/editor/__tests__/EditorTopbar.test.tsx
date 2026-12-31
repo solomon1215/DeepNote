@@ -21,7 +21,8 @@ function baseProps() {
 }
 
 async function openExportMenu(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /export\.title/ }));
+  // 有导入项时按钮文案为 export.importExport（含导入），否则为 export.title
+  await user.click(screen.getByRole('button', { name: /export\.(title|importExport)/ }));
   await waitFor(() => expect(document.querySelector('.ant-dropdown-menu')).toBeInTheDocument());
 }
 
@@ -79,6 +80,8 @@ describe('EditorTopbar 导出菜单', () => {
 
     const items = Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).map((el) => el.textContent?.trim());
     expect(items).toEqual(['export.markdown', 'export.pdf', 'import.markdown']);
+    // 有导入项时按钮应显示“导入/导出”而非“导出”
+    expect(screen.getByRole('button', { name: /export\.importExport/ })).toBeInTheDocument();
     expect(screen.queryByText('import.html')).not.toBeInTheDocument();
 
     await user.click(screen.getByText('import.markdown'));
