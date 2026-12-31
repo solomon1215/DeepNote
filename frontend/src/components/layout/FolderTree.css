@@ -3,6 +3,11 @@
   padding: 4px 6px;
   border-top: 1px solid #e9ecef;
   margin-top: 6px;
+  /* 空间不足时作为可收缩区：树体内部滚动，保证底部（设置等）始终可见 */
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .folder-tree-header {
@@ -10,6 +15,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 8px 4px;
+  flex-shrink: 0;
 }
 
 .folder-tree-title {
@@ -40,6 +46,7 @@
   padding: 6px 8px;
   cursor: pointer;
   border-radius: 6px;
+  flex-shrink: 0;
 }
 
 .folder-tree-empty:hover {
@@ -48,7 +55,8 @@
 }
 
 .folder-tree-body {
-  max-height: 200px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
