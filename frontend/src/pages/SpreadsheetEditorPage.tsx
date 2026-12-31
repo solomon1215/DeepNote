@@ -219,6 +219,22 @@ export default function SpreadsheetEditorPage() {
   }, [getCurrentSheetJson, note?.content]);
   const getExportTitle = () => getCurrentSheetTitle() || '无标题表格';
 
+  // 导出时从 Univer 回读公式计算值，公式单元格直接显示数据而不是公式
+  const getExportValueResolver = useCallback(() => {
+    const univerAPI = univerAPIRef.current;
+    const workbook = univerAPI?.getActiveWorkbook?.();
+    const sheet = workbook?.getActiveSheet?.();
+    if (!workbook || !sheet || typeof sheet.getRange !== 'function') return undefined;
+    return (r: number, c: number) => {
+      try {
+        const value = sheet.getRange(r, c)?.getValue?.();
+        return value === undefined || typeof value === 'object' ? null : value;
+      } catch {
+        return null;
+      }
+    };
+  }, []);
+
   const handleImportExcel = useCallback(async (file: File) => {
     if (isReadOnlyRef.current) return;
     if (!ydoc || !isSynced) {
@@ -285,10 +301,10 @@ export default function SpreadsheetEditorPage() {
           },
         ]}
         onExportXlsx={() => {
-          exportSpreadsheetAsXlsx(getExportTitle(), getExportSnapshot()).catch(() => message.error('导出 Excel 失败'));
+          exportSpreadsheetAsXlsx(getExportTitle(), getExportSnapshot(), getExportValueResolver()).catch(() => message.error('导出 Excel 失败'));
         }}
         onExportPdf={() => {
-          exportSpreadsheetAsPdf(getExportTitle(), getExportSnapshot()).catch(() => message.error('导出 PDF 失败'));
+          exportSpreadsheetAsPdf(getExportTitle(), getExportSnapshot(), getExportValueResolver()).catch(() => message.error('导出 PDF 失败'));
         }}
         titlePlaceholder="无标题表格"
       />

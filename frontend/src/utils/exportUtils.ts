@@ -146,6 +146,39 @@ function cellDisplayValue(cell: WorkbookCell | undefined): string {
   return '';
 }
 
+/** 从正在编辑的 Univer 实例回读公式计算值，导出时公式单元格直接显示数据而不是公式 */
+export type ValueResolver = (row: number, col: number) => unknown;
+
+function applyValueResolver(sheets: SheetData[], resolveValue?: ValueResolver): SheetData[] {
+  if (!resolveValue) return sheets;
+  return sheets.map((sheet) => {
+    let changed = false;
+    const cellData: Record<number, Record<number, WorkbookCell>> = {};
+    Object.entries(sheet.cellData).forEach(([rStr, rowObj]) => {
+      const r = Number(rStr);
+      Object.entries(rowObj).forEach(([cStr, cell]) => {
+        const c = Number(cStr);
+        let next = cell;
+        const missingValue = cell.v === null || cell.v === undefined || cell.v === '';
+        if (missingValue && typeof cell.f === 'string' && cell.f.trim()) {
+          try {
+            const resolved = resolveValue(r, c);
+            if (resolved !== null && resolved !== undefined && typeof resolved !== 'object') {
+              next = { ...cell, v: resolved };
+              changed = true;
+            }
+          } catch {
+            // 回读失败时保持原单元格
+          }
+        }
+        if (!cellData[r]) cellData[r] = {};
+        cellData[r][c] = next;
+      });
+    });
+    return changed ? { ...sheet, cellData } : sheet;
+  });
+}
+
 function sheetToMatrix(sheet: SheetData): string[][] {
   const rows: string[][] = [];
   for (let r = 0; r < sheet.rowCount; r += 1) {
@@ -163,9 +196,9 @@ function sanitizeSheetName(name: string, fallback: string): string {
   return clean || fallback;
 }
 
-export async function exportSpreadsheetAsXlsx(title: string, snapshot: string) {
+export async function exportSpreadsheetAsXlsx(title: string, snapshot: string, resolveValue?: ValueResolver) {
   const XLSX = await import('xlsx');
-  const sheets = parseWorkbookSnapshot(snapshot);
+  const sheets = applyValueResolver(parseWorkbookSnapshot(snapshot), resolveValue);
   const workbook = XLSX.utils.book_new();
   const usedNames = new Set<string>();
   const targets = sheets.length ? sheets : [{
@@ -190,14 +223,16 @@ export async function exportSpreadsheetAsXlsx(title: string, snapshot: string) {
         const out: Record<string, unknown> = {};
         const formula = typeof cell.f === 'string' ? cell.f.trim() : '';
         if (formula) out.f = formula.startsWith('=') ? formula.slice(1) : formula;
-        if (cell.v !== null && cell.v !== undefined && cell.v !== '') {
+        const hasValue = cell.v !== null && cell.v !== undefined && cell.v !== '';
+        if (hasValue) {
           out.v = cell.v;
           if (typeof cell.v === 'number') out.t = 'n';
           else if (typeof cell.v === 'boolean') out.t = 'b';
           else out.t = 's';
         } else if (formula) {
-          out.v = formula;
-          out.t = 's';
+          // 没有缓存计算值的公式以 0 占位并设置 fullCalcOnLoad，由 Excel/WPS 打开时重算出真实结果
+          out.v = 0;
+          out.t = 'n';
         }
         if (Object.keys(out).length) {
           worksheet[XLSX.utils.encode_cell({ r, c })] = out;
@@ -215,6 +250,7 @@ export async function exportSpreadsheetAsXlsx(title: string, snapshot: string) {
     XLSX.utils.book_append_sheet(workbook, worksheet as unknown as XLSXTypes.WorkSheet, sheetName);
   });
 
+  (workbook as unknown as { Workbook?: unknown }).Workbook = { CalcPr: { fullCalcOnLoad: true } };
   const data = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
   downloadBlob(
     new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
@@ -427,8 +463,8 @@ export async function exportAsPdf(title: string, html: string) {
 }
 
 /** 表格笔记导出 PDF（A4 横向，按工作表输出表格） */
-export async function exportSpreadsheetAsPdf(title: string, snapshot: string) {
-  const sheets = parseWorkbookSnapshot(snapshot);
+export async function exportSpreadsheetAsPdf(title: string, snapshot: string, resolveValue?: ValueResolver) {
+  const sheets = applyValueResolver(parseWorkbookSnapshot(snapshot), resolveValue);
   const safeTitle = escapeHtml(title || 'untitled');
   const contentHtml = `<h1 class="pdf-title">${safeTitle}</h1>${sheetsToHtml(sheets, sheets.length > 1)}`;
   await renderHtmlToPdf(title || 'untitled', contentHtml, 'landscape');

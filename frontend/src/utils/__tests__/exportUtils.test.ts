@@ -25,6 +25,22 @@ const SHEET_SNAPSHOT = JSON.stringify({
   },
 });
 
+const FORMULA_ONLY_SNAPSHOT = JSON.stringify({
+  sheetOrder: ['sheet-001'],
+  sheets: {
+    'sheet-001': {
+      id: 'sheet-001',
+      name: '公式表',
+      rowCount: 2,
+      columnCount: 2,
+      cellData: {
+        0: { 0: { v: '名称' }, 1: { v: '合计' } },
+        1: { 0: { v: '差旅' }, 1: { f: '=SUM(A1:A2)' } },
+      },
+    },
+  },
+});
+
 function lastDownloadedBlob(): Blob {
   const calls = vi.mocked(URL.createObjectURL).mock.calls;
   return calls[calls.length - 1][0] as Blob;
@@ -118,6 +134,26 @@ describe('exportUtils', () => {
     expect(sheet['B2'].f).toBe('SUM(A1:A2)');
   });
 
+  it('exportSpreadsheetAsXlsx 公式无计算值时不再以公式文本充当数据', async () => {
+    await exportSpreadsheetAsXlsx('公式', FORMULA_ONLY_SNAPSHOT);
+    const XLSX = await import('xlsx');
+    const workbook = XLSX.read(new Uint8Array(await lastDownloadedBlob().arrayBuffer()), { type: 'array' });
+    const sheet = workbook.Sheets['公式表'];
+
+    expect(sheet['B2'].f).toBe('SUM(A1:A2)');
+    expect(sheet['B2'].v).toBe(0);
+  });
+
+  it('exportSpreadsheetAsXlsx 通过 resolver 回填公式计算值', async () => {
+    await exportSpreadsheetAsXlsx('公式', FORMULA_ONLY_SNAPSHOT, () => 42);
+    const XLSX = await import('xlsx');
+    const workbook = XLSX.read(new Uint8Array(await lastDownloadedBlob().arrayBuffer()), { type: 'array' });
+    const sheet = workbook.Sheets['公式表'];
+
+    expect(sheet['B2'].v).toBe(42);
+    expect(sheet['B2'].f).toBe('SUM(A1:A2)');
+  });
+
   describe('PDF 导出', () => {
     let capturedHtml = '';
     const fakeCanvas = { width: 1000, height: 1500 } as HTMLCanvasElement;
@@ -189,6 +225,13 @@ describe('exportUtils', () => {
       expect(pdf.addImage).toHaveBeenCalledTimes(1);
       expect(pdf.save).toHaveBeenCalledWith('预算.pdf');
       expect(document.body.querySelector('.deepnote-pdf-root')).toBeNull();
+    });
+
+    it('表格导出 PDF：公式单元格用 resolver 计算值显示而不是公式', async () => {
+      await exportSpreadsheetAsPdf('预算', FORMULA_ONLY_SNAPSHOT, () => 42);
+
+      expect(capturedHtml).toContain('<td>42</td>');
+      expect(capturedHtml).not.toContain('=SUM');
     });
 
     it('空表格导出 PDF 不抛错并显示空表格提示', async () => {
