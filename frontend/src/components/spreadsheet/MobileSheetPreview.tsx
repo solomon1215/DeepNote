@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { DesktopOutlined } from '@ant-design/icons';
+import { formatFormulaCell } from './formulaEval';
 import './MobileSheetPreview.css';
 
 interface CellData {
@@ -27,9 +28,14 @@ const colName = (index: number): string => {
   return name;
 };
 
-const formatValue = (cell?: CellData): string => {
+const formatValue = (cell: CellData | undefined, resolve: (r: number, c: number) => CellData | undefined): string => {
   if (!cell) return '';
-  if (cell.f) return cell.f.startsWith('=') ? cell.f : `=${cell.f}`;
+  // 公式单元格：优先算出结果显示（与桌面端 Univer 行为一致），求值失败回退公式原文/缓存值
+  if (cell.f) {
+    const computed = formatFormulaCell(cell, resolve);
+    if (computed !== null) return computed;
+    return cell.f.startsWith('=') ? cell.f : `=${cell.f}`;
+  }
   const v = cell.v;
   if (v === undefined || v === null) return '';
   if (typeof v === 'object') return '';
@@ -48,6 +54,12 @@ const MobileSheetPreview: React.FC<MobileSheetPreviewProps> = ({ workbookData })
 
   const [active, setActive] = useState(0);
   const sheet = sheets[Math.min(active, Math.max(sheets.length - 1, 0))];
+
+  // 公式求值用的单元格解析器（跟随当前激活的 sheet）
+  const resolve = useMemo(
+    () => (r: number, c: number) => sheet?.cellData?.[r]?.[c],
+    [sheet]
+  );
 
   const { rows, cols } = useMemo(() => {
     if (!sheet?.cellData) return { rows: 0, cols: 0 };
@@ -98,7 +110,7 @@ const MobileSheetPreview: React.FC<MobileSheetPreviewProps> = ({ workbookData })
               <tr key={r}>
                 <th className="row-num">{r + 1}</th>
                 {Array.from({ length: cols }, (_, c) => {
-                  const text = formatValue(sheet?.cellData?.[r]?.[c]);
+                  const text = formatValue(sheet?.cellData?.[r]?.[c], resolve);
                   return (
                     <td key={c} className={text.startsWith('=') ? 'formula' : ''}>
                       {text}
