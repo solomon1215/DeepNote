@@ -8,6 +8,7 @@
 
 .editor-title-input {
   flex: 1;
+  min-width: 0;
   font-size: 22px;
   font-weight: 700;
   color: #2d3748;
@@ -28,8 +29,22 @@
 .editor-topbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+/* 标签区可收缩，窄窗口时不挤压右侧按钮 */
+.editor-tags {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* 窄窗口隐藏保存状态文字，保住右侧按钮 */
+@media (max-width: 1100px) {
+  .editor-topbar-right .save-text {
+    display: none;
+  }
 }
 
 .editor-topbar-right .save-dot {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Dropdown } from 'antd';
+import { Button, Dropdown, Tooltip } from 'antd';
 import {
   SaveOutlined,
   ShareAltOutlined,
@@ -114,14 +114,21 @@ export default function EditorTopbar({
           </>
         )}
         {onShowVersions && (
-          <Button icon={<HistoryOutlined />} onClick={onShowVersions}>时光机</Button>
+          <Tooltip title="时光机">
+            <Button icon={<HistoryOutlined />} aria-label="历史版本" onClick={onShowVersions} />
+          </Tooltip>
         )}
         <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
-          <Button icon={importItems?.length ? <SwapOutlined /> : <ExportOutlined />}>
-            {importItems?.length ? t('export.importExport') : t('export.title')}
-          </Button>
+          <Tooltip title={importItems?.length ? t('export.importExport') : t('export.title')}>
+            <Button
+              icon={importItems?.length ? <SwapOutlined /> : <ExportOutlined />}
+              aria-label={importItems?.length ? t('export.importExport') : t('export.title')}
+            />
+          </Tooltip>
         </Dropdown>
-        <Button icon={<ShareAltOutlined />} onClick={onShare}>{t('editor.share')}</Button>
+        <Tooltip title={t('editor.share')}>
+          <Button icon={<ShareAltOutlined />} aria-label={t('editor.share')} onClick={onShare} />
+        </Tooltip>
         {!readOnly && (
           <Button
             type="primary"
