@@ -32,10 +32,14 @@ export function createPersistence(pool) {
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
+        // updated_at 由 JS 侧传参：MySQL 容器默认 UTC 会话，SQL NOW() 会比北京时间早 8 小时，
+        // 导致前端相对时间显示成「8 小时前」。mysql2 传 Date 默认按本机时区（东八区）序列化，
+        // 与 Java 侧（JDBC 连接串东八区）写入口径一致。
+        const now = new Date();
         await conn.execute(
           `INSERT INTO note_yjs_states (note_id, state) VALUES (?, ?)
-           ON DUPLICATE KEY UPDATE state = VALUES(state), updated_at = NOW()`,
-          [noteId, Buffer.from(update)]
+           ON DUPLICATE KEY UPDATE state = VALUES(state), updated_at = ?`,
+          [noteId, Buffer.from(update), now]
         );
 
         const [rows] = await conn.execute('SELECT note_type FROM notes WHERE id = ? LIMIT 1', [noteId]);
@@ -49,9 +53,9 @@ export function createPersistence(pool) {
                  content = IF(? IS NOT NULL, ?, content),
                  content_text = IF(? IS NOT NULL, ?, content_text),
                  title = IF(? IS NOT NULL, ?, title),
-                 updated_at = NOW()
+                 updated_at = ?
                WHERE id = ?`,
-              [sheetJson, sheetJson, plainText, plainText, title, title, noteId]
+              [sheetJson, sheetJson, plainText, plainText, title, title, now, noteId]
             );
           }
         } else if (rows.length) {
@@ -65,9 +69,9 @@ export function createPersistence(pool) {
                  content = IF(? IS NOT NULL, ?, content),
                  content_text = IF(? IS NOT NULL, ?, content_text),
                  title = IF(? IS NOT NULL, ?, title),
-                 updated_at = NOW()
+                 updated_at = ?
                WHERE id = ?`,
-              [html, html, plainText, plainText, title, title, noteId]
+              [html, html, plainText, plainText, title, title, now, noteId]
             );
           }
         }
