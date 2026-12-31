@@ -24,6 +24,7 @@ public class Note {
     private LocalDateTime deletedAt;
     private String shareToken;
     private Boolean shareEnabled;
+    private Long folderId;
     private List<Tag> tags;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

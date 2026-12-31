@@ -1,0 +1,129 @@
+/* 侧边栏文件夹树：复用侧边栏深蓝底配色 */
+.folder-tree-section {
+  padding: 4px 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 6px;
+}
+
+.folder-tree-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 4px;
+}
+
+.folder-tree-title {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.folder-tree-add {
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.folder-tree-add:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.folder-tree-empty {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  padding: 6px 8px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.folder-tree-empty:hover {
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.folder-tree-body {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.folder-tree-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.folder-tree-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+}
+
+.folder-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  user-select: none;
+}
+
+.folder-tree-row:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.folder-tree-row.active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-weight: 600;
+}
+
+.folder-caret {
+  width: 0;
+  height: 0;
+  border-left: 4px solid rgba(255, 255, 255, 0.5);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.15s;
+  flex-shrink: 0;
+}
+
+.folder-caret.open {
+  transform: rotate(90deg);
+}
+
+.folder-caret.hidden {
+  border-left-color: transparent;
+}
+
+.folder-icon {
+  font-size: 13px;
+  color: #ffc96b;
+  flex-shrink: 0;
+}
+
+.folder-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.folder-more {
+  display: none;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+
+.folder-tree-row:hover .folder-more {
+  display: inline-flex;
+}
+
+.folder-more:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.15);
+}

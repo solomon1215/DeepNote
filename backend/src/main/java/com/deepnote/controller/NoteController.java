@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/notes")
@@ -22,12 +23,16 @@ public class NoteController {
     private final NoteService noteService;
 
     @GetMapping
-    @Operation(summary = "分页获取笔记列表")
+    @Operation(summary = "分页获取笔记列表（可按文件夹过滤）")
     public Result<PageResult<NoteDTO>> getNotes(
             @RequestAttribute Long userId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "updated") String sort) {
+            @RequestParam(defaultValue = "updated") String sort,
+            @RequestParam(required = false) Long folderId) {
+        if (folderId != null) {
+            return Result.ok(noteService.getFolderNotesPage(userId, folderId, page, size));
+        }
         return Result.ok(noteService.getNotesPage(userId, page, size, sort));
     }
 
@@ -134,6 +139,17 @@ public class NoteController {
     @Operation(summary = "置顶/取消置顶笔记（仅所有者）")
     public Result<NoteDTO> togglePinned(@PathVariable Long id, @RequestAttribute Long userId) {
         return Result.ok(noteService.togglePinned(id, userId));
+    }
+
+    @PutMapping("/{id}/folder")
+    @Operation(summary = "移动笔记到文件夹（仅所有者；folderId 为空表示移回根目录）")
+    public Result<NoteDTO> moveNoteToFolder(
+            @PathVariable Long id,
+            @RequestAttribute Long userId,
+            @RequestBody(required = false) Map<String, Long> body) {
+        Long folderId = body != null ? body.get("folderId") : null;
+        noteService.moveNoteToFolder(userId, id, folderId);
+        return Result.ok(noteService.getNote(id, userId));
     }
 
     @PutMapping("/{id}/share")

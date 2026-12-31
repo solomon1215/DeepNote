@@ -38,6 +38,9 @@ public class NoteDTO {
     @Schema(description = "是否置顶")
     private Boolean isPinned;
 
+    @Schema(description = "所属文件夹ID（null 表示未分组）")
+    private Long folderId;
+
     @Schema(description = "是否归档")
     private Boolean isArchived;
 
