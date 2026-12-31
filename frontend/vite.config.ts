@@ -9,6 +9,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 3000,
+    // 监听局域网，方便手机真机调试移动端适配
+    host: true,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
