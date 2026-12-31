@@ -5,6 +5,7 @@ import { useDispatch } from 'react-redux';
 import CollapsibleSidebar from './CollapsibleSidebar';
 import MobileSidebarDrawer from './MobileSidebarDrawer';
 import AiFloatingButton from '../ai/AiFloatingButton';
+import CommandPalette from '../command/CommandPalette';
 import PageLoading from './PageLoading';
 import useIsMobile from '../../hooks/useIsMobile';
 import { setSidebarExpanded } from '../../store/slices/appSlice';
@@ -42,6 +43,7 @@ const AppLayout: React.FC = () => {
         </React.Suspense>
       </main>
       <AiFloatingButton />
+      <CommandPalette />
     </div>
   );
 };

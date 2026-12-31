@@ -5,6 +5,7 @@ import EditorSidebar from '../notes/EditorSidebar';
 import { EditorSaveProvider } from './EditorSaveContext';
 import MobileSidebarDrawer from './MobileSidebarDrawer';
 import AiFloatingButton from '../ai/AiFloatingButton';
+import CommandPalette from '../command/CommandPalette';
 import PageLoading from './PageLoading';
 import useIsMobile from '../../hooks/useIsMobile';
 import i18n from '../../i18n';
@@ -36,6 +37,7 @@ const EditorLayout: React.FC = () => {
           </React.Suspense>
         </main>
         <AiFloatingButton />
+        <CommandPalette />
       </div>
     </EditorSaveProvider>
   );

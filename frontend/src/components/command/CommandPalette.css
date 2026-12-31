@@ -1,0 +1,219 @@
+/* ============ 命令面板（Ctrl+K） ============ */
+.command-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 16px 16px;
+}
+
+.command-palette {
+  width: 640px;
+  max-width: 100%;
+  max-height: 65vh;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.25), 0 2px 8px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: command-palette-in 0.16s ease-out;
+}
+
+@keyframes command-palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.command-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.command-input-icon {
+  font-size: 17px;
+  color: #8a94a6;
+  flex-shrink: 0;
+}
+
+.command-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 16px;
+  color: #2d3748;
+  background: transparent;
+  font-family: inherit;
+}
+
+.command-input::placeholder {
+  color: #a5aeba;
+}
+
+.command-esc {
+  font-family: inherit;
+  font-size: 11px;
+  color: #8a94a6;
+  background: #f1f3f7;
+  border-radius: 6px;
+  padding: 2px 7px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.command-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.command-group {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a94a6;
+  padding: 8px 12px 4px;
+}
+
+.command-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.command-item.active {
+  background: rgba(30, 58, 95, 0.08);
+}
+
+.command-item-icon {
+  font-size: 16px;
+  color: #5b6b82;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.command-item.active .command-item-icon {
+  color: #1e3a5f;
+}
+
+.command-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.command-item-label {
+  font-size: 14px;
+  color: #2d3748;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-item-desc {
+  font-size: 12px;
+  color: #8a94a6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-empty {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: #8a94a6;
+}
+
+.command-footer {
+  display: flex;
+  gap: 16px;
+  padding: 9px 16px;
+  border-top: 1px solid #eef0f4;
+  font-size: 11px;
+  color: #8a94a6;
+}
+
+/* 移动端 */
+@media (max-width: 768px) {
+  .command-palette-overlay {
+    padding: 8vh 12px 12px;
+  }
+
+  .command-palette {
+    width: 100%;
+    max-height: 72vh;
+  }
+
+  .command-footer {
+    display: none;
+  }
+}
+
+/* ============ 暗色模式 ============ */
+[data-theme='dark'] .command-palette {
+  background: var(--bg-card);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme='dark'] .command-input-wrap,
+[data-theme='dark'] .command-footer {
+  border-color: var(--border-color);
+}
+
+[data-theme='dark'] .command-input {
+  color: var(--text-primary);
+}
+
+[data-theme='dark'] .command-input::placeholder {
+  color: var(--text-muted);
+}
+
+[data-theme='dark'] .command-esc {
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+[data-theme='dark'] .command-group,
+[data-theme='dark'] .command-item-desc,
+[data-theme='dark'] .command-empty,
+[data-theme='dark'] .command-footer {
+  color: var(--text-muted);
+}
+
+[data-theme='dark'] .command-item.active {
+  background: var(--bg-tertiary);
+}
+
+[data-theme='dark'] .command-item-icon {
+  color: var(--text-secondary);
+}
+
+[data-theme='dark'] .command-item.active .command-item-icon {
+  color: var(--text-primary);
+}
+
+[data-theme='dark'] .command-item-label {
+  color: var(--text-primary);
+}
