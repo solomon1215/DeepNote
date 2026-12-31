@@ -226,6 +226,7 @@
   "comments.deleteFailed": "Failed to delete",
   "comments.mentionHint": "Type @ to mention collaborators",
   "export.title": "Export",
+  "export.importExport": "Import / Export",
   "export.markdown": "Export as Markdown",
   "export.success": "Exported successfully",
   "import.title": "Import",

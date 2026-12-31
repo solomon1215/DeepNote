@@ -226,6 +226,7 @@
   "comments.deleteFailed": "删除失败",
   "comments.mentionHint": "输入 @ 提及协作者",
   "export.title": "导出",
+  "export.importExport": "导入/导出",
   "export.markdown": "导出为 Markdown",
   "export.success": "导出成功",
   "import.title": "导入",
