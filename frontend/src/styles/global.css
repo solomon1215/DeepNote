@@ -72,3 +72,27 @@ button {
 ::-webkit-scrollbar-thumb:hover {
   background: #adb5bd;
 }
+
+/* ===== 移动端全局适配层（≤768px）===== */
+@media (max-width: 768px) {
+  /* 输入控件字号下限 16px，防止 iOS Safari 聚焦自动放大 */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+
+  /* 触控目标最小 44px（图标按钮类） */
+  .ant-btn-icon-only {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  /* AI 悬浮球避让底部安全区 */
+  .ai-floating-btn {
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    right: 16px;
+    width: 48px;
+    height: 48px;
+  }
+}

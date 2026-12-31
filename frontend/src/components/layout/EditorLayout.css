@@ -12,3 +12,10 @@
   overflow: hidden;
   background: #f8f9fa;
 }
+
+/* 移动端：顶栏左移让出固定汉堡按钮位置 */
+@media (max-width: 768px) {
+  .editor-main .editor-topbar {
+    padding-left: 60px;
+  }
+}

@@ -23,6 +23,10 @@ const appSlice = createSlice({
       state.sidebarExpanded = !state.sidebarExpanded;
       localStorage.setItem('notebook-sidebar-expanded', String(state.sidebarExpanded));
     },
+    setSidebarExpanded(state, action: PayloadAction<boolean>) {
+      // 仅切内存态（不落 localStorage），供移动端抽屉强制展开用
+      state.sidebarExpanded = action.payload;
+    },
     setLanguage(state, action: PayloadAction<'zh' | 'en'>) {
       state.language = action.payload;
       localStorage.setItem('notebook-lang', action.payload);
@@ -37,5 +41,5 @@ const appSlice = createSlice({
   },
 });
 
-export const { toggleSidebar, setLanguage, setTheme, setCurrentPage } = appSlice.actions;
+export const { toggleSidebar, setSidebarExpanded, setLanguage, setTheme, setCurrentPage } = appSlice.actions;
 export default appSlice.reducer;

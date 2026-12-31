@@ -13,3 +13,10 @@
   background: #f8f9fa;
   padding: 32px 40px;
 }
+
+/* 移动端：收紧内边距并给固定汉堡按钮让出顶部空间 */
+@media (max-width: 768px) {
+  .app-main {
+    padding: 64px 16px calc(24px + env(safe-area-inset-bottom));
+  }
+}
