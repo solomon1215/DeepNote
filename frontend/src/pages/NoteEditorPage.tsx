@@ -134,7 +134,7 @@ const NoteEditorPage: React.FC = () => {
         setSaveStatus('saved');
       } catch (err: any) {
         setSaveStatus('unsaved');
-        const msg = typeof err?.data === 'string' ? err.data : (t('editor.saveError') || '保存失败');
+        const msg = typeof err?.data === 'string' ? err.data : (t('editor.saveError'));
         message.error(msg);
       }
     })();
@@ -170,9 +170,9 @@ const NoteEditorPage: React.FC = () => {
     if (isReadOnlyRef.current || files.length === 0) return;
     const batch = files.slice(0, 5);
     if (files.length > 5) {
-      message.info('单次最多上传 5 张图片');
+      message.info(t('editor.maxImages'));
     }
-    message.loading({ content: '图片上传中...', key: 'note-image-upload', duration: 0 });
+    message.loading({ content: t('editor.uploadingImages'), key: 'note-image-upload', duration: 0 });
     (async () => {
       const targetNoteId = noteIdRef.current ?? createdNoteIdRef.current ?? undefined;
       const nodes: { type: 'image'; attrs: { src: string; alt: string } }[] = [];
@@ -182,7 +182,7 @@ const NoteEditorPage: React.FC = () => {
           const url = await uploadImageFile(file, targetNoteId);
           nodes.push({ type: 'image', attrs: { src: url, alt: file.name } });
         } catch (err: any) {
-          if (!firstError) firstError = err?.message || '图片上传失败';
+          if (!firstError) firstError = err?.message || t('editor.imageUploadFailed');
         }
       }
       const ed = editorRef.current;
@@ -196,7 +196,7 @@ const NoteEditorPage: React.FC = () => {
       if (firstError) {
         message.error({ content: firstError, key: 'note-image-upload' });
       } else {
-        message.success({ content: '图片已插入', key: 'note-image-upload' });
+        message.success({ content: t('editor.imagesInserted'), key: 'note-image-upload' });
       }
     })();
   };
@@ -209,7 +209,7 @@ const NoteEditorPage: React.FC = () => {
     extensions: [
       ...createBaseExtensions(true),
       Placeholder.configure({
-        placeholder: t('editor.placeholder') || '开始输入...',
+        placeholder: t('editor.placeholder'),
       }),
       CharacterCount,
       Collaboration.configure({ document: ydoc ?? EMPTY_YDOC }),
@@ -342,7 +342,7 @@ const NoteEditorPage: React.FC = () => {
 
   const handleRestoreVersionHtml = useCallback((restoredTitle: string, restoredHtml: string) => {
     if (isReadOnlyRef.current) {
-      message.warning('只读权限不能恢复历史版本');
+      message.warning(t('editor.readonlyNoRestore'));
       return;
     }
     if (ydoc) {
@@ -351,7 +351,7 @@ const NoteEditorPage: React.FC = () => {
         titleRef.current = restoredTitle;
         setTitle(restoredTitle);
       }
-      message.success('已恢复所选版本，正在实时同步给所有在线协作者');
+      message.success(t('editor.restored'));
       debouncedSave();
     } else if (editorRef.current) {
       editorRef.current.commands.setContent(restoredHtml);
@@ -359,7 +359,7 @@ const NoteEditorPage: React.FC = () => {
         titleRef.current = restoredTitle;
         setTitle(restoredTitle);
       }
-      message.success('已恢复所选版本');
+      message.success(t('editor.restoredQuiet'));
     }
   }, [ydoc, debouncedSave]);
 
@@ -446,7 +446,7 @@ const NoteEditorPage: React.FC = () => {
         onExportMarkdown={() => editor && exportAsMarkdown(title || t('home.noTitle'), editor.getHTML())}
         onExportPdf={() => {
           if (!editor) return;
-          exportAsPdf(title || t('home.noTitle'), editor.getHTML()).catch(() => message.error('导出 PDF 失败'));
+          exportAsPdf(title || t('home.noTitle'), editor.getHTML()).catch(() => message.error(t('editor.exportPdfFailed')));
         }}
         hideSaveStatus
         importItems={isReadOnly ? [] : [
@@ -469,7 +469,7 @@ const NoteEditorPage: React.FC = () => {
             <div className="collab-status">
               <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
               <span className="collab-text">
-                {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
+                {isConnected ? t('editor.collabCount', { n: onlineUsers.length }) : t('editor.notConnected')}
               </span>
               <div className="collab-avatars">
                 {onlineUsers.map((user, index) => (
@@ -556,7 +556,7 @@ const NoteEditorPage: React.FC = () => {
           fontSize: 13,
           borderBottom: '1px solid rgba(255, 152, 0, 0.2)',
         }}>
-          🔒 你当前以只读权限查看此笔记，可实时浏览他人协作与导出，不能修改内容
+          {t('editor.readonlyBanner')}
         </div>
       )}
 
@@ -574,11 +574,11 @@ const NoteEditorPage: React.FC = () => {
         </div>
         <div className="footer-right">
           <span style={{ marginRight: 12, fontSize: 12, color: isConnected ? '#52c41a' : '#ff4d4f' }}>
-            {isConnected ? '🟢 实时同步已连接' : '🔴 实时同步未连接'}
+            {isConnected ? t('editor.syncConnected') : t('editor.syncDisconnected')}
           </span>
           <span className="save-status">
             <span className={`save-dot ${saveStatus}`} />
-            {saveStatus === 'saved' ? t('editor.saved') : saveStatus === 'saving' ? t('editor.saving') : t('editor.unsaved') || '未保存'}
+            {saveStatus === 'saved' ? t('editor.saved') : saveStatus === 'saving' ? t('editor.saving') : t('editor.unsaved')}
           </span>
         </div>
       </div>

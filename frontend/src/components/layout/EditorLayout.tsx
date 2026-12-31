@@ -7,6 +7,7 @@ import MobileSidebarDrawer from './MobileSidebarDrawer';
 import AiFloatingButton from '../ai/AiFloatingButton';
 import PageLoading from './PageLoading';
 import useIsMobile from '../../hooks/useIsMobile';
+import i18n from '../../i18n';
 import './EditorLayout.css';
 
 const EditorLayout: React.FC = () => {
@@ -20,7 +21,7 @@ const EditorLayout: React.FC = () => {
         {isMobile && (
           <button
             className="mobile-hamburger"
-            aria-label="打开笔记列表"
+            aria-label={i18n.t('editor.ariaOpenNoteList')}
             onClick={() => setDrawerOpen(true)}
           >
             <MenuOutlined />

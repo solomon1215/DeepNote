@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Badge, Button, Empty, Popover, Spin } from 'antd';
 import { BellOutlined, MessageOutlined, NotificationOutlined, TeamOutlined, UserSwitchOutlined } from '@ant-design/icons';
+import i18n from '../../i18n';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGetNotificationsQuery, useGetUnreadCountQuery, useMarkAllNotificationsReadMutation, useMarkNotificationReadMutation } from '../../store/api/socialApi';
@@ -19,10 +20,10 @@ function formatTime(value: string): string {
   if (Number.isNaN(date.getTime())) return '';
   const diff = Date.now() - date.getTime();
   const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return '刚刚';
-  if (minutes < 60) return `${minutes} 分钟前`;
+  if (minutes < 1) return i18n.t('time.justNow');
+  if (minutes < 60) return i18n.t('time.minutesAgo', { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小时前`;
+  if (hours < 24) return i18n.t('time.hoursAgo', { n: hours });
   return date.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' });
 }
 

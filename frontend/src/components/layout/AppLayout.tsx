@@ -8,6 +8,7 @@ import AiFloatingButton from '../ai/AiFloatingButton';
 import PageLoading from './PageLoading';
 import useIsMobile from '../../hooks/useIsMobile';
 import { setSidebarExpanded } from '../../store/slices/appSlice';
+import i18n from '../../i18n';
 import './AppLayout.css';
 
 const AppLayout: React.FC = () => {
@@ -26,7 +27,7 @@ const AppLayout: React.FC = () => {
       {isMobile && (
         <button
           className="mobile-hamburger"
-          aria-label="打开导航菜单"
+          aria-label={i18n.t('editor.ariaOpenNav')}
           onClick={openDrawer}
         >
           <MenuOutlined />

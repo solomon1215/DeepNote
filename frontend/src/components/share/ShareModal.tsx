@@ -23,9 +23,9 @@ interface ShareModalProps {
 type RoleValue = 'VIEW' | 'EDIT' | 'ADMIN';
 
 const ROLE_LABELS: Record<RoleValue, string> = {
-  VIEW: '只读',
-  EDIT: '可编辑',
-  ADMIN: '管理员',
+  VIEW: 'share.roleView',
+  EDIT: 'share.roleEdit',
+  ADMIN: 'share.roleAdmin',
 };
 
 export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPermission }: ShareModalProps) {
@@ -46,9 +46,9 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
   const handleShareToggle = async (enabled: boolean) => {
     try {
       await updateShareSettings({ id: noteId, enabled }).unwrap();
-      message.success(enabled ? '已开启公开链接，任何人可通过链接只读查看' : '已关闭公开链接，原链接立即失效');
+      message.success(enabled ? t('share.publicEnabled') : t('share.publicDisabled'));
     } catch {
-      message.error('分享设置保存失败');
+      message.error(t('share.saveFailed'));
     }
   };
 
@@ -56,9 +56,9 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
     if (!shareLink) return;
     try {
       await navigator.clipboard.writeText(shareLink);
-      message.success('链接已复制');
+      message.success(t('share.linkCopied'));
     } catch {
-      message.error('复制失败，请手动复制');
+      message.error(t('share.copyFailed'));
     }
   };
 
@@ -68,9 +68,9 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
 
   // 仅所有者可以授予 ADMIN；ADMIN 管理者只能授予 VIEW / EDIT
   const roleOptions = [
-    { label: '只读（仅查看）', shortLabel: '只读', value: 'VIEW' },
-    { label: '可编辑', shortLabel: '可编辑', value: 'EDIT' },
-    { label: isOwner ? '管理员（可管理协作者）' : '管理员（仅所有者可授予）', shortLabel: '管理员', value: 'ADMIN', disabled: !isOwner },
+    { label: t('share.roleViewFull'), shortLabel: t('share.roleView'), value: 'VIEW' },
+    { label: t('share.roleEditFull'), shortLabel: t('share.roleEdit'), value: 'EDIT' },
+    { label: isOwner ? t('share.roleAdminOwner') : t('share.roleAdminNonOwner'), shortLabel: t('share.roleAdmin'), value: 'ADMIN', disabled: !isOwner },
   ];
 
   const handleAdd = async () => {
@@ -88,10 +88,10 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
   const handleRoleChange = async (userId: number, role: RoleValue) => {
     try {
       await updatePermission({ noteId, collaboratorId: userId, permission: role }).unwrap();
-      message.success(`已将对方权限改为「${ROLE_LABELS[role]}」，对方在线会话将自动重新鉴权`);
+      message.success(t('share.roleChanged', { role: t(ROLE_LABELS[role]) }));
     } catch (err: any) {
       const msg = err?.data;
-      message.error(typeof msg === 'string' ? msg : '权限修改失败');
+      message.error(typeof msg === 'string' ? msg : t('share.permissionChangeFailed'));
     }
   };
 
@@ -101,7 +101,7 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
       message.success(t('share.removeSuccess'));
     } catch (err: any) {
       const msg = err?.data;
-      message.error(typeof msg === 'string' ? msg : '移除失败');
+      message.error(typeof msg === 'string' ? msg : t('share.removeFailed'));
     }
   };
 
@@ -124,7 +124,7 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
       <div className="share-modal-body">
         {myRoleLabel && !isOwner && (
           <div className="share-my-permission">
-            你当前在该笔记中的权限：<Tag color={myPermission === 'VIEW' ? 'default' : myPermission === 'ADMIN' ? 'gold' : 'blue'}>{myRoleLabel}</Tag>
+            {t('share.myPermission')}<Tag color={myPermission === 'VIEW' ? 'default' : myPermission === 'ADMIN' ? 'gold' : 'blue'}>{t(myRoleLabel)}</Tag>
           </div>
         )}
 
@@ -132,15 +132,15 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
           <div className="share-public-section">
             <div className="share-public-row">
               <div className="share-public-info">
-                <span className="share-public-title"><LinkOutlined /> 公开链接</span>
-                <span className="share-public-desc">开启后任何人无需登录即可通过链接只读查看此笔记</span>
+                <span className="share-public-title"><LinkOutlined /> {t('share.publicLink')}</span>
+                <span className="share-public-desc">{t('share.publicDesc')}</span>
               </div>
               <Switch checked={shareEnabled} loading={updatingShare} onChange={handleShareToggle} />
             </div>
             {shareEnabled && shareLink && (
               <div className="share-public-link-row">
                 <Input readOnly value={shareLink} size="small" />
-                <Button size="small" icon={<CopyOutlined />} onClick={handleCopyShareLink}>复制</Button>
+                <Button size="small" icon={<CopyOutlined />} onClick={handleCopyShareLink}>{t('share.copy')}</Button>
               </div>
             )}
           </div>
@@ -173,7 +173,7 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
             </Button>
           </div>
         ) : (
-          <div className="share-permission-hint">只有所有者或管理员可以添加、修改或移除协作者。</div>
+          <div className="share-permission-hint">{t('share.ownerHint')}</div>
         )}
 
         <div className="share-collaborators-list">
@@ -213,7 +213,7 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
                         popupMatchSelectWidth={200}
                       />
                     ) : (
-                      <Tag>{ROLE_LABELS[(user.permission || 'EDIT') as RoleValue]}</Tag>
+                      <Tag>{t(ROLE_LABELS[(user.permission || 'EDIT') as RoleValue])}</Tag>
                     )}
                     {canManage && (isOwner || user.permission !== 'ADMIN') && (
                       <Button

@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import React, { useState } from 'react';
 import { Tooltip } from 'antd';
 import { RobotOutlined } from '@ant-design/icons';
@@ -17,11 +18,11 @@ const AiFloatingButton: React.FC = () => {
 
   return (
     <>
-      <Tooltip title="AI 写作助手" placement="left">
+      <Tooltip title={i18n.t('ai.title')} placement="left">
         <button
           className={`ai-floating-btn ${drawerOpen ? 'ai-floating-btn-active' : ''}`}
           onClick={openDrawer}
-          aria-label="AI 写作助手"
+          aria-label={i18n.t('ai.title')}
         >
           <RobotOutlined className="ai-floating-btn-icon" />
         </button>

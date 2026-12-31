@@ -186,7 +186,7 @@ export default function SpreadsheetEditorPage() {
     try {
       if (isNew || !noteId) {
         const created = await createNote({
-          title: title || '无标题表格',
+          title: title || t('editor.untitledSheet'),
           noteType: 'spreadsheet',
           content,
           tags: [],
@@ -196,7 +196,7 @@ export default function SpreadsheetEditorPage() {
       setTimeout(() => setSaveStatus('saved'), 1200);
     } catch {
       setSaveStatus('unsaved');
-      message.error('保存失败');
+      message.error(t('editor.saveFailed'));
     }
   }, [title, isNew, noteId, createNote, ydoc]);
 
@@ -229,7 +229,7 @@ export default function SpreadsheetEditorPage() {
       lastAutoAttemptAtRef.current = now;
       createVersionAuto({
         noteId,
-        title: (ydoc.getMap('meta').get('title') as string) || title || '无标题表格',
+        title: (ydoc.getMap('meta').get('title') as string) || title || t('editor.untitledSheet'),
         content: snapshot,
         source: 'AUTO',
       }).unwrap().then((res) => {
@@ -250,7 +250,7 @@ export default function SpreadsheetEditorPage() {
     const raw = (note?.content || '').replace(/<[^>]+>/g, '').trim();
     return raw.startsWith('{') ? raw : '';
   }, [getCurrentSheetJson, note?.content]);
-  const getExportTitle = () => getCurrentSheetTitle() || '无标题表格';
+  const getExportTitle = () => getCurrentSheetTitle() || t('editor.untitledSheet');
 
   // 导出时从 Univer 回读公式计算值，公式单元格直接显示数据而不是公式
   const getExportValueResolver = useCallback(() => {
@@ -271,7 +271,7 @@ export default function SpreadsheetEditorPage() {
   const handleImportExcel = useCallback(async (file: File) => {
     if (isReadOnlyRef.current) return;
     if (!ydoc || !isSynced) {
-      message.warning('表格尚未同步完成，请稍后再试');
+      message.warning(t('editor.notSynced'));
       return;
     }
     try {
@@ -287,7 +287,7 @@ export default function SpreadsheetEditorPage() {
 
   const handleRestoreVersion = useCallback((restoredTitle: string, contentJson: string) => {
     if (isReadOnlyRef.current) {
-      message.warning('只读权限不能恢复历史版本');
+      message.warning(t('editor.readonlyNoRestore'));
       return;
     }
     if (!ydoc) return;
@@ -295,9 +295,9 @@ export default function SpreadsheetEditorPage() {
       restoreSheetSnapshotToYDoc(ydoc, contentJson, restoredTitle);
       if (restoredTitle) setTitle(restoredTitle);
       setSaveStatus('saving');
-      message.success('已恢复所选版本，正在实时同步给所有在线协作者');
+      message.success(t('editor.restored'));
     } catch {
-      message.error('该版本快照格式无法解析，未执行恢复');
+      message.error(t('editor.restoreUnparseable'));
     }
   }, [ydoc]);
 
@@ -334,12 +334,12 @@ export default function SpreadsheetEditorPage() {
           },
         ]}
         onExportXlsx={() => {
-          exportSpreadsheetAsXlsx(getExportTitle(), getExportSnapshot(), getExportValueResolver()).catch(() => message.error('导出 Excel 失败'));
+          exportSpreadsheetAsXlsx(getExportTitle(), getExportSnapshot(), getExportValueResolver()).catch(() => message.error(t('editor.exportExcelFailed')));
         }}
         onExportPdf={() => {
-          exportSpreadsheetAsPdf(getExportTitle(), getExportSnapshot(), getExportValueResolver()).catch(() => message.error('导出 PDF 失败'));
+          exportSpreadsheetAsPdf(getExportTitle(), getExportSnapshot(), getExportValueResolver()).catch(() => message.error(t('editor.exportPdfFailed')));
         }}
-        titlePlaceholder="无标题表格"
+        titlePlaceholder={t('editor.untitledSheet')}
         extra={<CommentButton noteId={noteId ? Number(noteId) : 0} canComment={!isReadOnly} authorName={note?.authorName} />}
       />
 
@@ -355,7 +355,7 @@ export default function SpreadsheetEditorPage() {
         {noteId && !isMobile && (
           <div className="spreadsheet-collab-badge">
             <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
-            {isConnected ? `${onlineUsers.length} 人协作中` : '未连接'}
+            {isConnected ? t('editor.collabCount', { n: onlineUsers.length }) : t('editor.notConnected')}
           </div>
         )}
         {isReadOnly && !isMobile && (
@@ -374,7 +374,7 @@ export default function SpreadsheetEditorPage() {
             pointerEvents: 'none',
             boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
           }}>
-            🔒 只读模式：你当前不能修改此表格
+            {t('editor.readonlyBannerSheet')}
           </div>
         )}
       </div>

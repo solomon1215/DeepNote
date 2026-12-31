@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Tooltip } from 'antd';
+import { useTranslation } from 'react-i18next';
 import {
   RobotOutlined,
   UserOutlined,
@@ -40,6 +41,7 @@ const AiChatMessage: React.FC<AiChatMessageProps> = ({
   onApplyProposal,
   onDismissProposal,
 }) => {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [applying, setApplying] = useState(false);
   const navigate = useNavigate();
@@ -98,7 +100,7 @@ const AiChatMessage: React.FC<AiChatMessageProps> = ({
                 <div className="ai-note-card-body">
                   <div className="ai-note-card-title">{ref.title}</div>
                   <div className="ai-note-card-action">
-                    {ref.action === 'created' ? '笔记已创建' : '笔记已更新'}
+                    {ref.action === 'created' ? t('ai.noteCreated') : t('ai.noteUpdated')}
                   </div>
                 </div>
                 <Button
@@ -106,7 +108,7 @@ const AiChatMessage: React.FC<AiChatMessageProps> = ({
                   size="small"
                   onClick={() => openNote(ref.noteId)}
                 >
-                  打开
+                  {t('ai.open')}
                 </Button>
               </div>
             ))}
@@ -126,7 +128,7 @@ const AiChatMessage: React.FC<AiChatMessageProps> = ({
         {!isUser && !streaming && (message.content || message.error) && (
           <div className="ai-message-actions">
             {!message.error && (
-              <Tooltip title={copied ? '已复制' : '复制'}>
+              <Tooltip title={copied ? t('ai.copied') : t('ai.copy')}>
                 <Button
                   type="text"
                   size="small"
@@ -137,7 +139,7 @@ const AiChatMessage: React.FC<AiChatMessageProps> = ({
               </Tooltip>
             )}
             {onRetry && (
-              <Tooltip title="重新生成">
+              <Tooltip title={t('ai.regenerate')}>
                 <Button
                   type="text"
                   size="small"
@@ -175,16 +177,17 @@ const ProposalCard: React.FC<ProposalCardProps> = ({
   onDismiss,
   onOpen,
 }) => {
+  const { t } = useTranslation();
   if (proposal.status === 'applied') {
     return (
       <div className="ai-proposal-card ai-proposal-card-applied">
         <div className="ai-proposal-card-header">
           <CheckOutlined className="ai-proposal-card-status-icon applied" />
-          <span className="ai-proposal-card-title">修改已应用</span>
+          <span className="ai-proposal-card-title">{t('ai.proposalApplied')}</span>
         </div>
         <div className="ai-proposal-card-summary">{proposal.summary || proposal.title}</div>
         <Button size="small" type="link" onClick={() => onOpen(proposal.noteId)}>
-          查看笔记
+          {t('ai.viewNote')}
         </Button>
       </div>
     );
@@ -194,7 +197,7 @@ const ProposalCard: React.FC<ProposalCardProps> = ({
     return (
       <div className="ai-proposal-card ai-proposal-card-dismissed">
         <div className="ai-proposal-card-header">
-          <span className="ai-proposal-card-title">修改建议已放弃</span>
+          <span className="ai-proposal-card-title">{t('ai.proposalDiscarded')}</span>
         </div>
       </div>
     );
@@ -204,13 +207,13 @@ const ProposalCard: React.FC<ProposalCardProps> = ({
     <div className="ai-proposal-card">
       <div className="ai-proposal-card-header">
         <EditOutlined className="ai-proposal-card-status-icon" />
-        <span className="ai-proposal-card-title">修改建议</span>
+        <span className="ai-proposal-card-title">{t('ai.proposalTitle')}</span>
       </div>
       <div className="ai-proposal-card-summary">
-        {proposal.summary || `将标题改为「${proposal.title}」`}
+        {proposal.summary || t('ai.proposalSummary', { title: proposal.title })}
       </div>
       {proposal.summary && proposal.title && (
-        <div className="ai-proposal-card-new-title">新标题：{proposal.title}</div>
+        <div className="ai-proposal-card-new-title">{t('ai.newTitle', { title: proposal.title })}</div>
       )}
       <div className="ai-proposal-card-actions">
         <Button
@@ -219,11 +222,11 @@ const ProposalCard: React.FC<ProposalCardProps> = ({
           loading={applying}
           onClick={() => onApply(proposal)}
         >
-          应用修改
+          {t('ai.applyChanges')}
         </Button>
         {onDismiss && (
           <Button size="small" onClick={() => onDismiss(proposal)} disabled={applying}>
-            放弃
+            {t('ai.discard')}
           </Button>
         )}
       </div>

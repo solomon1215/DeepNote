@@ -151,13 +151,13 @@ const DashboardPage: React.FC = () => {
     },
     {
       icon: <AppstoreOutlined />,
-      title: '电子表格',
-      desc: '新建电子表格',
+      title: t('home.sheetType'),
+      desc: t('home.sheetTypeDesc'),
       bg: 'rgba(76,175,80,0.1)',
       color: '#4CAF50',
       onClick: async () => {
         try {
-          const note = await createNote({ title: '无标题表格', content: '', noteType: 'spreadsheet', folderId: activeFolderId ?? undefined }).unwrap();
+          const note = await createNote({ title: t('editor.untitledSheet'), content: '', noteType: 'spreadsheet', folderId: activeFolderId ?? undefined }).unwrap();
           navigate(`/editor/${note.id}`);
         } catch {
           // error handled by RTK
@@ -185,7 +185,7 @@ const DashboardPage: React.FC = () => {
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMin = Math.floor(diffMs / 60000);
-    if (diffMin < 1) return t('time.justNow') || '刚刚';
+    if (diffMin < 1) return t('time.justNow');
     if (diffMin < 60) return `${diffMin} ${t('time.minutesAgo').replace('{{n}}', '').trim()}`;
     const diffHour = Math.floor(diffMin / 60);
     if (diffHour < 24) return `${diffHour} ${t('time.hoursAgo').replace('{{n}}', '').trim()}`;
@@ -362,8 +362,8 @@ const DashboardPage: React.FC = () => {
                         Modal.confirm({
                           title: t('trash.confirmDelete'),
                           icon: <ExclamationCircleOutlined />,
-                          okText: '确定',
-                          cancelText: '取消',
+                          okText: t('common.ok'),
+                          cancelText: t('common.cancel'),
                           okButtonProps: { danger: true },
                           onOk: async () => {
                             try {
@@ -412,7 +412,7 @@ const DashboardPage: React.FC = () => {
                         {
                           key: 'archive',
                           icon: <InboxOutlined />,
-                          label: note.isArchived ? '取消归档' : t('nav.archive'),
+                          label: note.isArchived ? t('home.unarchive') : t('nav.archive'),
                           onClick: async (e) => {
                             e.domEvent.stopPropagation();
                             try {
@@ -442,8 +442,8 @@ const DashboardPage: React.FC = () => {
                             Modal.confirm({
                               title: t('home.confirmDelete'),
                               icon: <ExclamationCircleOutlined />,
-                              okText: '确定',
-                              cancelText: '取消',
+                              okText: t('common.ok'),
+                              cancelText: t('common.cancel'),
                               okButtonProps: { danger: true },
                               onOk: async () => {
                                 try {
@@ -480,7 +480,7 @@ const DashboardPage: React.FC = () => {
               pageSize={PAGE_SIZE}
               total={notesTotal}
               showSizeChanger={false}
-              showTotal={(total) => `共 ${total} 篇`}
+              showTotal={(total) => t('home.totalNotes', { n: total })}
               onChange={(nextPage) => setPage(nextPage)}
             />
           </div>

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { DesktopOutlined } from '@ant-design/icons';
 import { formatFormulaCell } from './formulaEval';
+import i18n from '../../i18n';
 import './MobileSheetPreview.css';
 
 interface CellData {
@@ -80,7 +81,7 @@ const MobileSheetPreview: React.FC<MobileSheetPreviewProps> = ({ workbookData })
     <div className="sheet-preview">
       <div className="sheet-preview-banner">
         <DesktopOutlined />
-        <span>移动端预览模式：表格编辑请使用电脑端</span>
+        <span>{i18n.t('editor.mobilePreviewTip')}</span>
       </div>
       {sheets.length > 1 && (
         <div className="sheet-preview-tabs">

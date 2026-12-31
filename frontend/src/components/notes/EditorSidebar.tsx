@@ -84,7 +84,7 @@ const EditorSidebar: React.FC = () => {
         {isLoading || (isSearchMode && searching) ? (
           <div style={{ padding: '24px', textAlign: 'center' }}><Spin size="small" /></div>
         ) : filteredNotes.length === 0 ? (
-          <Empty description={t('home.noNotes') || '暂无笔记'} style={{ padding: '24px' }} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          <Empty description={t('home.noNotes')} style={{ padding: '24px' }} image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
           filteredNotes.map((note, idx) => (
             <div

@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import React, { useRef, useState } from 'react';
 import { Tooltip, Space, message } from 'antd';
 import {
@@ -69,7 +70,7 @@ const EditorToolbar: React.FC<Props> = ({ editor, onUploadImage }) => {
       const url = await onUploadImage(file);
       editor.chain().focus().setImage({ src: url, alt: file.name }).run();
     } catch (err: any) {
-      message.error(err?.message || '图片上传失败');
+      message.error(err?.message || i18n.t('editor.imageUploadFailed'));
     } finally {
       setUploading(false);
     }
@@ -171,7 +172,7 @@ const EditorToolbar: React.FC<Props> = ({ editor, onUploadImage }) => {
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               icon={uploading ? <LoadingOutlined /> : <PictureOutlined />}
-              title="插入图片（也可直接粘贴或拖拽图片）"
+              title={i18n.t('editor.insertImageTip')}
             />
             <input
               ref={fileInputRef}

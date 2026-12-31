@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import { useParams } from 'react-router-dom';
 import { Spin } from 'antd';
 import { FileTextOutlined, TableOutlined } from '@ant-design/icons';
@@ -43,7 +45,7 @@ function renderSheetTables(content: string): React.ReactNode {
   try {
     snapshot = JSON.parse(content);
   } catch {
-    return <div className="public-share-error">表格内容格式异常</div>;
+    return <div className="public-share-error">{i18n.t('share.sheetFormatError')}</div>;
   }
   const sheetOrder = snapshot.sheetOrder || Object.keys(snapshot.sheets || {});
   const sheets = snapshot.sheets || {};
@@ -71,7 +73,7 @@ function renderSheetTables(content: string): React.ReactNode {
                 ))}
               </tbody>
             </table>
-            {rowCount === 0 && <div className="public-sheet-empty">空表格</div>}
+            {rowCount === 0 && <div className="public-sheet-empty">{i18n.t('share.emptySheet')}</div>}
           </div>
         );
       })}
@@ -81,6 +83,7 @@ function renderSheetTables(content: string): React.ReactNode {
 
 export default function PublicSharePage() {
   const { token } = useParams<{ token: string }>();
+  const { t, i18n } = useTranslation();
   const [state, setState] = useState<{ loading: boolean; error: string | null; note: PublicNote | null }>({
     loading: true,
     error: null,
@@ -96,12 +99,12 @@ export default function PublicSharePage() {
         const body = await res.json();
         if (cancelled) return;
         if (!res.ok || body?.code !== 200 || !body?.data) {
-          setState({ loading: false, error: body?.msg || '分享链接不存在或已关闭', note: null });
+          setState({ loading: false, error: body?.msg || t('share.linkInvalid'), note: null });
           return;
         }
         setState({ loading: false, error: null, note: body.data as PublicNote });
       } catch {
-        if (!cancelled) setState({ loading: false, error: '加载失败，请稍后重试', note: null });
+        if (!cancelled) setState({ loading: false, error: t('share.loadFailed'), note: null });
       }
     };
     load();
@@ -129,23 +132,23 @@ export default function PublicSharePage() {
     <div className="public-share-page">
       <header className="public-share-header">
         <span className="public-share-brand">DeepNote</span>
-        {note?.authorName && <span className="public-share-author">{note.authorName} 分享</span>}
+        {note?.authorName && <span className="public-share-author">{t('share.byAuthor', { name: note.authorName })}</span>}
       </header>
       <main className="public-share-main">
         {loading && <div className="public-share-loading"><Spin size="large" /></div>}
         {!loading && error && (
           <div className="public-share-error">
             <h2>{error}</h2>
-            <p>该链接可能已被作者关闭，或内容已删除。</p>
+            <p>{t('share.notFoundHint')}</p>
           </div>
         )}
         {!loading && !error && note && (
           <article className="public-share-article">
             <h1 className="public-share-title">
               {note.noteType === 'spreadsheet' ? <TableOutlined /> : <FileTextOutlined />}
-              <span>{note.title || '无标题'}</span>
+              <span>{note.title || t('home.noTitle')}</span>
             </h1>
-            <div className="public-share-meta">更新于 {note.updatedAt ? new Date(note.updatedAt).toLocaleString('zh-CN') : ''} · 只读</div>
+            <div className="public-share-meta">{t('share.updatedAt', { time: note.updatedAt ? new Date(note.updatedAt).toLocaleString(i18n.language === 'en' ? 'en-US' : 'zh-CN') : '' })}</div>
             {note.noteType === 'spreadsheet' ? (
               renderSheetTables(note.content || '')
             ) : (

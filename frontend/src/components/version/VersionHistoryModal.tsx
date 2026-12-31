@@ -9,6 +9,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import DOMPurify from 'dompurify';
+import { useTranslation } from 'react-i18next';
 import {
   useGetVersionsQuery,
   useGetVersionQuery,
@@ -168,9 +169,9 @@ function computeLineDiff(oldHtml: string, newHtml: string): DiffRow[] {
 }
 
 const SOURCE_META: Record<VersionSource, { color?: string; label: string }> = {
-  MANUAL: { color: 'blue', label: '手动存档' },
-  AUTO: { label: '自动存档' },
-  PRE_RESTORE: { color: 'orange', label: '回滚前备份' },
+  MANUAL: { color: 'blue', label: 'version.typeManual' },
+  AUTO: { label: 'version.typeAuto' },
+  PRE_RESTORE: { color: 'orange', label: 'version.typePreRestore' },
 };
 
 function formatDateTime(raw?: string) {
@@ -194,6 +195,7 @@ export default function VersionHistoryModal({
   const isSheet = noteType === 'spreadsheet';
   const canWrite = myPermission !== 'VIEW';
   const isOwner = myPermission === 'OWNER';
+  const { t } = useTranslation();
 
   const { data: versions = [], isLoading } = useGetVersionsQuery(noteId, { skip: !open || !noteId });
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -254,14 +256,14 @@ export default function VersionHistoryModal({
         summary: summary.trim() || undefined,
       }).unwrap();
       if (res.created && res.version) {
-        message.success(res.message || '已保存新版本');
+        message.success(res.message || t('version.savedNew'));
         setSelectedId(res.version.id);
         setSummary('');
       } else {
-        message.info(res.message || '内容没有新变化');
+        message.info(res.message || t('version.noChange'));
       }
     } catch (err: any) {
-      message.error(typeof err?.data === 'string' ? err.data : '保存版本失败');
+      message.error(typeof err?.data === 'string' ? err.data : t('version.saveFailed'));
     }
   };
 
@@ -277,7 +279,7 @@ export default function VersionHistoryModal({
       onRestoreHtml(target.title || '', target.content || '');
       onClose();
     } catch (err: any) {
-      message.error(typeof err?.data === 'string' ? err.data : '版本恢复失败');
+      message.error(typeof err?.data === 'string' ? err.data : t('version.restoreFailed'));
     }
   };
 
@@ -285,13 +287,13 @@ export default function VersionHistoryModal({
     if (!selectedId) return;
     try {
       await deleteVersion({ noteId, versionId: selectedId }).unwrap();
-      message.success('版本已删除');
+      message.success(t('version.deleted'));
       if (versions.length > 1) {
         const next = versions.find(v => v.id !== selectedId);
         setSelectedId(next ? next.id : null);
       }
     } catch (err: any) {
-      message.error(typeof err?.data === 'string' ? err.data : '删除失败（仅所有者可删除版本）');
+      message.error(typeof err?.data === 'string' ? err.data : t('version.deleteFailed'));
     }
   };
 
@@ -307,7 +309,7 @@ export default function VersionHistoryModal({
       title={
         <span>
           <HistoryOutlined style={{ marginRight: 8 }} />
-          历史版本时光机
+          {t('version.title')}
         </span>
       }
     >
@@ -316,7 +318,7 @@ export default function VersionHistoryModal({
           {canWrite ? (
             <>
               <Input
-                placeholder="版本备注（可选，如：发布前定稿）"
+                placeholder={t('version.notePlaceholder')}
                 value={summary}
                 maxLength={80}
                 onChange={(e) => setSummary(e.target.value)}
@@ -324,12 +326,12 @@ export default function VersionHistoryModal({
                 style={{ width: 260 }}
               />
               <Button type="primary" icon={<CameraOutlined />} loading={saving} onClick={handleSaveManual}>
-                保存当前版本
+                {t('version.saveCurrent')}
               </Button>
-              <span className="version-auto-tip">系统也会在内容变化满 5 分钟时自动存档</span>
+              <span className="version-auto-tip">{t('version.autoTip')}</span>
             </>
           ) : (
-            <span className="version-readonly-tip">你当前为只读权限，可浏览和预览历史版本，不能回滚或新建版本</span>
+            <span className="version-readonly-tip">{t('version.readonlyTip')}</span>
           )}
         </div>
       </div>
@@ -337,9 +339,9 @@ export default function VersionHistoryModal({
       <div className="version-body">
         <div className="version-list-pane">
           {isLoading ? (
-            <div className="version-loading"><Spin size="small" /> 加载中...</div>
+            <div className="version-loading"><Spin size="small" /> {t('common.loading')}</div>
           ) : versions.length === 0 ? (
-            <Empty description="暂无历史版本" style={{ marginTop: 60 }} />
+            <Empty description={t('version.empty')} style={{ marginTop: 60 }} />
           ) : (
             versions.map(v => {
               const meta = SOURCE_META[v.source] || SOURCE_META.MANUAL;
@@ -351,9 +353,9 @@ export default function VersionHistoryModal({
                 >
                   <div className="version-item-head">
                     <span className="version-number">#{v.versionNumber}</span>
-                    <Tag color={meta.color} style={{ marginRight: 0 }}>{meta.label}</Tag>
+                    <Tag color={meta.color} style={{ marginRight: 0 }}>{t(meta.label)}</Tag>
                   </div>
-                  <div className="version-item-title" title={v.title}>{v.title || '未命名笔记'}</div>
+                  <div className="version-item-title" title={v.title}>{v.title || t('version.untitledNote')}</div>
                   {v.summary && <div className="version-item-summary" title={v.summary}>{v.summary}</div>}
                   <div className="version-item-meta">
                     <span><UserOutlined /> {v.creatorName}</span>
@@ -367,41 +369,41 @@ export default function VersionHistoryModal({
 
         <div className="version-detail-pane">
           {!selectedId ? (
-            <Empty description="选择左侧版本查看内容" style={{ marginTop: 90 }} />
+            <Empty description={t('version.pickPrompt')} style={{ marginTop: 90 }} />
           ) : (
             <>
               <div className="version-detail-header">
                 <div className="version-detail-title-wrap">
-                  <span className="version-detail-title">{detail?.title || '加载中...'}</span>
+                  <span className="version-detail-title">{detail?.title || t('common.loading')}</span>
                   {detail && (
                     <span className="version-detail-count">
-                      {isSheet ? `${sheetGrid?.nonEmptyCount ?? 0} 个非空单元格` : `${detail.charCount} 字`}
+                      {isSheet ? t('version.nonEmptyCells', { n: sheetGrid?.nonEmptyCount ?? 0 }) : t('version.chars', { n: detail.charCount })}
                     </span>
                   )}
                 </div>
                 {canWrite && detail && (
                   <div className="version-detail-actions">
                     <Popconfirm
-                      title={`恢复到版本 #${detail.versionNumber}？`}
-                      description="当前未存档内容会自动备份为一个新版本，恢复后实时同步给所有协作者。"
-                      okText="确认恢复"
-                      cancelText="取消"
+                      title={t('version.restoreConfirmTitle', { n: detail.versionNumber })}
+                      description={t('version.restoreConfirmDesc')}
+                      okText={t('version.confirmRestore')}
+                      cancelText={t('common.cancel')}
                       onConfirm={handleRestore}
                     >
                       <Button type="primary" icon={<RollbackOutlined />} loading={restoring}>
-                        恢复此版本
+                        {t('version.restoreThis')}
                       </Button>
                     </Popconfirm>
                     {isOwner && (
                       <Popconfirm
-                        title="删除该历史版本？"
-                        description="删除后不可恢复，不影响当前笔记正文。"
-                        okText="删除"
+                        title={t('version.deleteConfirmTitle')}
+                        description={t('version.deleteConfirmDesc')}
+                        okText={t('common.delete')}
                         okButtonProps={{ danger: true }}
-                        cancelText="取消"
+                        cancelText={t('common.cancel')}
                         onConfirm={handleDelete}
                       >
-                        <Button danger icon={<DeleteOutlined />} loading={deleting}>删除</Button>
+                        <Button danger icon={<DeleteOutlined />} loading={deleting}>{t('common.delete')}</Button>
                       </Popconfirm>
                     )}
                   </div>
@@ -412,8 +414,8 @@ export default function VersionHistoryModal({
                 activeKey={tab}
                 onChange={(k) => setTab(k as 'preview' | 'diff')}
                 items={[
-                  { key: 'preview', label: '内容预览' },
-                  { key: 'diff', label: '与当前内容对比' },
+                  { key: 'preview', label: t('version.tabPreview') },
+                  { key: 'diff', label: t('version.tabDiff') },
                 ]}
               />
 
@@ -445,11 +447,11 @@ export default function VersionHistoryModal({
                           </tbody>
                         </table>
                         {sheetGrid.truncated && (
-                          <div className="version-sheet-note">内容较多，预览仅展示前 40 行 × 16 列</div>
+                          <div className="version-sheet-note">{t('version.sheetNote')}</div>
                         )}
                       </div>
                     ) : (
-                      <Empty description="该版本暂无单元格内容" style={{ marginTop: 60 }} />
+                      <Empty description={t('version.sheetEmpty')} style={{ marginTop: 60 }} />
                     )
                   ) : (
                     <div className="version-prose" dangerouslySetInnerHTML={{ __html: safePreviewHtml }} />
@@ -457,8 +459,8 @@ export default function VersionHistoryModal({
                 ) : (
                   <div className="version-diff-view">
                     <div className="version-diff-legend">
-                      <span className="legend-removed">- 红色：所选历史版本有、当前没有</span>
-                      <span className="legend-added">+ 绿色：当前文档新增</span>
+                      <span className="legend-removed">{t('version.legendRemoved')}</span>
+                      <span className="legend-added">{t('version.legendAdded')}</span>
                     </div>
                     {diffRows.map((row, idx) => (
                       <div key={idx} className={`diff-line diff-${row.type}`}>

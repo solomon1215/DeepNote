@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Input, Button, Spin, Typography, message } from 'antd';
 import { SendOutlined, LoadingOutlined, ClearOutlined, CloseOutlined } from '@ant-design/icons';
 import { useParams } from 'react-router-dom';
@@ -22,13 +23,13 @@ interface AiChatDrawerProps {
 const MAX_STORED_MESSAGES = 100;
 
 const TOOL_LABELS: Record<string, string> = {
-  createNote: '正在创建笔记',
-  searchNotes: '正在搜索笔记',
-  listNotes: '正在获取笔记列表',
-  getNoteDetail: '正在查看笔记全文',
-  proposeNoteUpdate: '正在生成修改建议',
-  deleteNote: '正在删除笔记',
-  toggleFavorite: '正在更新收藏',
+  createNote: 'ai.toolCreateNote',
+  searchNotes: 'ai.toolSearchNotes',
+  listNotes: 'ai.toolListNotes',
+  getNoteDetail: 'ai.toolGetNoteDetail',
+  proposeNoteUpdate: 'ai.toolProposeUpdate',
+  deleteNote: 'ai.toolDeleteNote',
+  toggleFavorite: 'ai.toolToggleFavorite',
 };
 
 const getStorageKey = (): string => {
@@ -57,6 +58,7 @@ const loadHistory = (): ChatMessage[] => {
 };
 
 const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
+  const { t } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadHistory());
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -132,7 +134,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
 
   const handleToolEvent = (event: ToolEvent, assistantMessageId: string) => {
     if (event.phase === 'start') {
-      const label = TOOL_LABELS[event.tool] || '正在调用工具';
+      const label = t(TOOL_LABELS[event.tool] || 'ai.toolCalling');
       setToolActivity(event.detail ? `${label} · ${event.detail}` : label);
       return;
     }
@@ -148,7 +150,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
           status: 'pending',
         },
       });
-      setToolActivity('已生成修改建议，等待确认');
+      setToolActivity(t('ai.proposalReady'));
       return;
     }
 
@@ -157,7 +159,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       if (event.tool === 'createNote' && event.noteId != null) {
         const ref: NoteRef = {
           noteId: event.noteId,
-          title: event.title || '未命名笔记',
+          title: event.title || t('version.untitledNote'),
           action: 'created',
         };
         setMessages((prev) =>
@@ -204,7 +206,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
         // 兜底：后端正常结束但零内容（如 AI 服务断网），标记为错误以便重试
         if (!accumulatedContent) {
           updateMessage({
-            content: 'AI 没有返回内容，可能是网络异常或服务不可用，请重试。',
+            content: t('ai.noReply'),
             error: true,
           });
         }
@@ -212,7 +214,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       (error) => {
         console.error('Stream error:', error);
         updateMessage({
-          content: accumulatedContent || error.message || '抱歉，发生了一些错误，请重试。',
+          content: accumulatedContent || error.message || t('ai.error'),
           error: true,
         });
         setIsLoading(false);
@@ -225,7 +227,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
 
   const handleApplyProposal = async (msgId: string, proposal: NonNullable<ChatMessage['pendingUpdate']>) => {
     if (currentNoteData?.id === proposal.noteId && currentNoteData.myPermission === 'VIEW') {
-      message.warning('你是该笔记的只读协作者，无法应用修改');
+      message.warning(t('ai.readonlyCannotApply'));
       return;
     }
     try {
@@ -247,9 +249,9 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
       patchMessage(msgId, {
         pendingUpdate: { ...proposal, status: 'applied', appliedAt: Date.now() },
       });
-      message.success('修改已应用到笔记');
+      message.success(t('ai.applied'));
     } catch {
-      message.error('应用修改失败，请重试');
+      message.error(t('ai.applyFailed'));
     }
   };
 
@@ -350,7 +352,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
         <div className="ai-chat-header">
           <div className="ai-chat-header-title">
             <span className="ai-chat-header-icon">🤖</span>
-            <Text strong>AI 写作助手</Text>
+            <Text strong>{t('ai.title')}</Text>
           </div>
           <div className="ai-chat-header-actions">
             <Button
@@ -373,9 +375,9 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
         {messages.length === 0 ? (
           <div className="ai-chat-empty">
             <div className="ai-chat-empty-icon">✨</div>
-            <Text type="secondary">有什么我可以帮你的吗？</Text>
+            <Text type="secondary">{t('ai.greeting')}</Text>
             <Text type="secondary" className="ai-chat-empty-hint">
-              例如：帮我创建一篇日记、写一篇文章...
+              {t('ai.hint')}
             </Text>
           </div>
         ) : (
@@ -406,7 +408,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
           <div className="ai-tool-status">
             <span className="ai-tool-status-icon">🔧</span>
             <Text type="secondary" className="ai-tool-status-text">
-              {toolActivity || '正在创建笔记'}
+              {toolActivity || t('ai.toolCreateNote')}
             </Text>
           </div>
         )}
@@ -414,7 +416,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
           <div className="ai-chat-loading">
             <Spin indicator={<LoadingOutlined style={{ fontSize: 16 }} spin />} />
             <Text type="secondary" style={{ marginLeft: 8 }}>
-              AI 正在思考...
+              {t('ai.thinking')}
             </Text>
           </div>
         )}
@@ -428,7 +430,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="输入消息... (Enter 发送, Shift+Enter 换行)"
+            placeholder={t('ai.inputPlaceholder')}
             autoSize={{ minRows: 1, maxRows: 4 }}
             disabled={isLoading}
             className="ai-chat-input"
@@ -442,7 +444,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
                 onClick={handleStop}
                 className="ai-chat-send-btn"
               >
-                停止
+                {t('ai.stop')}
               </Button>
             ) : (
               <Button
@@ -453,7 +455,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ open, onClose }) => {
                 disabled={!inputValue.trim()}
                 className="ai-chat-send-btn"
               >
-                发送
+                {t('ai.send')}
               </Button>
             )}
           </div>

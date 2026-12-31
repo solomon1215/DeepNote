@@ -2,11 +2,13 @@ import React from 'react';
 import { FileTextOutlined, EditOutlined, FireOutlined, CalendarOutlined } from '@ant-design/icons';
 import { Spin } from 'antd';
 import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import { useGetWritingStatsQuery } from '../store/api/statsApi';
 import { useNavigate } from 'react-router-dom';
 import './WritingStatsPage.css';
 
 const fmt = (n: number): string => {
+  if (i18n.language === 'en') return n >= 1000 ? `${(n / 1000).toFixed(1)}K` : n.toLocaleString('en-US');
   if (n >= 10000) return `${(n / 10000).toFixed(1)} 万`;
   return n.toLocaleString();
 };
@@ -58,6 +60,7 @@ const TrendChart: React.FC<{ data: { date: string; chars: number }[] }> = ({ dat
 
 /** 写作热力图：近 12 周按天着色（纯 SVG） */
 const Heatmap: React.FC<{ data: { date: string; chars: number }[] }> = ({ data }) => {
+  const { t } = useTranslation();
   const max = Math.max(...data.map((d) => d.chars), 1);
   const level = (v: number): number => {
     if (v <= 0) return 0;
@@ -83,15 +86,15 @@ const Heatmap: React.FC<{ data: { date: string; chars: number }[] }> = ({ data }
           wk.map((d, di) => (
             <rect key={d.date} x={wi * (CELL + GAP)} y={di * (CELL + GAP)} width={CELL} height={CELL} rx="3"
               fill={colors[level(d.chars)]}>
-              <title>{`${d.date} · ${d.chars.toLocaleString()} 字`}</title>
+              <title>{t('stats.heatTitle', { date: d.date, chars: d.chars.toLocaleString() })}</title>
             </rect>
           ))
         )}
       </svg>
       <div className="heatmap-legend">
-        <span>少</span>
+        <span>{t('stats.legendLess')}</span>
         {colors.map((c) => <i key={c} style={{ background: c }} />)}
-        <span>多</span>
+        <span>{t('stats.legendMore')}</span>
       </div>
     </div>
   );

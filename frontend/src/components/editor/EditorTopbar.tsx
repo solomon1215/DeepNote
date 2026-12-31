@@ -111,13 +111,13 @@ export default function EditorTopbar({
           <>
             <span className={`save-dot ${saveStatus}`} />
             <span className="save-text">
-              {saveStatus === 'saved' ? '已保存' : saveStatus === 'saving' ? '保存中...' : '未保存'}
+              {saveStatus === 'saved' ? t('editor.saved') : saveStatus === 'saving' ? t('editor.saving') : t('editor.unsaved')}
             </span>
           </>
         )}
         {onShowVersions && (
-          <Tooltip title="时光机">
-            <Button icon={<HistoryOutlined />} aria-label="历史版本" onClick={onShowVersions} />
+          <Tooltip title={t('editor.toolHistory')}>
+            <Button icon={<HistoryOutlined />} aria-label={t('editor.ariaVersions')} onClick={onShowVersions} />
           </Tooltip>
         )}
         <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>

@@ -8,6 +8,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+vi.mock('../../../i18n', () => ({
+  default: { t: (key: string, opts?: Record<string, unknown>) => (opts ? `${key}:${JSON.stringify(opts)}` : key) },
+}));
+
 const markRead = vi.fn(() => Promise.resolve());
 const markAllRead = vi.fn(() => Promise.resolve());
 let navigateSpy = vi.fn();
