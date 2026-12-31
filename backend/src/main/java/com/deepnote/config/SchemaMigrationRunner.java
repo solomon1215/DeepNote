@@ -47,10 +47,41 @@ public class SchemaMigrationRunner implements ApplicationRunner {
         ensureContentTextColumnAndBackfill();
         ensureFulltextIndex();
         ensureNotesListIndex();
+        ensureNotesPinnedAndShareColumns();
         ensureFileAssetsTable();
         ensureFileAssetsCleanupColumns();
         ensureTagsUniqueIndex();
         ensureTemplatesSystemIndex();
+    }
+
+    /** notes 置顶与公开分享列：is_pinned / share_token / share_enabled 及 share_token 唯一索引 */
+    private void ensureNotesPinnedAndShareColumns() {
+        ensureNotesColumn("is_pinned", "TINYINT(1) NOT NULL DEFAULT 0", "is_favorite");
+        ensureNotesColumn("share_token", "VARCHAR(64) DEFAULT NULL", "deleted_at");
+        ensureNotesColumn("share_enabled", "TINYINT(1) NOT NULL DEFAULT 0", "share_token");
+
+        List<String> indexes = jdbcTemplate.queryForList(
+                "SELECT index_name FROM information_schema.statistics " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND index_name = 'uk_notes_share_token'",
+                String.class
+        );
+        if (indexes.isEmpty()) {
+            jdbcTemplate.execute("ALTER TABLE notes ADD UNIQUE INDEX uk_notes_share_token (share_token)");
+            log.info("已为 notes 建立分享令牌唯一索引 uk_notes_share_token(share_token)");
+        }
+    }
+
+    private void ensureNotesColumn(String columnName, String definition, String afterColumn) {
+        List<String> cols = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns " +
+                        "WHERE table_schema = DATABASE() AND table_name = 'notes' AND column_name = ?",
+                String.class,
+                columnName
+        );
+        if (cols.isEmpty()) {
+            jdbcTemplate.execute("ALTER TABLE notes ADD COLUMN " + columnName + " " + definition + " AFTER " + afterColumn);
+            log.info("已为 notes 增加 {} 列", columnName);
+        }
     }
 
     private void ensureTemplatesSystemIndex() {

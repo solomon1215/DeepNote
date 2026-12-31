@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Modal, Input, Button, Avatar, Spin, message, Select, Tag } from 'antd';
-import { UserOutlined, DeleteOutlined } from '@ant-design/icons';
+import { Modal, Input, Button, Avatar, Spin, message, Select, Tag, Switch } from 'antd';
+import { UserOutlined, DeleteOutlined, LinkOutlined, CopyOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import {
   useGetCollaboratorsQuery,
+  useGetNoteQuery,
   useAddCollaboratorMutation,
   useUpdateCollaboratorPermissionMutation,
   useRemoveCollaboratorMutation,
+  useUpdateShareSettingsMutation,
 } from '../../store/api/notesApi';
 import './ShareModal.css';
 
@@ -31,9 +33,34 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
   const [email, setEmail] = useState('');
   const [addRole, setAddRole] = useState<RoleValue>('EDIT');
   const { data: collaborators = [], isLoading } = useGetCollaboratorsQuery(noteId, { skip: !open || !noteId });
+  const { data: sharedNote } = useGetNoteQuery(noteId, { skip: !open || !noteId });
   const [addCollaborator, { isLoading: adding }] = useAddCollaboratorMutation();
   const [updatePermission, { isLoading: updatingRole }] = useUpdateCollaboratorPermissionMutation();
   const [removeCollaborator] = useRemoveCollaboratorMutation();
+  const [updateShareSettings, { isLoading: updatingShare }] = useUpdateShareSettingsMutation();
+
+  const shareEnabled = sharedNote?.shareEnabled ?? false;
+  const shareToken = sharedNote?.shareToken;
+  const shareLink = shareEnabled && shareToken ? `${window.location.origin}/share/${shareToken}` : '';
+
+  const handleShareToggle = async (enabled: boolean) => {
+    try {
+      await updateShareSettings({ id: noteId, enabled }).unwrap();
+      message.success(enabled ? '已开启公开链接，任何人可通过链接只读查看' : '已关闭公开链接，原链接立即失效');
+    } catch {
+      message.error('分享设置保存失败');
+    }
+  };
+
+  const handleCopyShareLink = async () => {
+    if (!shareLink) return;
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      message.success('链接已复制');
+    } catch {
+      message.error('复制失败，请手动复制');
+    }
+  };
 
   const currentUser = JSON.parse(localStorage.getItem('notebook-user') || '{}');
   const isOwner = currentUser.id === noteAuthorId;
@@ -98,6 +125,24 @@ export default function ShareModal({ open, onClose, noteId, noteAuthorId, myPerm
         {myRoleLabel && !isOwner && (
           <div className="share-my-permission">
             你当前在该笔记中的权限：<Tag color={myPermission === 'VIEW' ? 'default' : myPermission === 'ADMIN' ? 'gold' : 'blue'}>{myRoleLabel}</Tag>
+          </div>
+        )}
+
+        {canManage && (
+          <div className="share-public-section">
+            <div className="share-public-row">
+              <div className="share-public-info">
+                <span className="share-public-title"><LinkOutlined /> 公开链接</span>
+                <span className="share-public-desc">开启后任何人无需登录即可通过链接只读查看此笔记</span>
+              </div>
+              <Switch checked={shareEnabled} loading={updatingShare} onChange={handleShareToggle} />
+            </div>
+            {shareEnabled && shareLink && (
+              <div className="share-public-link-row">
+                <Input readOnly value={shareLink} size="small" />
+                <Button size="small" icon={<CopyOutlined />} onClick={handleCopyShareLink}>复制</Button>
+              </div>
+            )}
           </div>
         )}
 

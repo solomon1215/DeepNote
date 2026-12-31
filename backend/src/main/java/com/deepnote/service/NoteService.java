@@ -3,6 +3,7 @@ package com.deepnote.service;
 import com.deepnote.common.AppException;
 import com.deepnote.dto.NoteDTO;
 import com.deepnote.dto.PageResult;
+import com.deepnote.dto.PublicNoteDTO;
 import com.deepnote.mapper.NoteMapper;
 import com.deepnote.mapper.TagMapper;
 import com.deepnote.mapper.UserMapper;
@@ -19,6 +20,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -43,6 +45,7 @@ public class NoteService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_KEYWORD_LENGTH = 100;
     private static final int MAX_MATCH_TERMS = 12;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final NoteMapper noteMapper;
     private final TagMapper tagMapper;
@@ -263,6 +266,55 @@ public class NoteService {
         assertIsOwner(noteId, userId);
         noteMapper.toggleFavorite(noteId);
         return getNote(noteId, userId);
+    }
+
+    /** 置顶切换不改 updated_at，因此直接返回切换后的最新详情 */
+    public NoteDTO togglePinned(Long noteId, Long userId) {
+        assertIsOwner(noteId, userId);
+        noteMapper.togglePinned(noteId);
+        return getNote(noteId, userId);
+    }
+
+    /** 开启/关闭公开分享链接；仅所有者与管理员可操作。开启时令牌不变，关闭后令牌清空（旧链接立即失效） */
+    @Transactional
+    public NoteDTO setShareEnabled(Long noteId, Long userId, boolean enabled) {
+        Note note = requireCollaboratorManager(noteId, userId);
+        String token = null;
+        if (enabled) {
+            token = (Boolean.TRUE.equals(note.getShareEnabled()) && note.getShareToken() != null)
+                    ? note.getShareToken()
+                    : generateShareToken();
+        }
+        noteMapper.updateShareState(noteId, token, enabled);
+        return getNote(noteId, userId);
+    }
+
+    /** 免登录读取公开分享的笔记；令牌走唯一索引点查 */
+    public PublicNoteDTO getSharedNote(String token) {
+        if (token == null || token.isBlank() || token.length() > 64) {
+            throw AppException.notFound("分享链接不存在或已关闭");
+        }
+        Note note = noteMapper.findShareableByToken(token);
+        if (note == null) {
+            throw AppException.notFound("分享链接不存在或已关闭");
+        }
+        PublicNoteDTO dto = new PublicNoteDTO();
+        dto.setTitle(note.getTitle());
+        dto.setNoteType(note.getNoteType());
+        dto.setContent(note.getContent());
+        dto.setAuthorName(note.getAuthorName());
+        dto.setUpdatedAt(note.getUpdatedAt());
+        return dto;
+    }
+
+    private String generateShareToken() {
+        byte[] bytes = new byte[24];
+        SECURE_RANDOM.nextBytes(bytes);
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+        }
+        return sb.toString();
     }
 
     public NoteDTO toggleArchive(Long noteId, Long userId) {
@@ -552,6 +604,7 @@ public class NoteService {
         dto.setAuthorId(note.getAuthorId());
         dto.setAuthorName(note.getAuthorName());
         dto.setIsFavorite(Boolean.TRUE.equals(note.getIsFavorite()));
+        dto.setIsPinned(Boolean.TRUE.equals(note.getIsPinned()));
         dto.setIsArchived(Boolean.TRUE.equals(note.getIsArchived()));
         dto.setCreatedAt(note.getCreatedAt());
         dto.setUpdatedAt(note.getUpdatedAt());
@@ -565,6 +618,7 @@ public class NoteService {
     private NoteDTO toDTO(Note note, Long viewerId, String role) {
         NoteDTO dto = baseDto(note);
         dto.setMyPermission(role);
+        applyShareVisibility(dto, note, role);
 
         List<Tag> tags = tagMapper.findByNoteId(note.getId());
         if (tags != null) {
@@ -624,9 +678,21 @@ public class NoteService {
             } else {
                 dto.setMyPermission(permissionByNoteId.getOrDefault(note.getId(), null));
             }
+            applyShareVisibility(dto, note, dto.getMyPermission());
             dto.setTags(tagsByNoteId.getOrDefault(note.getId(), new ArrayList<>()));
             result.add(dto);
         }
         return result;
+    }
+
+    /** 分享令牌仅对所有者/管理员可见；协作者与访客请求中该字段为 null（NOT_NULL 序列化时省略） */
+    private void applyShareVisibility(NoteDTO dto, Note note, String role) {
+        if (!"OWNER".equals(role) && !"ADMIN".equals(role)) {
+            return;
+        }
+        dto.setShareEnabled(Boolean.TRUE.equals(note.getShareEnabled()));
+        if (Boolean.TRUE.equals(note.getShareEnabled())) {
+            dto.setShareToken(note.getShareToken());
+        }
     }
 }

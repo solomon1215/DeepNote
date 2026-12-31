@@ -17,6 +17,8 @@
   "home.filterFavorites": "Favorites",
   "home.filterAll": "All",
   "home.unfavorite": "Unfavorite",
+  "home.pin": "Pin to top",
+  "home.unpin": "Unpin",
   "home.searchPlaceholder": "Search notes...",
   "home.noNotes": "No notes yet, click above to create",
   "home.loadError": "Failed to load",

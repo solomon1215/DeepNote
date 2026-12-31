@@ -9,6 +9,7 @@ export interface Note {
   authorId: number;
   authorName: string;
   isFavorite: boolean;
+  isPinned?: boolean;
   isArchived: boolean;
   createdAt: string;
   updatedAt: string;
@@ -16,6 +17,8 @@ export interface Note {
   myPermission?: 'OWNER' | 'ADMIN' | 'EDIT' | 'VIEW' | null;
   snippet?: string;
   relevanceScore?: number;
+  shareEnabled?: boolean;
+  shareToken?: string;
 }
 
 export interface NotePage {
@@ -78,6 +81,14 @@ export const notesApi = createApi({
     toggleFavorite: builder.mutation<Note, number>({
       query: (id) => ({ url: `/notes/${id}/favorite`, method: 'PUT' }),
       invalidatesTags: ['Notes'],
+    }),
+    togglePinned: builder.mutation<Note, number>({
+      query: (id) => ({ url: `/notes/${id}/pin`, method: 'PUT' }),
+      invalidatesTags: ['Notes'],
+    }),
+    updateShareSettings: builder.mutation<Note, { id: number; enabled: boolean }>({
+      query: ({ id, enabled }) => ({ url: `/notes/${id}/share`, method: 'PUT', body: { enabled } }),
+      invalidatesTags: (_r, _e, { id }) => ['Notes', { type: 'Notes', id }],
     }),
     getFavoriteNotes: builder.query<NotePage, NotePageParams | void>({
       query: (params) => ({
@@ -163,6 +174,8 @@ export const {
   useUpdateNoteMutation,
   useDeleteNoteMutation,
   useToggleFavoriteMutation,
+  useTogglePinnedMutation,
+  useUpdateShareSettingsMutation,
   useGetFavoriteNotesQuery,
   useGetCollaboratedNotesQuery,
   useGetArchivedNotesQuery,

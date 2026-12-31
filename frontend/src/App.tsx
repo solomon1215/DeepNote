@@ -15,6 +15,7 @@ const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
 const NoteEditorPage = React.lazy(() => import('./pages/NoteEditorPage'));
 const TemplateEditorPage = React.lazy(() => import('./pages/TemplateEditorPage'));
 const SettingsPage = React.lazy(() => import('./pages/SettingsPage'));
+const PublicSharePage = React.lazy(() => import('./pages/PublicSharePage'));
 
 const AntdTheme = {
   token: {
@@ -54,6 +55,8 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            {/* 免登录公开分享只读页（在 Layout 与鉴权之外） */}
+            <Route path="/share/:token" element={<PublicSharePage />} />
             <Route
               path="/"
               element={

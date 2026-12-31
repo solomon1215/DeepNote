@@ -27,12 +27,16 @@ CREATE TABLE IF NOT EXISTS notes (
     content_text MEDIUMTEXT,
     author_id BIGINT NOT NULL,
     is_favorite TINYINT(1) NOT NULL DEFAULT 0,
+    is_pinned TINYINT(1) NOT NULL DEFAULT 0,
     is_archived TINYINT(1) NOT NULL DEFAULT 0,
     is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     deleted_at DATETIME DEFAULT NULL,
+    share_token VARCHAR(64) DEFAULT NULL,
+    share_enabled TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_author_list (author_id, is_deleted, is_archived, is_favorite),
+    UNIQUE INDEX uk_notes_share_token (share_token),
     FULLTEXT INDEX ft_notes_text (title, content_text) WITH PARSER ngram,
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
