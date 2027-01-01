@@ -83,6 +83,10 @@ CREATE TABLE IF NOT EXISTS templates (
     name VARCHAR(255) NOT NULL,
     description TEXT,
     content TEXT,
+    name_en VARCHAR(255),
+    description_en TEXT,
+    content_en TEXT,
+    category_en VARCHAR(50),
     category VARCHAR(50) NOT NULL DEFAULT '默认',
     icon VARCHAR(20) DEFAULT '📄',
     is_system TINYINT(1) NOT NULL DEFAULT 0,
@@ -106,6 +110,43 @@ INSERT IGNORE INTO templates (id, name, description, content, category, icon, is
 (8, '读书笔记', '阅读笔记与感想', '<h2>书籍信息</h2><p>书名：...</p><p>作者：...</p><h2>核心内容</h2><p>...</p><h2>精彩摘录</h2><p>...</p><h2>个人感想</h2><p>...</p>', '个人管理', '📚', 1),
 (9, '笔记', '空白笔记模板', '<p>开始记录...</p>', '基础模板', '📄', 1),
 (10, '待办事项', '简单待办列表', '<h2>待办</h2><ul><li>[ ] 任务1</li><li>[ ] 任务2</li></ul>', '基础模板', '📋', 1);
+
+-- 系统模板英文内容（幂等回填，与 i18n 分类翻译保持一致）
+UPDATE templates SET
+    name_en = CASE id
+        WHEN 1 THEN 'Meeting Notes' WHEN 2 THEN 'Weekly Report' WHEN 3 THEN 'Project Plan'
+        WHEN 4 THEN 'Daily Work Log' WHEN 5 THEN 'To-do List' WHEN 6 THEN 'Journal'
+        WHEN 7 THEN 'Goal Planning' WHEN 8 THEN 'Reading Notes' WHEN 9 THEN 'Blank Note'
+        WHEN 10 THEN 'Simple To-do' END,
+    description_en = CASE id
+        WHEN 1 THEN 'Standard meeting notes template with attendees, agenda and action items'
+        WHEN 2 THEN 'Weekly work summary and next week plan'
+        WHEN 3 THEN 'Project overview and milestone tracking'
+        WHEN 4 THEN 'Daily work record'
+        WHEN 5 THEN 'Task checklist and progress tracking'
+        WHEN 6 THEN 'Daily life log'
+        WHEN 7 THEN 'Set and track personal goals'
+        WHEN 8 THEN 'Book notes and reflections'
+        WHEN 9 THEN 'Blank note template'
+        WHEN 10 THEN 'Simple task list' END,
+    content_en = CASE id
+        WHEN 1 THEN '<h2>Attendees</h2><p>@mention</p><h2>Agenda</h2><ul><li>Topic 1...</li><li>Topic 2...</li></ul><h2>Action Items</h2><ul><li>Task 1 - Owner - Due date</li></ul><h2>Meeting Summary</h2><p>Summary...</p>'
+        WHEN 2 THEN '<h2>This Week</h2><ul><li>Completed...</li></ul><h2>Blockers</h2><ul><li>Issue 1...</li></ul><h2>Next Week</h2><ul><li>Plan 1...</li></ul>'
+        WHEN 3 THEN '<h2>Overview</h2><p>Project description...</p><h2>Goals</h2><ul><li>Goal 1...</li></ul><h2>Timeline</h2><p>Phase 1...</p><h2>Resource Allocation</h2><p>...</p>'
+        WHEN 4 THEN '<h2>Completed Today</h2><ul><li>Task 1...</li></ul><h2>Blockers</h2><ul><li>...</li></ul><h2>Plan for Tomorrow</h2><ul><li>...</li></ul>'
+        WHEN 5 THEN '<h2>To-do</h2><ul><li>[ ] Task 1</li><li>[ ] Task 2</li><li>[x] Completed task</li></ul>'
+        WHEN 6 THEN '<h2>Mood Today</h2><p>...</p><h2>What Happened Today</h2><p>...</p><h2>Reflections</h2><p>...</p>'
+        WHEN 7 THEN '<h2>Long-term Goals</h2><ul><li>Goal 1</li></ul><h2>Short-term Goals</h2><ul><li>Goal 1</li></ul><h2>Action Plan</h2><p>...</p>'
+        WHEN 8 THEN '<h2>Book Info</h2><p>Title: ...</p><p>Author: ...</p><h2>Key Takeaways</h2><p>...</p><h2>Favorite Quotes</h2><p>...</p><h2>Personal Thoughts</h2><p>...</p>'
+        WHEN 9 THEN '<p>Start writing...</p>'
+        WHEN 10 THEN '<h2>To-do</h2><ul><li>[ ] Task 1</li><li>[ ] Task 2</li></ul>' END,
+    category_en = CASE id
+        WHEN 1 THEN 'Team Collaboration' WHEN 2 THEN 'Team Collaboration'
+        WHEN 3 THEN 'Team Collaboration' WHEN 4 THEN 'Team Collaboration'
+        WHEN 5 THEN 'Personal Management' WHEN 6 THEN 'Personal Management'
+        WHEN 7 THEN 'Personal Management' WHEN 8 THEN 'Personal Management'
+        WHEN 9 THEN 'Basic Templates' WHEN 10 THEN 'Basic Templates' END
+WHERE is_system = 1 AND id BETWEEN 1 AND 10;
 
 CREATE TABLE IF NOT EXISTS note_yjs_states (
     note_id BIGINT NOT NULL PRIMARY KEY,

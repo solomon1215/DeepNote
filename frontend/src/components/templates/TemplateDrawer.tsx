@@ -13,7 +13,8 @@ interface TemplateDrawerProps {
 }
 
 const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.startsWith('en') ? 'en' : 'zh';
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'recommend' | 'my'>('recommend');
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({
@@ -27,7 +28,7 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const prevOpenRef = useRef(false);
 
-  const { data: templates = [], isLoading, refetch } = useGetTemplatesQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true });
+  const { data: templates = [], isLoading, refetch } = useGetTemplatesQuery(lang, { skip: !open, refetchOnMountOrArgChange: true });
   const [useTemplate, { isLoading: usingTemplate }] = useUseTemplateMutation();
   const [deleteTemplate] = useDeleteTemplateMutation();
 
@@ -35,18 +36,20 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
     if (open && !prevOpenRef.current) {
       setActiveTab('recommend');
       setSelectedMyTemplate(null);
-      if (templates.length > 0 && !selectedTemplate) {
-        setSelectedTemplate(templates[0]);
-      }
-      if (templates.length > 0) {
-        const firstCat = templates[0]?.category;
-        if (firstCat) {
-          setExpandedCategories((prev) => ({ ...prev, [firstCat]: true }));
-        }
-      }
     }
     prevOpenRef.current = open;
-  }, [open, templates]);
+  }, [open]);
+
+  // 模板列表异步到达时自动选中首项，避免打开弹窗后直接点「使用此模板」无响应
+  useEffect(() => {
+    if (open && templates.length > 0 && !selectedTemplate) {
+      setSelectedTemplate(templates[0]);
+      const firstCat = templates[0]?.category;
+      if (firstCat) {
+        setExpandedCategories((prev) => ({ ...prev, [firstCat]: true }));
+      }
+    }
+  }, [open, templates, selectedTemplate]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -89,7 +92,7 @@ const TemplateDrawer: React.FC<TemplateDrawerProps> = ({ open, onClose }) => {
     const tpl = activeTab === 'my' ? selectedMyTemplate : selectedTemplate;
     if (!tpl) return;
     try {
-      const note = await useTemplate(tpl.id).unwrap();
+      const note = await useTemplate({ id: tpl.id, lang }).unwrap();
       message.success(t('template.createSuccess'));
       onClose();
       navigate(`/editor/${note.id}`);

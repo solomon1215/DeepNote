@@ -20,9 +20,11 @@ public class TemplateService {
     private final TemplateMapper templateMapper;
     private final NoteMapper noteMapper;
 
-    public List<TemplateDTO> getTemplates(Long userId) {
+    private static final String LANG_EN = "en";
+
+    public List<TemplateDTO> getTemplates(Long userId, String lang) {
         return templateMapper.findByUserId(userId).stream()
-                .map(this::toDTO)
+                .map(template -> toDTO(template, lang))
                 .collect(Collectors.toList());
     }
 
@@ -30,12 +32,12 @@ public class TemplateService {
         return templateMapper.findCategories();
     }
 
-    public TemplateDTO getTemplate(Long id) {
+    public TemplateDTO getTemplate(Long id, String lang) {
         Template template = templateMapper.findById(id);
         if (template == null) {
             throw AppException.notFound("模板不存在");
         }
-        return toDTO(template);
+        return toDTO(template, lang);
     }
 
     @Transactional
@@ -50,7 +52,7 @@ public class TemplateService {
                 .authorId(userId)
                 .build();
         templateMapper.insert(template);
-        return toDTO(template);
+        return toDTO(template, "zh");
     }
 
     public void deleteTemplate(Long id, Long userId) {
@@ -83,19 +85,19 @@ public class TemplateService {
                 .authorId(userId)
                 .build();
         templateMapper.update(template);
-        return toDTO(templateMapper.findById(id));
+        return toDTO(templateMapper.findById(id), "zh");
     }
 
     @Transactional
-    public Note useTemplate(Long userId, Long templateId) {
+    public Note useTemplate(Long userId, Long templateId, String lang) {
         Template template = templateMapper.findById(templateId);
         if (template == null) {
             throw AppException.notFound("模板不存在");
         }
 
         Note note = Note.builder()
-                .title(template.getName())
-                .content(template.getContent())
+                .title(localized(template.getNameEn(), template.getName(), lang, template.getIsSystem()))
+                .content(localized(template.getContentEn(), template.getContent(), lang, template.getIsSystem()))
                 .authorId(userId)
                 .isFavorite(false)
                 .isArchived(false)
@@ -105,13 +107,19 @@ public class TemplateService {
         return note;
     }
 
-    private TemplateDTO toDTO(Template template) {
+    /** 系统模板按 lang 返回预置英文内容；用户自建模板始终返回用户原文 */
+    private String localized(String english, String chinese, String lang, Boolean isSystem) {
+        return LANG_EN.equalsIgnoreCase(lang) && Boolean.TRUE.equals(isSystem)
+                && english != null && !english.isBlank() ? english : chinese;
+    }
+
+    private TemplateDTO toDTO(Template template, String lang) {
         TemplateDTO dto = new TemplateDTO();
         dto.setId(template.getId());
-        dto.setName(template.getName());
-        dto.setDescription(template.getDescription());
-        dto.setContent(template.getContent());
-        dto.setCategory(template.getCategory());
+        dto.setName(localized(template.getNameEn(), template.getName(), lang, template.getIsSystem()));
+        dto.setDescription(localized(template.getDescriptionEn(), template.getDescription(), lang, template.getIsSystem()));
+        dto.setContent(localized(template.getContentEn(), template.getContent(), lang, template.getIsSystem()));
+        dto.setCategory(localized(template.getCategoryEn(), template.getCategory(), lang, template.getIsSystem()));
         dto.setIcon(template.getIcon());
         dto.setIsSystem(template.getIsSystem());
         dto.setAuthorId(template.getAuthorId());

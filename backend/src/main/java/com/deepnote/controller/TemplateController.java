@@ -24,8 +24,10 @@ public class TemplateController {
 
     @GetMapping
     @Operation(summary = "获取模板列表")
-    public Result<List<TemplateDTO>> getTemplates(@RequestAttribute Long userId) {
-        return Result.ok(templateService.getTemplates(userId));
+    public Result<List<TemplateDTO>> getTemplates(
+            @RequestAttribute Long userId,
+            @RequestParam(defaultValue = "zh") String lang) {
+        return Result.ok(templateService.getTemplates(userId, lang));
     }
 
     @GetMapping("/categories")
@@ -36,8 +38,10 @@ public class TemplateController {
 
     @GetMapping("/{id}")
     @Operation(summary = "获取模板详情")
-    public Result<TemplateDTO> getTemplate(@PathVariable Long id) {
-        return Result.ok(templateService.getTemplate(id));
+    public Result<TemplateDTO> getTemplate(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "zh") String lang) {
+        return Result.ok(templateService.getTemplate(id, lang));
     }
 
     @PostMapping
@@ -70,8 +74,9 @@ public class TemplateController {
     @Operation(summary = "使用模板创建笔记")
     public Result<NoteDTO> useTemplate(
             @PathVariable Long id,
-            @RequestAttribute Long userId) {
-        Note note = templateService.useTemplate(userId, id);
+            @RequestAttribute Long userId,
+            @RequestParam(defaultValue = "zh") String lang) {
+        Note note = templateService.useTemplate(userId, id, lang);
         return Result.ok(noteService.getNote(note.getId(), userId));
     }
 }

@@ -19,8 +19,8 @@ export const templatesApi = createApi({
   baseQuery: baseQueryWithResult,
   tagTypes: ['Templates'],
   endpoints: (builder) => ({
-    getTemplates: builder.query<Template[], void>({
-      query: () => '/templates',
+    getTemplates: builder.query<Template[], string>({
+      query: (lang) => `/templates?lang=${encodeURIComponent(lang)}`,
       providesTags: ['Templates'],
     }),
     getTemplate: builder.query<Template, number>({
@@ -39,8 +39,8 @@ export const templatesApi = createApi({
       query: (id) => ({ url: `/templates/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Templates'],
     }),
-    useTemplate: builder.mutation<any, number>({
-      query: (id) => ({ url: `/templates/${id}/use`, method: 'POST' }),
+    useTemplate: builder.mutation<any, { id: number; lang: string }>({
+      query: ({ id, lang }) => ({ url: `/templates/${id}/use?lang=${encodeURIComponent(lang)}`, method: 'POST' }),
     }),
     updateTemplate: builder.mutation<Template, { id: number; data: Partial<Template> }>({
       query: ({ id, data }) => ({ url: `/templates/${id}`, method: 'PUT', body: data }),

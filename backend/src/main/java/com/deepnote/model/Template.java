@@ -13,6 +13,10 @@ public class Template {
     private String name;
     private String description;
     private String content;
+    private String nameEn;
+    private String descriptionEn;
+    private String contentEn;
+    private String categoryEn;
     private String category;
     private String icon;
     private Boolean isSystem;
