@@ -46,13 +46,27 @@ export interface CurrentNoteContext {
   content: string;
 }
 
-export type AiWritingAction = 'polish' | 'expand' | 'shorten' | 'continue' | 'translate' | 'list' | 'diagnose' | 'custom';
+export type AiWritingAction =
+  | 'polish'
+  | 'expand'
+  | 'shorten'
+  | 'continue'
+  | 'translate'
+  | 'list'
+  | 'summarize'
+  | 'outline'
+  | 'proofread'
+  | 'title'
+  | 'tone'
+  | 'diagnose'
+  | 'custom';
 
 export interface AiWritingRequest {
   action: AiWritingAction;
   selection?: string;
   instruction?: string;
   targetLang?: string;
+  tone?: string;
   lang?: string;
   useReferences?: boolean;
   referenceNoteIds?: number[];
@@ -118,6 +132,115 @@ export const aiApi = createApi({
 });
 
 export const { useChatMutation, useWritingMutation: useAiWritingMutation } = aiApi;
+
+export interface AiWritingStreamHandlers {
+  onReferences?: (refs: AiWritingReference[]) => void;
+  onDelta?: (token: string) => void;
+  onDone: (response: AiWritingResponse) => void;
+  onError: (error: Error) => void;
+}
+
+/**
+ * 编辑页 AI 写作 SSE 流式连接，返回取消函数（关闭弹窗时调用以中止后端生成）
+ */
+export function createAiWritingStream(
+  request: AiWritingRequest,
+  handlers: AiWritingStreamHandlers
+): () => void {
+  const token = localStorage.getItem('notebook-token');
+  const controller = new AbortController();
+  let aborted = false;
+  let finished = false;
+  let readerRef: ReadableStreamDefaultReader<Uint8Array> | null = null;
+
+  const abort = () => {
+    if (aborted) return;
+    aborted = true;
+    controller.abort();
+  };
+
+  // Vite 代理在后端 SseEmitter.complete() 后未必关闭 chunked 响应，收到 done/error 后主动结束读取
+  const finishStream = () => {
+    finished = true;
+    readerRef?.cancel().catch(() => {});
+  };
+
+  const handleFrame = (frame: string) => {
+    let event = 'message';
+    const dataLines: string[] = [];
+    for (const rawLine of frame.split(/\r?\n/)) {
+      const line = rawLine.trimEnd();
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+    }
+    const data = dataLines.join('\n');
+    if (!data) return;
+    if (event === 'delta') {
+      handlers.onDelta?.(data);
+    } else if (event === 'references') {
+      try {
+        handlers.onReferences?.(JSON.parse(data) as AiWritingReference[]);
+      } catch {
+        // 忽略非法引用帧
+      }
+    } else if (event === 'done') {
+      finishStream();
+      try {
+        handlers.onDone(JSON.parse(data) as AiWritingResponse);
+      } catch {
+        handlers.onError(new Error('解析写作结果失败'));
+      }
+    } else if (event === 'error') {
+      finishStream();
+      handlers.onError(new Error(data));
+    }
+  };
+
+  (async () => {
+    try {
+      const response = await fetch('/api/ai/writing/stream', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(request),
+        signal: controller.signal,
+      });
+      if (response.status === 401) {
+        handleUnauthorized();
+        throw new Error('登录已过期，请重新登录');
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.body) throw new Error('浏览器不支持流式响应');
+
+      const reader = response.body.getReader();
+      readerRef = reader;
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (!aborted && !finished) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let idx: number;
+        for (;;) {
+          const crlf = buffer.indexOf('\r\n\r\n');
+          const lf = buffer.indexOf('\n\n');
+          idx = crlf >= 0 && lf >= 0 ? Math.min(crlf, lf) : Math.max(crlf, lf);
+          if (idx < 0) break;
+          handleFrame(buffer.slice(0, idx));
+          buffer = buffer.slice(idx).replace(/^(\r\n\r\n|\n\n)/, '');
+        }
+      }
+      if (!aborted && !finished) handlers.onError(new Error('流式连接已中断，请重试'));
+    } catch (e: any) {
+      if (aborted || e?.name === 'AbortError') return;
+      handlers.onError(e instanceof Error ? e : new Error(String(e)));
+    }
+  })();
+
+  return abort;
+}
 
 /**
  * 创建SSE流式连接

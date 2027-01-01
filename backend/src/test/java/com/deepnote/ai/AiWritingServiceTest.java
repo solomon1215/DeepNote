@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.client.ChatClient;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 
@@ -147,7 +148,7 @@ class AiWritingServiceTest {
     }
 
     @Test
-    @DisplayName("改为列表动作返回列表文本并保留参考来源")
+    @DisplayName("改为列表动作把 Markdown 列表规范为 HTML 列表并保留参考来源")
     void toListAction() {
         stubChat("- 沿负梯度方向迭代\n- 更新模型参数");
         when(noteService.searchNotes(eq(7L), anyString(), eq(1), eq(6)))
@@ -157,8 +158,48 @@ class AiWritingServiceTest {
         AiWritingResponse resp = service.write(7L, request("list"));
 
         assertEquals("list", resp.getAction());
-        assertTrue(resp.getResult().startsWith("- "));
+        assertTrue(resp.getResult().startsWith("<ul><li>"), resp.getResult());
+        assertTrue(resp.getResult().contains("<li>更新模型参数</li>"));
         assertEquals(1, resp.getReferences().size());
+    }
+
+    @Test
+    @DisplayName("新增摘要、大纲、纠错、标题与语气动作均被识别")
+    void newWritingActionsAreAccepted() {
+        for (String action : List.of("summarize", "outline", "proofread", "title", "tone")) {
+            AiWritingRequest req = request(action);
+            req.setTone("更学术");
+            req.setUseReferences(false);
+            stubChat("title".equals(action) ? "<h3>梯度下降</h3>" : "<p>修订正文</p>");
+
+            AiWritingResponse resp = service.write(7L, req);
+
+            assertEquals(action, resp.getAction());
+            if ("title".equals(action)) {
+                assertEquals("梯度下降", resp.getResult());
+            } else {
+                assertEquals("<p>修订正文</p>", resp.getResult());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("流式路径逐段输出并汇总为富文本结果")
+    void streamingProducesHtmlResult() {
+        AiWritingRequest req = request("polish");
+        req.setUseReferences(false);
+        when(chatClient.prompt().system(anyString()).user(anyString()).stream().content())
+                .thenReturn(Flux.just("<p>梯度下降通过", "负梯度迭代更新参数。</p>"));
+
+        AiWritingService.Prepared prepared = service.prepare(7L, req);
+        StringBuilder acc = new StringBuilder();
+        service.stream(prepared).doOnNext(acc::append).blockLast();
+        AiWritingResponse resp = service.finalize(prepared, acc.toString(), "zh");
+
+        assertEquals("polish", resp.getAction());
+        assertEquals("<p>梯度下降通过负梯度迭代更新参数。</p>", resp.getResult());
+        assertTrue(prepared.systemPrompt().contains("<ul><li>"));
+        assertTrue(resp.getReferences().isEmpty());
     }
 
     @Test

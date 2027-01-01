@@ -64,8 +64,23 @@
   border-color: rgba(255, 255, 255, 0.6);
 }
 
+.ai-writing-ref-badge {
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border-radius: 10px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ai-writing-ref-badge:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 .ai-writing-loading {
-  padding: 18px 0;
+  padding: 12px 0 4px;
   text-align: center;
   color: #718096;
 }
@@ -75,8 +90,64 @@
   background: #f7fafc;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
-  white-space: pre-wrap;
   line-height: 1.7;
+  max-height: 320px;
+  overflow-y: auto;
+  color: #1a202c;
+}
+
+.ai-writing-result-body p {
+  margin: 0 0 8px;
+}
+
+.ai-writing-result-body p:last-child {
+  margin-bottom: 0;
+}
+
+.ai-writing-result-body ul,
+.ai-writing-result-body ol {
+  padding-left: 22px;
+  margin: 4px 0 10px;
+}
+
+.ai-writing-result-body li {
+  margin: 2px 0;
+}
+
+.ai-writing-result-body h3 {
+  font-size: 15px;
+  margin: 10px 0 6px;
+}
+
+.ai-writing-result-body blockquote {
+  margin: 6px 0;
+  padding: 2px 10px;
+  border-left: 3px solid #cbd5e0;
+  color: #4a5568;
+}
+
+.ai-writing-result-body code {
+  padding: 1px 4px;
+  background: #edf2f7;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.ai-writing-choices {
+  margin-bottom: 10px;
+  color: #4a5568;
+  font-size: 13px;
+}
+
+.ai-writing-radio {
+  display: block;
+  margin: 6px 0 !important;
+}
+
+.ai-writing-ref-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   max-height: 320px;
   overflow-y: auto;
 }

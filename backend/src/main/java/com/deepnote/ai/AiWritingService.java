@@ -1,6 +1,5 @@
 package com.deepnote.ai;
 
-import com.deepnote.dto.AiChatRequest;
 import com.deepnote.dto.AiWritingRequest;
 import com.deepnote.dto.AiWritingResponse;
 import com.deepnote.dto.NoteDTO;
@@ -13,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -23,6 +23,7 @@ import java.util.Set;
 /**
  * 编辑页 AI 写作扩展：基于当前笔记与账号内其他相关笔记进行改写或写作诊断。
  * 参考笔记检索完全复用 NoteService 的权限过滤路径，不会跨用户泄露内容。
+ * 提供同步与流式两条调用路径，非诊断动作统一输出可插入 Tiptap 的 HTML 片段。
  */
 @Slf4j
 @Service
@@ -34,12 +35,36 @@ public class AiWritingService {
     private static final int MAX_NOTE_CHARS = 3000;
     private static final int MAX_SELECTION_CHARS = 2000;
     private static final int MAX_ISSUES = 8;
+    private static final Set<String> ACTIONS = Set.of(
+            "polish", "expand", "shorten", "continue", "translate", "list",
+            "summarize", "outline", "proofread", "title", "tone", "diagnose", "custom");
 
     private final ChatClient.Builder chatClientBuilder;
     private final NoteService noteService;
     private final ObjectMapper objectMapper;
 
+    /** 一次写作请求的已就绪上下文，供同步与流式入口共用 */
+    public record Prepared(
+            String action,
+            boolean english,
+            List<AiWritingResponse.Reference> references,
+            String systemPrompt,
+            String userPrompt) {
+    }
+
+    /** 同步调用（兼容旧接口与单测） */
     public AiWritingResponse write(Long userId, AiWritingRequest request) {
+        Prepared p = prepare(userId, request);
+        String raw = chatClientBuilder.build().prompt()
+                .system(p.systemPrompt())
+                .user(p.userPrompt())
+                .call()
+                .content();
+        return finalize(p, raw == null ? "" : raw, request.getLang());
+    }
+
+    /** 组装参考笔记与提示词，不做模型调用 */
+    public Prepared prepare(Long userId, AiWritingRequest request) {
         String action = normalizeAction(request.getAction());
         boolean english = "en".equalsIgnoreCase(request.getLang());
         String currentTitle = safe(request.getCurrentNote() == null ? "" : request.getCurrentNote().getTitle());
@@ -49,24 +74,30 @@ public class AiWritingService {
 
         List<AiWritingResponse.Reference> references = collectReferences(userId, request, currentTitle, selection, currentPlain);
         String contextBlock = buildReferenceBlock(references);
-
         String systemPrompt = buildSystemPrompt(action, english, request, references);
         String userPrompt = buildUserPrompt(action, english, currentTitle, currentPlain, selection, contextBlock, request);
+        return new Prepared(action, english, references, systemPrompt, userPrompt);
+    }
 
-        String raw = chatClientBuilder.build().prompt()
-                .system(systemPrompt)
-                .user(userPrompt)
-                .call()
+    /** 逐 token 流式输出 */
+    public Flux<String> stream(Prepared prepared) {
+        return chatClientBuilder.build().prompt()
+                .system(prepared.systemPrompt())
+                .user(prepared.userPrompt())
+                .stream()
                 .content();
-        String output = raw == null ? "" : raw.trim();
+    }
 
+    /** 将模型完整输出解析为响应（诊断 JSON / 富文本 HTML / 纯文本标题） */
+    public AiWritingResponse finalize(Prepared prepared, String output, String lang) {
+        String cleaned = stripCodeFence(safe(output).trim());
         AiWritingResponse response = new AiWritingResponse();
-        response.setAction(action);
-        response.setReferences(references);
-        if ("diagnose".equals(action)) {
-            parseDiagnosis(output, english, response);
+        response.setAction(prepared.action());
+        response.setReferences(prepared.references());
+        if ("diagnose".equals(prepared.action())) {
+            parseDiagnosis(cleaned, "en".equalsIgnoreCase(lang), response);
         } else {
-            response.setResult(stripCodeFence(output));
+            response.setResult("title".equals(prepared.action()) ? stripHtmlTags(cleaned) : normalizeHtml(cleaned));
         }
         return response;
     }
@@ -74,10 +105,7 @@ public class AiWritingService {
     private String normalizeAction(String action) {
         if (action == null || action.isBlank()) return "polish";
         String a = action.trim().toLowerCase(Locale.ROOT);
-        return switch (a) {
-            case "polish", "expand", "shorten", "continue", "translate", "list", "diagnose", "custom" -> a;
-            default -> "polish";
-        };
+        return ACTIONS.contains(a) ? a : "polish";
     }
 
     private List<AiWritingResponse.Reference> collectReferences(
@@ -179,24 +207,34 @@ public class AiWritingService {
                 """ .formatted(lang);
 
         StringBuilder sb = new StringBuilder(base);
+        String htmlRule = "只输出正文 HTML 片段（可用 <p>、<ul><li>、<ol><li>、<strong>、<em>、<h3>、<blockquote>、<code>），"
+                + "不要 <html>/<body> 外壳、不要 Markdown 语法或代码围栏、不要任何解释。\n";
         switch (action) {
-            case "expand" -> sb.append("任务：对用户选中的段落进行扩写，补充论据、细节与过渡，保持原有风格。只输出扩写后的正文，不要任何解释或 Markdown 代码围栏。\n");
-            case "shorten" -> sb.append("任务：精简用户选中的段落，保留核心观点，删除冗余。只输出精简后的正文，不要任何解释或 Markdown 代码围栏。\n");
-            case "continue" -> sb.append("任务：接着用户选中的段落（若未选中则接着当前笔记末尾）自然续写 1-2 段，保持一致语气。只输出续写的新内容，不要重复原文，不要解释或代码围栏。\n");
+            case "expand" -> sb.append("任务：对用户选中的段落进行扩写，补充论据、细节与过渡，保持原有风格。").append(htmlRule);
+            case "shorten" -> sb.append("任务：精简用户选中的段落，保留核心观点，删除冗余。").append(htmlRule);
+            case "continue" -> sb.append("任务：接着用户选中的段落（若未选中则接着当前笔记末尾）自然续写 1-2 段，保持一致语气。只输出续写的新内容，不要重复原文。").append(htmlRule);
             case "translate" -> sb.append("任务：将用户选中的段落（若未选中则当前笔记正文）翻译为 ")
                     .append(safe(request.getTargetLang()).isEmpty() ? (english ? "简体中文" : "English") : safe(request.getTargetLang()))
-                    .append("。只输出译文，不要解释或代码围栏。\n");
-            case "list" -> sb.append("任务：把用户选中的段落改写成结构清晰的列表（用“- ”无序列表或“1. ”有序列表，每行一项），提炼要点、不遗漏关键信息。只输出列表正文，不要解释或 Markdown 代码围栏。\n");
+                    .append("。只输出译文。").append(htmlRule);
+            case "list" -> sb.append("任务：把用户选中的段落改写成结构清晰的列表，提炼要点、不遗漏关键信息；"
+                    + "必须使用 <ul><li>...</li></ul> 或 <ol><li>...</li></ol> 结构，每行一项。").append(htmlRule);
+            case "summarize" -> sb.append("任务：为当前笔记（或用户选中文本）提炼 2-4 句核心结论，突出关键观点与可行动信息。").append(htmlRule);
+            case "outline" -> sb.append("任务：根据当前笔记（或用户选中文本）生成层级大纲，用 <h3> 表示章节、<ul><li> 表示要点，保持原文顺序。").append(htmlRule);
+            case "proofread" -> sb.append("任务：校对当前笔记（或用户选中文本），改正错别字、语病、标点与不一致表述，只输出修订后的完整正文，不要逐条批改说明。").append(htmlRule);
+            case "title" -> sb.append("任务：根据当前笔记（或用户选中文本）生成一个简洁、准确的标题（不超过 30 字）。只输出标题纯文本，不要引号、HTML 标签、Markdown 或解释。\n");
+            case "tone" -> sb.append("任务：将用户选中的段落（若未选中则当前笔记正文）改写为 ")
+                    .append(safe(request.getTone()).isEmpty() ? "更正式" : truncate(safe(request.getTone()), 40))
+                    .append(" 的语气，保持原意与关键信息。").append(htmlRule);
             case "custom" -> sb.append("任务：按用户的自定义指令处理选中文本（若未选中则处理当前笔记）。")
                     .append("自定义指令：").append(truncate(safe(request.getInstruction()), 500)).append("\n")
-                    .append("只输出处理后的正文，不要解释或代码围栏。\n");
+                    .append(htmlRule);
             case "diagnose" -> sb.append("""
                     任务：对照当前笔记与参考笔记，找出写作中值得关注的问题（信息矛盾、事实不一致、遗漏的关键点、结构或表达问题、可补充的相关素材）。
                     必须只输出一个严格合法的 JSON 对象，不要任何前后说明或代码围栏，格式为：
                     {"summary":"一句话总体评价","issues":[{"title":"简短问题标题","severity":"高|中|低","detail":"具体问题说明","suggestion":"可执行的修改建议","noteIds":[参考笔记ID数字]}]}
                     最多给出 8 条问题；若没有明显问题，issues 返回空数组；noteIds 只能填写下方参考笔记中出现过的 ID。
                     """).append('\n');
-            default -> sb.append("任务：润色用户选中的段落（若未选中则润色当前笔记正文），改善表达、逻辑与流畅度，不改变原意。只输出润色后的正文，不要解释或 Markdown 代码围栏。\n");
+            default -> sb.append("任务：润色用户选中的段落（若未选中则润色当前笔记正文），改善表达、逻辑与流畅度，不改变原意。").append(htmlRule);
         }
         if (!refs.isEmpty()) {
             sb.append("可用参考笔记 ID 列表：")
@@ -277,8 +315,72 @@ public class AiWritingService {
     }
 
     private String stripCodeFence(String text) {
-        String s = safe(text).replaceFirst("^```(?:json|markdown|text)?\\s*", "").replaceFirst("\\s*```$", "").trim();
-        return s;
+        return safe(text).replaceFirst("^```(?:json|html|markdown|text)?\\s*", "")
+                .replaceFirst("\\s*```$", "").trim();
+    }
+
+    /** 去掉模型偶发附加的整页外壳；若模型仍返回 Markdown/纯文本，转成安全 HTML 段落与列表 */
+    private String normalizeHtml(String text) {
+        String s = stripCodeFence(text)
+                .replaceFirst("(?is)^\\s*<!doctype html>\\s*", "")
+                .replaceFirst("(?is)^\\s*<html[^>]*>\\s*", "")
+                .replaceFirst("(?is)\\s*</html>\\s*$", "")
+                .replaceFirst("(?is)^\\s*<body[^>]*>\\s*", "")
+                .replaceFirst("(?is)\\s*</body>\\s*$", "")
+                .trim();
+        if (s.contains("<")) return s;
+        return plainTextToHtml(s);
+    }
+
+    private String plainTextToHtml(String text) {
+        String[] lines = text.split("\\r?\\n");
+        StringBuilder out = new StringBuilder();
+        String listType = null;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                closeList(out, listType);
+                listType = null;
+                continue;
+            }
+            String type = null;
+            String item = trimmed;
+            if (trimmed.matches("^[-*+]\\s+.*")) {
+                type = "ul";
+                item = trimmed.replaceFirst("^[-*+]\\s+", "");
+            } else if (trimmed.matches("^\\d+[.)]\\s+.*")) {
+                type = "ol";
+                item = trimmed.replaceFirst("^\\d+[.)]\\s+", "");
+            }
+            if (type != null) {
+                if (!type.equals(listType)) {
+                    closeList(out, listType);
+                    out.append('<').append(type).append('>');
+                    listType = type;
+                }
+                out.append("<li>").append(escapeHtml(item)).append("</li>");
+            } else {
+                closeList(out, listType);
+                listType = null;
+                out.append("<p>").append(escapeHtml(trimmed)).append("</p>");
+            }
+        }
+        closeList(out, listType);
+        return out.toString();
+    }
+
+    private void closeList(StringBuilder out, String listType) {
+        if (listType != null) out.append("</").append(listType).append('>');
+    }
+
+    private String escapeHtml(String s) {
+        return safe(s).replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    private String stripHtmlTags(String s) {
+        return safe(s).replaceAll("<[^>]*>", "").replace("&amp;", "&")
+                .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").trim();
     }
 
     private String safe(String value) {

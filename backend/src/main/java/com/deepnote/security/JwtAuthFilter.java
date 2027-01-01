@@ -34,6 +34,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         response.getWriter().write(OBJECT_MAPPER.writeValueAsString(Result.fail(status.value(), message)));
     }
 
+    // SSE 完成后容器会做 ASYNC dispatch；STATELESS 下安全上下文不会自动恢复，
+    // 必须在异步分发时重新执行本过滤器读取 JWT，否则会被误判为匿名访问
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,

@@ -9,7 +9,7 @@ import java.util.List;
 @Schema(description = "编辑页 AI 写作请求")
 public class AiWritingRequest {
 
-    @Schema(description = "动作：polish/expand/shorten/continue/translate/diagnose/custom", example = "polish")
+    @Schema(description = "动作：polish/expand/shorten/continue/translate/list/summarize/outline/proofread/title/tone/diagnose/custom", example = "polish")
     private String action = "polish";
 
     @Schema(description = "选中的文本（纯文本）")
@@ -20,6 +20,9 @@ public class AiWritingRequest {
 
     @Schema(description = "翻译目标语言（action=translate 时使用）")
     private String targetLang;
+
+    @Schema(description = "目标语气风格（action=tone 时使用，如：正式、简洁、学术、轻松、友好）")
+    private String tone;
 
     @Schema(description = "界面语言：zh 或 en")
     private String lang = "zh";
