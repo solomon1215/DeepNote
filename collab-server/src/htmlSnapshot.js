@@ -92,6 +92,14 @@ function serializeXmlNode(node) {
       const label = String(attrs.label ?? '');
       return `<span${noteId} data-note-label="${escapeHtml(label)}" class="note-link">${escapeHtml(label)}</span>`;
     }
+    case 'inlineMath':
+    case 'blockMath': {
+      // 数学公式节点：保留 data-latex 供前端 KaTeX 渲染与回填解析
+      const latex = String(attrs.latex ?? '');
+      const isBlock = name === 'blockMath';
+      const tag = isBlock ? 'div' : 'span';
+      return `<${tag} data-type="${isBlock ? 'block-math' : 'inline-math'}" data-latex="${escapeHtml(latex)}"></${tag}>`;
+    }
     case 'orderedlist': {
       const start = attrs.start ? ` start="${escapeHtml(attrs.start)}"` : '';
       return `<ol${start}>${renderChildren(node)}</ol>`;

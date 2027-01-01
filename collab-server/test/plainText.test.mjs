@@ -38,3 +38,20 @@ test('htmlToPlainText 可直接作用于协同序列化产物', () => {
   assert.ok(html.includes('深港澳协同笔记'));
   assert.equal(htmlToPlainText(html), '深港澳协同笔记');
 });
+
+test('数学公式节点序列化保留 data-latex 供前端 KaTeX 渲染', () => {
+  const doc = new Y.Doc();
+  const frag = doc.getXmlFragment('default');
+  doc.transact(() => {
+    const p = new Y.XmlElement('paragraph');
+    const inline = new Y.XmlElement('inlineMath');
+    inline.setAttribute('latex', 'E=mc^2');
+    p.insert(0, [new Y.XmlText('质能方程 '), inline]);
+    const block = new Y.XmlElement('blockMath');
+    block.setAttribute('latex', '\\int_0^1 x^2 dx');
+    frag.insert(0, [p, block]);
+  });
+  const html = serializeDocToHtml(doc, 'default');
+  assert.ok(html.includes('<span data-type="inline-math" data-latex="E=mc^2"></span>'));
+  assert.ok(html.includes('<div data-type="block-math" data-latex="\\int_0^1 x^2 dx"></div>'));
+});

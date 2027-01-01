@@ -8,10 +8,55 @@ import TaskItem from '@tiptap/extension-task-item';
 import Highlight from '@tiptap/extension-highlight';
 import Typography from '@tiptap/extension-typography';
 import Image from '@tiptap/extension-image';
+import { Extension, InputRule } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Mathematics } from '@tiptap/extension-mathematics';
 import { NoteLink } from './noteLinkExtension';
 
+/**
+ * 补充行内公式输入规则：输入 $...$ + 空格 转为 inlineMath 节点。
+ * mathematics@3.30.2 官方只内置了 $$...$$ 块级规则，行内规则缺失。
+ */
+const InlineMathInputRule = Extension.create({
+  name: 'inlineMathInputRule',
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /(?<!\$)\$([^$\n]+?)\$(?!\$)\s$/,
+        handler: ({ state, range, match }) => {
+          const type = state.schema.nodes.inlineMath;
+          const latex = match[1].trim();
+          if (!type || !latex) return null;
+          const { tr } = state;
+          tr.replaceWith(range.from, range.to, type.create({ latex }));
+        },
+      }),
+    ];
+  },
+});
+
+/**
+ * 数学公式编辑弹窗回调参数：节点位置、行内/块级、当前 LaTeX
+ */
+export interface MathClickPayload {
+  pos: number;
+  kind: 'inline' | 'block';
+  latex: string;
+}
+
+type MathClickHandler = (payload: MathClickPayload) => void;
+
+const createMathClick = (onMathClick?: MathClickHandler, kind: 'inline' | 'block' = 'inline') =>
+  onMathClick
+    ? (node: ProseMirrorNode, pos: number) =>
+        onMathClick({ pos, kind, latex: String(node.attrs.latex ?? '') })
+    : undefined;
+
 /** 与 NoteEditorPage 共用的基础扩展，保证 HTML 快照与 Yjs 文档 schema 一致 */
-export function createBaseExtensions(collaborative = false) {
+export function createBaseExtensions(
+  collaborative = false,
+  onMathClick?: MathClickHandler,
+) {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
@@ -23,6 +68,11 @@ export function createBaseExtensions(collaborative = false) {
     Highlight,
     Typography,
     Image.configure({ inline: false, allowBase64: false }),
+    Mathematics.configure({
+      inlineOptions: { onClick: createMathClick(onMathClick, 'inline') },
+      blockOptions: { onClick: createMathClick(onMathClick, 'block') },
+    }),
+    InlineMathInputRule,
     NoteLink,
   ];
 }

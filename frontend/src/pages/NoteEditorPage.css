@@ -600,3 +600,45 @@
     flex-basis: 100%;
   }
 }
+
+/* ===== KaTeX 数学公式节点样式 ===== */
+.tiptap .tiptap-mathematics-render[data-type='inline-math'] {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  padding: 0 4px;
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+.tiptap .tiptap-mathematics-render[data-type='inline-math']:hover,
+.tiptap .tiptap-mathematics-render[data-type='inline-math'].ProseMirror-selectednode {
+  background: rgba(30, 58, 95, 0.08);
+}
+
+.tiptap .tiptap-mathematics-render[data-type='block-math'] {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-align: center;
+  overflow-x: auto;
+  transition: background 0.15s ease;
+}
+
+.tiptap .tiptap-mathematics-render[data-type='block-math']:hover,
+.tiptap .tiptap-mathematics-render[data-type='block-math'].ProseMirror-selectednode {
+  background: rgba(30, 58, 95, 0.06);
+}
+
+.tiptap .tiptap-mathematics-render.inline-math-error,
+.tiptap .tiptap-mathematics-render.block-math-error {
+  background: rgba(229, 62, 62, 0.08);
+  color: #e53e3e;
+  font-family: monospace;
+  font-size: 13px;
+}
+
+.tiptap .tiptap-mathematics-render.block-math-error {
+  display: block;
+  text-align: center;
+}

@@ -16,6 +16,7 @@ import {
   HighlightOutlined,
   PictureOutlined,
   LoadingOutlined,
+  FunctionOutlined,
 } from '@ant-design/icons';
 import type { Editor } from '@tiptap/react';
 import './EditorToolbar.css';
@@ -165,6 +166,17 @@ const EditorToolbar: React.FC<Props> = ({ editor, onUploadImage }) => {
           active={editor.isActive('link')}
           icon={<LinkOutlined />}
           title="Link"
+        />
+        <ToolbarBtn
+          onClick={() =>
+            editor
+              .chain()
+              .focus()
+              .insertBlockMath({ latex: 'E=mc^2' })
+              .run()
+          }
+          icon={<FunctionOutlined />}
+          title={i18n.t('editor.insertMath')}
         />
         {onUploadImage && (
           <>

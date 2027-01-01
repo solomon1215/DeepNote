@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Spin, message, Tag, Input, Tooltip } from 'antd';
+import { Button, Spin, message, Tag, Input, Tooltip, Modal } from 'antd';
 import {
   ShareAltOutlined,
   SaveOutlined,
@@ -12,6 +12,7 @@ import {
   LinkOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
+import 'katex/dist/katex.min.css';
 import * as Y from 'yjs';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
@@ -29,7 +30,7 @@ import { exportAsMarkdown, exportAsPdf } from '../utils/exportUtils';
 import { uploadImageFile } from '../utils/imageUpload';
 import { importFromMarkdown, importFromWord } from '../utils/importUtils';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
-import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHtmlToYDoc } from '../collab/yjsHtml';
+import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHtmlToYDoc, type MathClickPayload } from '../collab/yjsHtml';
 import { detectNoteLinkSuggestion, buildInsertNoteLinkContent } from '../collab/noteLink';
 import NoteLinkSuggestion, { type NoteLinkCandidate } from '../components/editor/NoteLinkSuggestion';
 import BacklinksPanel from '../components/editor/BacklinksPanel';
@@ -221,9 +222,23 @@ const NoteEditorPage: React.FC = () => {
   const linkSuggestRef = useRef(linkSuggest);
   linkSuggestRef.current = linkSuggest;
 
+  // ===== 数学公式编辑弹窗（点击公式节点时打开） =====
+  const [mathEdit, setMathEdit] = useState<MathClickPayload | null>(null);
+
+  const handleMathEditSave = () => {
+    if (!mathEdit || !editor) return;
+    const latex = mathEdit.latex.trim();
+    if (mathEdit.kind === 'block') {
+      editor.chain().focus().updateBlockMath({ latex, pos: mathEdit.pos }).run();
+    } else {
+      editor.chain().focus().updateInlineMath({ latex, pos: mathEdit.pos }).run();
+    }
+    setMathEdit(null);
+  };
+
   const editor = useEditor({
     extensions: [
-      ...createBaseExtensions(true),
+      ...createBaseExtensions(true, (payload) => setMathEdit(payload)),
       Placeholder.configure({
         placeholder: t('editor.placeholder'),
       }),
@@ -785,6 +800,24 @@ const NoteEditorPage: React.FC = () => {
         getCurrentTitle={getCurrentTitle}
         onRestoreHtml={handleRestoreVersionHtml}
       />
+
+      <Modal
+        open={mathEdit !== null}
+        title={t('editor.mathEditTitle')}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
+        onOk={handleMathEditSave}
+        onCancel={() => setMathEdit(null)}
+        width={480}
+        destroyOnHidden
+      >
+        <Input.TextArea
+          rows={4}
+          value={mathEdit?.latex ?? ''}
+          placeholder={t('editor.mathLatexPlaceholder')}
+          onChange={(e) => setMathEdit((prev) => (prev ? { ...prev, latex: e.target.value } : prev))}
+        />
+      </Modal>
     </div>
   );
 };
