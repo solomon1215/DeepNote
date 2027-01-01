@@ -229,6 +229,28 @@ describe('exportUtils', () => {
       expect(document.body.querySelector('.deepnote-pdf-root')).toBeNull();
     });
 
+    it('富文本导出 PDF：行内与块级公式渲染为 KaTeX DOM', async () => {
+      await exportAsPdf(
+        '公式笔记',
+        '<p>质能方程 <span data-type="inline-math" data-latex="E=mc^2"></span></p>' +
+          '<div data-type="block-math" data-latex="\\frac{1}{2}"></div>' +
+          '<div data-type="inline-math" data-latex=""></div>',
+      );
+
+      expect(capturedHtml).toContain('class="katex"');
+      expect(capturedHtml).toContain('katex-html');
+      expect(capturedHtml).toContain('pdf-math-block');
+      expect(capturedHtml).not.toContain('data-latex="E=mc^2"></span>');
+      expect(lastPdf().save).toHaveBeenCalledWith('公式笔记.pdf');
+    });
+
+    it('富文本导出 PDF：非法 LaTeX 错误语法不中断导出', async () => {
+      await exportAsPdf('非法公式', '<div data-type="block-math" data-latex="\\frac{1}"></div>');
+
+      expect(capturedHtml).toContain('katex-error');
+      expect(lastPdf().save).toHaveBeenCalledWith('非法公式.pdf');
+    });
+
     it('表格导出 PDF：横向、包含真实单元格、单表不重复显示工作表名', async () => {
       html2canvasMock.mockImplementation(async (element: HTMLElement) => {
         capturedHtml = element.innerHTML;

@@ -1,5 +1,6 @@
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
+import katex from 'katex';
 import type * as XLSXTypes from 'xlsx';
 
 const turndownService = new TurndownService({
@@ -374,6 +375,8 @@ const PDF_BASE_CSS = `
   .deepnote-pdf-root th { background: #f7fafc; font-weight: 600; }
   .deepnote-pdf-root hr { border: none; border-top: 1px solid #e2e8f0; margin: 16px 0; }
   .deepnote-pdf-root .pdf-empty { color: #a0aec0; }
+  .deepnote-pdf-root .pdf-math-block { margin: 10px 0; text-align: center; overflow: visible; }
+  .deepnote-pdf-root .katex { font-size: 1.06em; }
 `;
 
 const PDF_PAGE = {
@@ -399,6 +402,28 @@ function waitForImage(img: HTMLImageElement): Promise<void> {
   });
 }
 
+/** 公式节点只带 data-latex 属性，PDF 截图前需转为 KaTeX 排版 DOM */
+function renderMathNodesForPdf(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>('[data-type="inline-math"], [data-type="block-math"]').forEach((node) => {
+    const latex = node.getAttribute('data-latex')?.trim() ?? '';
+    if (!latex) return;
+    const displayMode = node.getAttribute('data-type') === 'block-math';
+    try {
+      node.innerHTML = katex.renderToString(latex, {
+        displayMode,
+        throwOnError: false,
+        strict: false,
+        trust: false,
+        output: 'html',
+      });
+    } catch {
+      // 极端异常 LaTeX 回退为原文，避免整个 PDF 导出失败
+      node.textContent = latex;
+    }
+    if (displayMode) node.classList.add('pdf-math-block');
+  });
+}
+
 /**
  * 把一段 HTML 用浏览器渲染成图片后分页写入 A4 PDF。
  * 使用 html2canvas + jsPDF：直接复用系统字体渲染中文，避免 PDF 内嵌中文字体体积过大。
@@ -411,6 +436,8 @@ async function renderHtmlToPdf(
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import('html2canvas'),
     import('jspdf'),
+    // NoteEditorPage 已全局引入 katex.min.css，这里兜底保证独立调用导出时也有 KaTeX 字体样式
+    import('katex/dist/katex.min.css').catch(() => undefined),
   ]);
   const page = PDF_PAGE[orientation];
   const contentWidthMm = page.widthMm - PDF_MARGIN_MM * 2;
@@ -424,6 +451,7 @@ async function renderHtmlToPdf(
   const root = document.createElement('div');
   root.className = 'deepnote-pdf-root';
   root.innerHTML = contentHtml;
+  renderMathNodesForPdf(root);
   host.appendChild(style);
   host.appendChild(root);
   document.body.appendChild(host);
