@@ -56,7 +56,7 @@ app:
   cookie-secure: ${APP_COOKIE_SECURE:false}
   file-cleanup:
     enabled: ${FILE_CLEANUP_ENABLED:true}
-    dry-run: ${FILE_CLEANUP_DRY_RUN:true}
+    dry-run: ${FILE_CLEANUP_DRY_RUN:false}
     cron: ${FILE_CLEANUP_CRON:0 0 4 * * ?}
     grace-days: ${FILE_CLEANUP_GRACE_DAYS:7}
     batch-size: ${FILE_CLEANUP_BATCH_SIZE:500}
