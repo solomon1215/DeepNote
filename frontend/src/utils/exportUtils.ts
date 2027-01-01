@@ -8,6 +8,26 @@ const turndownService = new TurndownService({
 });
 turndownService.use(gfm);
 
+/** 富文本行内公式节点（<span data-type="inline-math" data-latex="...">）→ $...$ */
+turndownService.addRule('inlineMath', {
+  filter: (node) =>
+    node.nodeName === 'SPAN' && (node as HTMLElement).getAttribute('data-type') === 'inline-math',
+  replacement: (_content, node) => {
+    const latex = (node as HTMLElement).getAttribute('data-latex')?.trim() ?? '';
+    return latex ? `$${latex}$` : '';
+  },
+});
+
+/** 富文本块级公式节点（<div data-type="block-math" data-latex="...">）→ $$...$$ */
+turndownService.addRule('blockMath', {
+  filter: (node) =>
+    node.nodeName === 'DIV' && (node as HTMLElement).getAttribute('data-type') === 'block-math',
+  replacement: (_content, node) => {
+    const latex = (node as HTMLElement).getAttribute('data-latex')?.trim() ?? '';
+    return latex ? `\n\n$$${latex}$$\n\n` : '';
+  },
+});
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -47,7 +67,7 @@ function resolveUrl(url: string): string {
 }
 
 /** 导出时把站内相对图片/链接转成绝对地址，导出文件离线打开也能访问资源 */
-function absolutizeHtmlUrls(html: string): string {
+function absolutizeHtmlUrls(html: string, forMarkdown = false): string {
   if (typeof document === 'undefined' || !html) return html;
   const container = document.createElement('div');
   container.innerHTML = html;
@@ -59,11 +79,17 @@ function absolutizeHtmlUrls(html: string): string {
     const href = anchor.getAttribute('href');
     if (href) anchor.setAttribute('href', resolveUrl(href));
   });
+  if (forMarkdown) {
+    // Turndown 会把没有子文本的空节点判为 blank 直接丢弃，补占位文本让公式规则生效
+    container.querySelectorAll('[data-type="inline-math"], [data-type="block-math"]').forEach((math) => {
+      if (!math.textContent) math.textContent = math.getAttribute('data-latex') || '';
+    });
+  }
   return container.innerHTML;
 }
 
 export function exportAsMarkdown(title: string, html: string) {
-  const markdown = turndownService.turndown(absolutizeHtmlUrls(html));
+  const markdown = turndownService.turndown(absolutizeHtmlUrls(html, true));
   const content = `# ${title}\n\n${markdown}`;
   downloadFile(content, `${sanitizeFilename(title)}.md`, 'text/markdown');
 }

@@ -109,6 +109,27 @@ describe('exportUtils', () => {
     expect(content).toContain(`![图](${absoluteImage})`);
   });
 
+  it('exportAsMarkdown 保留行内与块级 KaTeX 公式', async () => {
+    exportAsMarkdown(
+      '公式笔记',
+      '<p>质能方程 <span data-type="inline-math" data-latex="E=mc^2"></span>，积分如下</p>' +
+        '<div data-type="block-math" data-latex="\\int_0^1 x^2 dx = \\frac{1}{3}"></div>' +
+        '<p>结束</p>',
+    );
+
+    const content = await lastDownloadedBlob().text();
+    expect(content).toContain('质能方程 $E=mc^2$，积分如下');
+    expect(content).toContain('\n\n$$\\int_0^1 x^2 dx = \\frac{1}{3}$$\n\n');
+    expect(content).toContain('结束');
+  });
+
+  it('exportAsMarkdown 空公式不输出空定界符', async () => {
+    exportAsMarkdown('空公式', '<p>前<span data-type="inline-math" data-latex=""></span>后</p>');
+    const content = await lastDownloadedBlob().text();
+    expect(content).not.toContain('$$');
+    expect(content).toContain('前后');
+  });
+
   it('sanitizeFilename 替换非法字符并限制长度', () => {
     exportAsMarkdown('a/b:c*d?e"f<g>h|i\\j', '<p>x</p>');
     const anchor = downloadedAnchors()[0];
