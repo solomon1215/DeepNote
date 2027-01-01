@@ -82,6 +82,14 @@ public class NoteController {
         return Result.ok(noteService.getNote(id, userId));
     }
 
+    @GetMapping("/{id}/backlinks")
+    @Operation(summary = "反向链接列表")
+    public Result<List<com.deepnote.dto.BacklinkDTO>> getBacklinks(
+            @PathVariable Long id,
+            @RequestAttribute Long userId) {
+        return Result.ok(noteService.getBacklinks(id, userId));
+    }
+
     @PostMapping
     @Operation(summary = "创建笔记")
     public Result<NoteDTO> createNote(

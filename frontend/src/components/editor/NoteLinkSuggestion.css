@@ -1,0 +1,170 @@
+/* ============ [[ 笔记链接候选下拉 ============ */
+.note-link-suggest {
+  position: fixed;
+  z-index: 1100;
+  width: 280px;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.22), 0 2px 8px rgba(15, 23, 42, 0.12);
+  padding: 6px;
+  animation: note-link-suggest-in 0.14s ease-out;
+}
+
+@keyframes note-link-suggest-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.note-link-suggest-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #8a94a6;
+  padding: 4px 8px 6px;
+}
+
+.note-link-suggest-query {
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #f1f3f7;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.note-link-suggest-close {
+  margin-left: auto;
+  border: none;
+  background: #f1f3f7;
+  color: #8a94a6;
+  font-size: 10px;
+  border-radius: 4px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.note-link-suggest-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.note-link-suggest-item.active {
+  background: rgba(30, 58, 95, 0.08);
+}
+
+.note-link-suggest-icon {
+  color: #5b6b82;
+  font-size: 14px;
+  display: inline-flex;
+}
+
+.note-link-suggest-item.active .note-link-suggest-icon {
+  color: #1e3a5f;
+}
+
+.note-link-suggest-title {
+  font-size: 13px;
+  color: #2d3748;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.note-link-suggest-empty {
+  padding: 14px 10px;
+  font-size: 12px;
+  color: #8a94a6;
+  text-align: center;
+}
+
+/* ============ 正文中的 noteLink 芯片 ============ */
+.editor-content .note-link,
+.ProseMirror .note-link {
+  display: inline-block;
+  padding: 0 7px;
+  margin: 0 1px;
+  border-radius: 6px;
+  background: rgba(30, 58, 95, 0.08);
+  color: #1e3a5f;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: baseline;
+}
+
+.ProseMirror .note-link.ProseMirror-selectednode {
+  outline: 2px solid rgba(30, 58, 95, 0.45);
+  background: rgba(30, 58, 95, 0.14);
+}
+
+/* 公开分享页等非编辑器上下文 */
+.note-link {
+  display: inline-block;
+  padding: 0 7px;
+  margin: 0 1px;
+  border-radius: 6px;
+  background: rgba(30, 58, 95, 0.08);
+  color: #1e3a5f;
+  font-size: 0.95em;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============ 暗色模式 ============ */
+[data-theme='dark'] .note-link-suggest {
+  background: var(--bg-card);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='dark'] .note-link-suggest-query,
+[data-theme='dark'] .note-link-suggest-close {
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+[data-theme='dark'] .note-link-suggest-header {
+  color: var(--text-muted);
+}
+
+[data-theme='dark'] .note-link-suggest-item.active {
+  background: var(--bg-tertiary);
+}
+
+[data-theme='dark'] .note-link-suggest-icon {
+  color: var(--text-secondary);
+}
+
+[data-theme='dark'] .note-link-suggest-item.active .note-link-suggest-icon {
+  color: var(--text-primary);
+}
+
+[data-theme='dark'] .note-link-suggest-title {
+  color: var(--text-primary);
+}
+
+[data-theme='dark'] .note-link-suggest-empty {
+  color: var(--text-muted);
+}
+
+[data-theme='dark'] .editor-content .note-link,
+[data-theme='dark'] .ProseMirror .note-link,
+[data-theme='dark'] .note-link {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}

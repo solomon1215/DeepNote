@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Spin, message, Tag, Input } from 'antd';
+import { Button, Spin, message, Tag, Input, Tooltip } from 'antd';
 import {
   ShareAltOutlined,
   SaveOutlined,
@@ -9,6 +9,7 @@ import {
   CloseOutlined,
   ImportOutlined,
   FileWordOutlined,
+  LinkOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
 import * as Y from 'yjs';
@@ -17,7 +18,7 @@ import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import Placeholder from '@tiptap/extension-placeholder';
 import CharacterCount from '@tiptap/extension-character-count';
 import { useTranslation } from 'react-i18next';
-import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation } from '../store/api/notesApi';
+import { useGetNoteQuery, useUpdateNoteMutation, useCreateNoteMutation, useSearchNotesQuery, useGetNotesQuery } from '../store/api/notesApi';
 import { useGetTagsQuery, useCreateTagMutation } from '../store/api/tagsApi';
 import { useEditorSave } from '../components/layout/EditorSaveContext';
 import EditorToolbar from '../components/editor/EditorToolbar';
@@ -29,6 +30,9 @@ import { uploadImageFile } from '../utils/imageUpload';
 import { importFromMarkdown, importFromWord } from '../utils/importUtils';
 import { useYjsCollaboration } from '../collab/useYjsCollaboration';
 import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHtmlToYDoc } from '../collab/yjsHtml';
+import { detectNoteLinkSuggestion, buildInsertNoteLinkContent } from '../collab/noteLink';
+import NoteLinkSuggestion, { type NoteLinkCandidate } from '../components/editor/NoteLinkSuggestion';
+import BacklinksPanel from '../components/editor/BacklinksPanel';
 import VersionHistoryModal from '../components/version/VersionHistoryModal';
 import { useCreateVersionMutation } from '../store/api/versionsApi';
 import './NoteEditorPage.css';
@@ -60,6 +64,7 @@ const NoteEditorPage: React.FC = () => {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [versionModalOpen, setVersionModalOpen] = useState(false);
+  const [backlinksOpen, setBacklinksOpen] = useState(false);
   const [createVersionAuto] = useCreateVersionMutation();
   const lastAutoSnapshotHtmlRef = useRef<string>('');
   const lastAutoAttemptAtRef = useRef<number>(Date.now());
@@ -206,6 +211,16 @@ const NoteEditorPage: React.FC = () => {
     return uploadImageFile(file, noteIdRef.current ?? createdNoteIdRef.current ?? undefined);
   }, []);
 
+  // ===== [[ 笔记链接候选（state 必须先于 useEditor 声明：编辑器初始化事务即触发 onTransaction） =====
+  const [linkSuggest, setLinkSuggest] = useState<{
+    query: string;
+    range: { from: number; to: number };
+    coords: { left: number; top: number; bottom?: number };
+    active: number;
+  } | null>(null);
+  const linkSuggestRef = useRef(linkSuggest);
+  linkSuggestRef.current = linkSuggest;
+
   const editor = useEditor({
     extensions: [
       ...createBaseExtensions(true),
@@ -251,6 +266,25 @@ const NoteEditorPage: React.FC = () => {
       setSaveStatus('unsaved');
       debouncedSave();
     },
+    onTransaction: ({ editor }) => {
+      // [[ 笔记链接建议检测：跟随每次事务（含光标移动）更新
+      if (isReadOnlyRef.current || !editor.isEditable) {
+        setLinkSuggest(null);
+        return;
+      }
+      const suggestion = detectNoteLinkSuggestion(editor.state);
+      if (!suggestion) {
+        setLinkSuggest(null);
+        return;
+      }
+      const coords = editor.view.coordsAtPos(suggestion.range.to);
+      setLinkSuggest(prev => {
+        if (prev && prev.range.from === suggestion.range.from && prev.range.to === suggestion.range.to && prev.query === suggestion.query) {
+          return prev;
+        }
+        return { query: suggestion.query, range: suggestion.range, coords: { left: coords.left, top: coords.top, bottom: coords.bottom }, active: 0 };
+      });
+    },
   }, [ydoc, provider, color, currentUserId, currentUsername]);
 
   useEffect(() => {
@@ -259,6 +293,69 @@ const NoteEditorPage: React.FC = () => {
       editor.setEditable(!isReadOnly);
     }
   }, [editor, isReadOnly]);
+
+  // ===== [[ 笔记链接候选：查询与键盘交互 =====
+  const [linkQueryDebounced, setLinkQueryDebounced] = useState('');
+  useEffect(() => {
+    const q = linkSuggest?.query ?? '';
+    const id = window.setTimeout(() => setLinkQueryDebounced(q), 200);
+    return () => window.clearTimeout(id);
+  }, [linkSuggest?.query]);
+
+  // 有关键词走全文搜索；空关键词给最近笔记
+  const { data: linkSearchResult, isFetching: linkSearching } = useSearchNotesQuery(
+    { keyword: linkQueryDebounced, page: 1, size: 6 },
+    { skip: !linkSuggest || linkQueryDebounced.length === 0 }
+  );
+  const { data: linkRecentNotes } = useGetNotesQuery(
+    { page: 1, size: 6 },
+    { skip: !linkSuggest || linkQueryDebounced.length > 0 }
+  );
+
+  const linkCandidates: NoteLinkCandidate[] = useMemo(() => {
+    if (!linkSuggest) return [];
+    const source = linkQueryDebounced ? linkSearchResult?.items : linkRecentNotes?.items;
+    return (source ?? []).map((n) => ({ id: n.id, title: n.title, noteType: n.noteType }));
+  }, [linkSuggest, linkQueryDebounced, linkSearchResult, linkRecentNotes]);
+  const linkCandidatesRef = useRef(linkCandidates);
+  linkCandidatesRef.current = linkCandidates;
+
+  const pickNoteLink = useCallback((note: { id: number; title: string }) => {
+    const current = linkSuggestRef.current;
+    if (!current || !editorRef.current) return;
+    editorRef.current
+      .chain()
+      .focus()
+      .deleteRange(current.range)
+      .insertContent(buildInsertNoteLinkContent(note.id, note.title))
+      .run();
+    setLinkSuggest(null);
+  }, []);
+
+  const handleSuggestKeydown = useCallback((e: React.KeyboardEvent) => {
+    const current = linkSuggestRef.current;
+    if (!current) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setLinkSuggest(null);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      e.stopPropagation();
+      setLinkSuggest({ ...current, active: Math.min(current.active + 1, Math.max(linkCandidatesRef.current.length - 1, 0)) });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      setLinkSuggest({ ...current, active: Math.max(current.active - 1, 0) });
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      const candidate = linkCandidatesRef.current[current.active];
+      if (candidate) {
+        e.preventDefault();
+        e.stopPropagation();
+        pickNoteLink(candidate);
+      }
+    }
+  }, [pickNoteLink]);
 
   // 标题存入 Y.Map('meta')，与正文一样由 CRDT 同步
   useEffect(() => {
@@ -478,6 +575,17 @@ const NoteEditorPage: React.FC = () => {
         ]}
         extra={
           <>
+            {!isReadOnly && !isNew && noteId && (
+              <Tooltip title={t('backlink.title')}>
+                <Button
+                  type="text"
+                  icon={<LinkOutlined />}
+                  className="backlink-toggle"
+                  aria-label={t('backlink.title')}
+                  onClick={() => setBacklinksOpen(true)}
+                />
+              </Tooltip>
+            )}
             <CommentButton noteId={isNew ? 0 : Number(noteId)} canComment={!isReadOnly} authorName={note?.authorName} />
             <div className="collab-status">
               <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
@@ -575,9 +683,32 @@ const NoteEditorPage: React.FC = () => {
 
       {editor && !isReadOnly && <EditorToolbar editor={editor} onUploadImage={handleToolbarImageUpload} />}
 
-      <div className="editor-content-wrapper">
+      <div
+        className="editor-content-wrapper"
+        onKeyDownCapture={handleSuggestKeydown}
+        onScroll={() => setLinkSuggest(null)}
+        onBlurCapture={(e) => {
+          // 焦点移出编辑器且不是点向候选面板时关闭
+          if (!(e.relatedTarget instanceof HTMLElement && e.relatedTarget.closest('.note-link-suggest'))) {
+            setLinkSuggest(null);
+          }
+        }}
+      >
         <EditorContent editor={editor} className="editor-content" />
       </div>
+
+      {linkSuggest && (
+        <NoteLinkSuggestion
+          coords={linkSuggest.coords}
+          query={linkQueryDebounced}
+          candidates={linkCandidates}
+          activeIndex={Math.min(linkSuggest.active, Math.max(linkCandidates.length - 1, 0))}
+          searching={linkSearching}
+          onPick={pickNoteLink}
+          onHover={(idx) => setLinkSuggest((prev) => (prev ? { ...prev, active: idx } : prev))}
+          onDismiss={() => setLinkSuggest(null)}
+        />
+      )}
 
       <div className="editor-footer">
         <div className="footer-left">
@@ -637,6 +768,12 @@ const NoteEditorPage: React.FC = () => {
         noteId={noteId || 0}
         noteAuthorId={note?.authorId || 0}
         myPermission={note?.myPermission}
+      />
+
+      <BacklinksPanel
+        noteId={Number(noteId) || 0}
+        open={backlinksOpen}
+        onClose={() => setBacklinksOpen(false)}
       />
 
       <VersionHistoryModal

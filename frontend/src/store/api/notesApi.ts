@@ -180,8 +180,20 @@ export const notesApi = createApi({
       query: (id) => ({ url: `/notes/${id}/permanent`, method: 'DELETE' }),
       invalidatesTags: ['Notes'],
     }),
+    getBacklinks: builder.query<Backlink[], number>({
+      query: (id) => `/notes/${id}/backlinks`,
+    }),
   }),
 });
+
+/** 反向链接条目：链接到当前笔记的其他笔记 */
+export interface Backlink {
+  id: number;
+  title: string;
+  noteType: string;
+  snippet: string | null;
+  updatedAt: string;
+}
 
 export const {
   useGetNotesQuery,
@@ -198,6 +210,7 @@ export const {
   useGetArchivedNotesQuery,
   useToggleArchiveMutation,
   useSearchNotesQuery,
+  useGetBacklinksQuery,
   useGetCollaboratorsQuery,
   useAddCollaboratorMutation,
   useUpdateCollaboratorPermissionMutation,

@@ -55,6 +55,7 @@ public class NoteService {
     private final FileAssetService fileAssetService;
     private final NotificationService notificationService;
     private final FolderService folderService;
+    private final NoteLinkService noteLinkService;
 
     private volatile int ngramTokenSize = -1;
 
@@ -223,6 +224,13 @@ public class NoteService {
     }
 
     @Transactional
+    /** 反向链接：有读权限即可查看，来源笔记限定与目标同作者（防跨用户标题泄露） */
+    public List<com.deepnote.dto.BacklinkDTO> getBacklinks(Long noteId, Long userId) {
+        Note note = requireReadableNote(noteId, userId);
+        return noteLinkService.getBacklinks(noteId, note.getAuthorId());
+    }
+
+    @Transactional
     public NoteDTO createNote(Long userId, NoteDTO dto) {
         User user = userMapper.findById(userId);
         if (user == null) {
@@ -245,6 +253,7 @@ public class NoteService {
 
         noteMapper.insert(note);
         fileAssetService.claimUnboundImages(userId, note.getId(), note.getContent());
+        noteLinkService.syncNoteLinks(note.getId(), userId, noteType, note.getContent());
 
         attachTags(note.getId(), userId, dto.getTags());
 
@@ -261,6 +270,7 @@ public class NoteService {
         note.setContentText(PlainTextExtractor.extract(note.getNoteType(), note.getContent()));
         noteMapper.update(note);
         fileAssetService.claimUnboundImages(userId, noteId, note.getContent());
+        noteLinkService.syncNoteLinks(noteId, note.getAuthorId(), note.getNoteType(), note.getContent());
 
         if (dto.getTags() != null) {
             syncNoteTags(noteId, userId, dto.getTags());

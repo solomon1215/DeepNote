@@ -441,5 +441,9 @@
   "command.switchToZh": "切换到中文",
   "command.footerNavigate": "navigate",
   "command.footerRun": "run",
-  "command.footerClose": "close"
+  "command.footerClose": "close",
+  "backlink.title": "Backlinks",
+  "backlink.empty": "No notes link here yet",
+  "backlink.hint": "Type [[ in another note and pick this one to create a backlink",
+  "backlink.untitled": "Untitled"
 }

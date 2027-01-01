@@ -86,6 +86,12 @@ function serializeXmlNode(node) {
       const alt = attrs.alt ? ` alt="${escapeHtml(attrs.alt)}"` : '';
       return `<img${src}${alt} />`;
     }
+    case 'notelink': {
+      // 双向链接节点：保留 data-note-id 供后端提取链接关系
+      const noteId = attrs.noteId != null ? ` data-note-id="${escapeHtml(String(attrs.noteId))}"` : '';
+      const label = String(attrs.label ?? '');
+      return `<span${noteId} data-note-label="${escapeHtml(label)}" class="note-link">${escapeHtml(label)}</span>`;
+    }
     case 'orderedlist': {
       const start = attrs.start ? ` start="${escapeHtml(attrs.start)}"` : '';
       return `<ol${start}>${renderChildren(node)}</ol>`;

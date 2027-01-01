@@ -441,5 +441,9 @@
   "command.switchToZh": "切换到中文",
   "command.footerNavigate": "选择",
   "command.footerRun": "执行",
-  "command.footerClose": "关闭"
+  "command.footerClose": "关闭",
+  "backlink.title": "反向链接",
+  "backlink.empty": "还没有其他笔记链接到这里",
+  "backlink.hint": "在其他笔记中输入 [[ 并选择本笔记，即可建立双向链接",
+  "backlink.untitled": "无标题"
 }
