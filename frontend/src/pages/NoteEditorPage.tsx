@@ -10,6 +10,7 @@ import {
   ImportOutlined,
   FileWordOutlined,
   LinkOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { useEditor, EditorContent } from '@tiptap/react';
 import 'katex/dist/katex.min.css';
@@ -34,6 +35,7 @@ import { applyHtmlToYDoc, createBaseExtensions, migrateLegacyHtmlOnce, restoreHt
 import { detectNoteLinkSuggestion, buildInsertNoteLinkContent } from '../collab/noteLink';
 import NoteLinkSuggestion, { type NoteLinkCandidate } from '../components/editor/NoteLinkSuggestion';
 import BacklinksPanel from '../components/editor/BacklinksPanel';
+import AiWritingAssistant, { type AiWritingHandle } from '../components/ai/AiWritingAssistant';
 import VersionHistoryModal from '../components/version/VersionHistoryModal';
 import { useCreateVersionMutation } from '../store/api/versionsApi';
 import './NoteEditorPage.css';
@@ -97,6 +99,7 @@ const NoteEditorPage: React.FC = () => {
   isReadOnlyRef.current = isReadOnly;
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<any>(null);
+  const aiWritingRef = useRef<AiWritingHandle>(null);
   const titleRef = useRef(title);
   titleRef.current = title;
   // 标题同步到当前笔记之前禁止保存，避免空标题或上一篇残留标题落库
@@ -601,6 +604,16 @@ const NoteEditorPage: React.FC = () => {
                 />
               </Tooltip>
             )}
+            {!isReadOnly && (
+              <Tooltip title={t('ai.writing.diagnoseButton')}>
+                <Button
+                  type="text"
+                  icon={<ThunderboltOutlined />}
+                  aria-label={t('ai.writing.diagnoseButton')}
+                  onClick={() => aiWritingRef.current?.diagnose()}
+                />
+              </Tooltip>
+            )}
             <CommentButton noteId={isNew ? 0 : Number(noteId)} canComment={!isReadOnly} authorName={note?.authorName} />
             <div className="collab-status">
               <span className={`collab-dot ${isConnected ? 'online' : ''}`} />
@@ -818,6 +831,15 @@ const NoteEditorPage: React.FC = () => {
           onChange={(e) => setMathEdit((prev) => (prev ? { ...prev, latex: e.target.value } : prev))}
         />
       </Modal>
+
+      <AiWritingAssistant
+        ref={aiWritingRef}
+        editor={editor}
+        noteId={isNew ? 0 : Number(noteId)}
+        getCurrentHtml={getCurrentHtml}
+        getCurrentTitle={getCurrentTitle}
+        readOnly={isReadOnly}
+      />
     </div>
   );
 };

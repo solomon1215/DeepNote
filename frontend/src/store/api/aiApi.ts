@@ -46,6 +46,40 @@ export interface CurrentNoteContext {
   content: string;
 }
 
+export type AiWritingAction = 'polish' | 'expand' | 'shorten' | 'continue' | 'translate' | 'list' | 'diagnose' | 'custom';
+
+export interface AiWritingRequest {
+  action: AiWritingAction;
+  selection?: string;
+  instruction?: string;
+  targetLang?: string;
+  lang?: string;
+  useReferences?: boolean;
+  referenceNoteIds?: number[];
+  currentNote?: CurrentNoteContext;
+}
+
+export interface AiWritingIssue {
+  title: string;
+  severity: string;
+  detail: string;
+  suggestion: string;
+  noteIds?: number[];
+}
+
+export interface AiWritingReference {
+  noteId: number;
+  title: string;
+  excerpt: string;
+}
+
+export interface AiWritingResponse {
+  action: AiWritingAction;
+  result: string;
+  issues?: AiWritingIssue[];
+  references?: AiWritingReference[];
+}
+
 export const aiApi = createApi({
   reducerPath: 'aiApi',
   baseQuery: baseQueryWithResult,
@@ -53,10 +87,37 @@ export const aiApi = createApi({
     chat: builder.mutation<AiChatResponse, { message: string }>({
       query: (body) => ({ url: '/ai/chat', method: 'POST', body }),
     }),
+    writing: builder.mutation<AiWritingResponse, AiWritingRequest>({
+      // /api/ai/writing 直接返回 AiWritingResponse，不走 Result<T> 包装
+      async queryFn(body) {
+        try {
+          const token = localStorage.getItem('notebook-token');
+          const res = await fetch('/api/ai/writing', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify(body),
+          });
+          if (res.status === 401) {
+            handleUnauthorized();
+            return { error: { status: 401, data: '未登录' } };
+          }
+          const data = await res.json();
+          if (!res.ok) {
+            return { error: { status: res.status, data: data?.msg || data?.message || '请求失败' } };
+          }
+          return { data: data as AiWritingResponse };
+        } catch (e: any) {
+          return { error: { status: 'FETCH_ERROR', data: e?.message || '网络错误' } };
+        }
+      },
+    }),
   }),
 });
 
-export const { useChatMutation } = aiApi;
+export const { useChatMutation, useWritingMutation: useAiWritingMutation } = aiApi;
 
 /**
  * 创建SSE流式连接

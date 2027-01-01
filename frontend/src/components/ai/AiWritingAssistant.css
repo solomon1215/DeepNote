@@ -1,0 +1,184 @@
+.ai-writing-toolbar {
+  position: fixed;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - 16px);
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  background: #1e3a5f;
+  color: #fff;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(15, 32, 56, 0.28);
+  font-size: 12px;
+}
+
+.ai-writing-toolbar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  font-weight: 600;
+  color: #ffd166;
+  white-space: nowrap;
+}
+
+.ai-writing-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  padding: 5px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.ai-writing-tool-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ai-writing-tool-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-writing-divider {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.25);
+  margin: 0 2px;
+}
+
+.ai-writing-ref-toggle {
+  color: rgba(255, 255, 255, 0.9) !important;
+  white-space: nowrap;
+}
+
+.ai-writing-ref-toggle .ant-checkbox-inner {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.ai-writing-loading {
+  padding: 18px 0;
+  text-align: center;
+  color: #718096;
+}
+
+.ai-writing-result-body {
+  padding: 12px 14px;
+  background: #f7fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  line-height: 1.7;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ai-writing-result-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ai-writing-refs {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.ai-writing-refs-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #4a5568;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.ai-writing-ref-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 6px 6px 0;
+  padding: 3px 8px;
+  background: #ebf4ff;
+  color: #1e3a5f;
+  border: 1px solid #cfe2ff;
+  border-radius: 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ai-writing-ref-item:hover {
+  background: #dbeafe;
+}
+
+.ai-writing-custom-ref {
+  margin-top: 12px;
+}
+
+.ai-writing-diagnosis {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ai-writing-summary {
+  padding: 10px 12px;
+  background: #f0f7ff;
+  border-left: 3px solid #1e3a5f;
+  border-radius: 4px;
+  color: #2d3748;
+  line-height: 1.6;
+}
+
+.ai-writing-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: #718096;
+}
+
+.ai-writing-issue {
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.ai-writing-issue-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.ai-writing-issue-detail {
+  margin: 8px 0 0;
+  color: #4a5568;
+  line-height: 1.6;
+}
+
+.ai-writing-issue-suggestion {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #f7fafc;
+  border-radius: 6px;
+  color: #2d3748;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ai-writing-issue-refs {
+  margin-top: 8px;
+}
